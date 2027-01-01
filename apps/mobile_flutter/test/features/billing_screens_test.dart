@@ -34,7 +34,7 @@ void main() {
       expect(find.text('This device'), findsOneWidget);
       // Exactly one sign-out button: the current device does not get one, so a
       // seller cannot lock themselves out by tapping the wrong row.
-      expect(find.widgetWithText(TextButton, 'Sign out'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Log out'), findsOneWidget);
       expectNoOverflow(tester);
     });
 
@@ -51,11 +51,11 @@ void main() {
         harness: harness,
       );
 
-      await tester.tap(find.text('Sign out every other device'));
+      await tester.tap(find.text('Log out every other device'));
       await settle(tester);
 
-      expect(find.text('Sign out every other device?'), findsOneWidget);
-      expect(find.textContaining('This phone stays signed in'), findsOneWidget);
+      expect(find.text('Log out every other device?'), findsOneWidget);
+      expect(find.textContaining('This phone stays logged in'), findsOneWidget);
     });
   });
 

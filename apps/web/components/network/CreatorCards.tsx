@@ -12,7 +12,6 @@ import { availabilityLine, count, money, platformName, word } from '@/lib/channe
 import { leadStat, type ExploreCard } from '@/lib/hire-explore';
 import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { useApi } from '@/lib/useApi';
 import { categoryText } from '@/lib/words';
 
 /**
@@ -116,33 +115,6 @@ export function ChannelCard({
         {extra}
       </div>
     </article>
-  );
-}
-
-interface Founding {
-  approved_creators: number;
-  invite_panel: boolean;
-  items: ExploreCard[];
-}
-
-/** The "Founding creators" rail, and below six approved creators the invite panel. */
-export function FoundingRail({ showInvite = true }: { showInvite?: boolean }) {
-  const { t } = useSession();
-  const founding = useApi<Founding>('/network/founding');
-  if (!founding.data) return null;
-  return (
-    <>
-      {founding.data.items.length ? (
-        <Card title={t('net.founding')} hint={t('net.foundingHint')}>
-          <div className="rail" data-testid="founding-rail">
-            {founding.data.items.map((card) => (
-              <ChannelCard key={card.handle} card={{ ...card, reasons: [] }} />
-            ))}
-          </div>
-        </Card>
-      ) : null}
-      {showInvite && founding.data.invite_panel ? <InvitePanel /> : null}
-    </>
   );
 }
 

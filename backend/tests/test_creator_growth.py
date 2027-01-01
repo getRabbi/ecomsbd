@@ -70,7 +70,8 @@ def test_badges_come_from_recorded_facts(facts: Facts, expected: list[str]) -> N
 def test_tiktok_views_earn_no_verified_views_badge() -> None:
     read = {"source": "L2", "median_views": 5_000}
     assert has_verified_views([{**read, "platform": "youtube", "source": "L1"}])
-    assert not has_verified_views([{**read, "platform": "tiktok"}])
+    for platform in ("tiktok", "facebook_page", "instagram"):
+        assert not has_verified_views([{**read, "platform": platform}]), platform
 
 
 def test_boards_rank_and_spotlight_rotates_weekly() -> None:

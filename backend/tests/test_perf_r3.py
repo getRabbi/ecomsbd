@@ -97,6 +97,38 @@ async def test_a_slow_screen_stays_within_its_reads(
     assert len(own) <= most, "\n".join(own)
 
 
+@pytest.mark.parametrize(
+    ("path", "most"),
+    [
+        # The money of both periods in one read, the links, their listings.
+        ("/market/earnings/series?range=90", 3),
+        ("/market/earnings/links?range=30", 8),
+        ("/market/earnings/links?range=all", 8),
+        ("/market/earnings/activity", 3),
+        ("/network/access", 3),
+    ],
+)
+async def test_a_creators_money_stays_within_its_reads(
+    client: AsyncClient, db: Any, settings: Any, statements: list[str], path: str, most: int
+) -> None:
+    from app.consignments.models import ConsignmentStatus
+    from tests.test_market_attribution import _deal, _order, _ship_and_finish
+
+    deal = await _deal(client)
+    for phone in ("01700000171", "01700000172"):
+        made = await _order(client, deal, code=deal["contract"]["promo_code"]["code"], phone=phone)
+        order_id = made.json()["order"]["id"]
+        await _ship_and_finish(db, settings, deal, order_id, ConsignmentStatus.DELIVERED)
+    header = auth_header(deal["creator"])
+    assert (await client.get(f"/v1{path}", headers=header)).status_code == 200
+    statements.clear()
+    assert (await client.get(f"/v1{path}", headers=header)).status_code == 200
+    # The switches have their own cache and their own test (test_perf_p1).
+    aside = (*SIGN_IN, "FROM feature_flags", "SAVEPOINT")
+    own = [s for s in statements if not any(table in s for table in aside)]
+    assert len(own) <= most, "\n".join(own)
+
+
 async def test_nothing_is_built_by_the_first_request(
     settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show MultipartFile;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -44,6 +45,37 @@ String rateLabel(Map<String, dynamic>? terms) {
   return '${hundredths((terms['rate_bps'] as num? ?? 0).toInt())}%';
 }
 
+/// What an offer or an invite brings besides its commission: the listing's own terms,
+/// which the API puts into it. They are on the card before anyone accepts.
+List<String> offerExtras(
+  Map<String, dynamic>? terms,
+  String Function(String key, [Map<String, Object?> values]) tr,
+) {
+  int whole(Object? value) => (value as num? ?? 0).toInt();
+  if (terms == null) return const <String>[];
+  final cap = terms['cap_paisa_per_order'];
+  return <String>[
+    if (terms['basis'] != 'FIXED')
+      for (final tier in terms['tiers'] as List<dynamic>? ?? const <dynamic>[])
+        tr('deal.inbox.with.tier', <String, Object?>{
+          'rate': hundredths(whole((tier as Map)['rate_bps'])),
+          'n': whole(tier['min_delivered_in_month']),
+        }),
+    if (whole(terms['customer_discount_bps']) > 0)
+      tr('deal.inbox.with.discount', <String, Object?>{
+        'rate': hundredths(whole(terms['customer_discount_bps'])),
+      }),
+    if (cap != null)
+      tr('deal.inbox.with.cap', <String, Object?>{
+        'amount': '৳${hundredths(whole(cap))}',
+      }),
+    if (whole(terms['new_customer_bonus_paisa']) > 0)
+      tr('deal.inbox.with.bonus', <String, Object?>{
+        'amount': '৳${hundredths(whole(terms['new_customer_bonus_paisa']))}',
+      }),
+  ];
+}
+
 /// The percents the marketplace takes when the API does not say (its own limits).
 const ({int min, int max}) percentBounds = (min: 500, max: 5000);
 
@@ -85,17 +117,19 @@ String shareCaption(
 
 @immutable
 class Counterpart {
-  const Counterpart({required this.name, this.handle, this.level});
+  const Counterpart({required this.name, this.handle, this.level, this.photo});
 
   factory Counterpart.fromJson(Map<String, dynamic>? json) => Counterpart(
     name: json?['name'] as String? ?? '',
     handle: json?['handle'] as String?,
     level: (json?['level'] as num?)?.toInt(),
+    photo: json?['avatar_url'] as String?,
   );
 
   final String name;
   final String? handle;
   final int? level;
+  final String? photo;
 
   String get label => handle == null ? name : '$name (@$handle)';
 }
@@ -297,7 +331,11 @@ class ThreadSummary {
     required this.counterpart,
     required this.unread,
     this.lastBody,
+    this.lastKind,
+    this.lastAt,
     this.subject,
+    this.hireId,
+    this.contractId,
   });
 
   factory ThreadSummary.fromJson(Map<String, dynamic> json) => ThreadSummary(
@@ -310,7 +348,12 @@ class ThreadSummary {
     unread: (json['unread'] as num?)?.toInt() ?? 0,
     lastBody:
         (json['last_message'] as Map<String, dynamic>?)?['body'] as String?,
+    lastKind:
+        (json['last_message'] as Map<String, dynamic>?)?['kind'] as String?,
+    lastAt: DateTime.tryParse('${json['last_message_at']}'),
     subject: json['subject'] as String?,
+    hireId: json['hire_id'] as String?,
+    contractId: json['contract_id'] as String?,
   );
 
   final String id;
@@ -321,6 +364,12 @@ class ThreadSummary {
   final Counterpart counterpart;
   final int unread;
   final String? lastBody;
+  final String? lastKind;
+  final DateTime? lastAt;
+
+  /// What the chat is about: a hire, or a deal the creator took. An older server says none.
+  final String? hireId;
+  final String? contractId;
 
   String title({required bool bangla}) {
     final deal = _title(listing, bangla: bangla);
@@ -339,6 +388,8 @@ class DealMessage {
     this.offerTerms,
     this.offerState,
     this.sponsorship,
+    this.at,
+    this.pictures = const <String>[],
   });
 
   factory DealMessage.fromJson(Map<String, dynamic> json) {
@@ -354,9 +405,19 @@ class DealMessage {
       sponsorship: sponsorship == null
           ? null
           : Sponsorship.fromJson(sponsorship),
+      at: DateTime.tryParse('${json['created_at']}'),
+      pictures: <String>[
+        for (final url
+            in json['attachment_urls'] as List<dynamic>? ?? const <dynamic>[])
+          '$url',
+      ],
     );
   }
 
+  final DateTime? at;
+
+  /// Signed links to the pictures the two sent each other.
+  final List<String> pictures;
   final String id;
   final String kind;
   final String from;
@@ -725,6 +786,15 @@ class DealsRepository {
     );
   }
 
+  Future<void> sendPicture(String threadId, List<int> photo) async {
+    await _api.postForm(
+      '/market/threads/$threadId/attachments',
+      fields: <String, dynamic>{
+        'image': MultipartFile.fromBytes(photo, filename: 'photo.jpg'),
+      },
+    );
+  }
+
   /// WP-M6.3: three replies to pick from; empty = write your own. Never sends.
   Future<List<String>> smartReplies(String threadId) async {
     final json = await _api.post(
@@ -842,6 +912,7 @@ class EarningsSummary {
     this.openClawbacksPaisa = 0,
     this.hiresPaid = const EarningsBucket(count: 0, amountPaisa: 0),
     this.escrow = false,
+    this.held,
   });
 
   factory EarningsSummary.fromJson(Map<String, dynamic> json) {
@@ -876,6 +947,15 @@ class EarningsSummary {
         json['hires_paid'] as Map<String, dynamic>?,
       ),
       escrow: json['settlement_mode'] == 'ESCROW',
+      held: switch (json['balance']) {
+        final Map<String, dynamic> balance
+            when json['settlement_mode'] == 'ESCROW' =>
+          (
+            available: (balance['available_paisa'] as num?)?.toInt() ?? 0,
+            withdrawn: (balance['paid_total_paisa'] as num?)?.toInt() ?? 0,
+          ),
+        _ => null,
+      },
     );
   }
 
@@ -889,6 +969,9 @@ class EarningsSummary {
 
   /// A licensed partner holds and pays the money (`settlement_mode`); else the shop does.
   final bool escrow;
+
+  /// Escrow only: what the creator can withdraw, and what they have.
+  final ({int available, int withdrawn})? held;
 
   EarningsBucket bucket(String name) =>
       buckets[name] ?? const EarningsBucket(count: 0, amountPaisa: 0);
@@ -1019,11 +1102,6 @@ final earningsSummaryProvider = FutureProvider.autoDispose<EarningsSummary>((
 final attributedOrdersProvider =
     FutureProvider.autoDispose<List<AttributedOrder>>((ref) {
       return ref.watch(earningsRepositoryProvider).attributions();
-    });
-
-final pendingClaimsProvider =
-    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) {
-      return ref.watch(earningsRepositoryProvider).claims(state: 'PENDING');
     });
 
 final orderAttributionProvider = FutureProvider.autoDispose

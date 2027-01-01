@@ -90,6 +90,8 @@ class CreatorPick:
     sketch: Any = None
     #: WP-M6.3: an unexpired referral boost (never shown to the seller).
     boosted: bool = False
+    #: Has a photo, a channel and the blue tick: a shop may meet them in a list.
+    shown: bool = True
 
     def view(self, category: str | None = None) -> dict[str, Any]:
         from app.market.taxonomy import get_taxonomy
@@ -130,6 +132,7 @@ async def _creators(
     """``verified``: only approved (R3) workspaces. ``joined`` and ``test`` are filled with
     when each finished onboarding and which are test workspaces, from the same read."""
     from app.creators.models import CreatorProfile
+    from app.market.visibility import profile_shown
     from app.tenants.models import NetworkStatus, Tenant
 
     stmt = (
@@ -140,6 +143,9 @@ async def _creators(
             CreatorProfile.level,
             CreatorProfile.niches,
             CreatorProfile.audience_districts,
+            sa.and_(profile_shown(), Tenant.network_status == NetworkStatus.APPROVED.value).label(
+                "shown"
+            ),
             CreatorProfile.onboarding_completed_at,
             Tenant.is_test,
         )
@@ -159,7 +165,7 @@ async def _creators(
         joined.update({str(r.tenant_id): r.onboarding_completed_at for r in found})
     if test is not None:
         test.update(str(r.tenant_id) for r in found if r.is_test)
-    rows = [tuple(r)[:6] for r in found]
+    rows = [tuple(r)[:7] for r in found]
     return [
         CreatorPick(
             tenant_id=str(tenant_id),
@@ -168,8 +174,9 @@ async def _creators(
             level=int(level or 1),
             niches=list(niches or []),
             districts=list(districts or []),
+            shown=bool(shown),
         )
-        for tenant_id, handle, name, level, niches, districts in rows
+        for tenant_id, handle, name, level, niches, districts, shown in rows
         if str(tenant_id) not in exclude
     ]
 
@@ -262,7 +269,7 @@ async def _pool(db: AsyncSession) -> _Pool:
     now = time.monotonic()
     if keep and _POOL is not None and now - _POOL[0] < POOL_TTL_SECONDS:
         return _POOL[1]
-    creators = await _creators(db, set())
+    creators = [c for c in await _creators(db, set()) if c.shown]
     ids = [c.tenant_id for c in creators]
     sketches = await _sketches(db, ids)
     for pick in creators:
@@ -576,7 +583,10 @@ async def lookalike_creators(
     others = [
         c
         for c in creators
-        if c.tenant_id != seed.tenant_id and c.tenant_id not in exclude and c.sketch is not None
+        if c.shown
+        and c.tenant_id != seed.tenant_id
+        and c.tenant_id not in exclude
+        and c.sketch is not None
     ]
     for pick in others:
         pick.score = unit_cosine(seed.sketch, pick.sketch)

@@ -23,6 +23,8 @@ class LabelledField extends StatelessWidget {
     this.maxLines = 1,
     this.enabled = true,
     this.obscureText = false,
+    this.focusNode,
+    this.prefix,
   });
 
   final String label;
@@ -39,6 +41,10 @@ class LabelledField extends StatelessWidget {
   /// from a courier's panel: it is shoulder-surfable otherwise, and it is the
   /// one thing on that form that never comes back once saved.
   final bool obscureText;
+  final FocusNode? focusNode;
+
+  /// Stands in front of what is typed, like `ecomsbd.com/@`.
+  final String? prefix;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +59,7 @@ class LabelledField extends StatelessWidget {
         const SizedBox(height: 4),
         TextFormField(
           controller: controller,
+          focusNode: focusNode,
           keyboardType: keyboardType,
           inputFormatters: inputFormatters,
           validator: validator,
@@ -63,6 +70,7 @@ class LabelledField extends StatelessWidget {
           style: EcomsbdType.body,
           decoration: InputDecoration(
             hintText: hint,
+            prefixText: prefix,
             hintStyle: EcomsbdType.body.copyWith(color: EcomsbdColors.muted2),
             filled: true,
             fillColor: EcomsbdColors.miniTile,

@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/device/kom_effect.dart';
-import '../../data/hire/work.dart';
 import '../../data/market/market.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/seller_blocks.dart';
@@ -13,17 +11,20 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
-import '../hire/hire_screens.dart';
 import '../hire/opportunity_screens.dart';
 import '../market_deals/deal_inbox.dart';
 import '../market_trust/trust_views.dart';
+import '../market_v2/mv_ui.dart';
 import '../network/network_widgets.dart';
 import 'creator_onboarding.dart';
 import 'discovery_feed.dart';
 import 'earnings_view.dart';
 import 'profile_card.dart';
-import 'studio_deals.dart';
+import 'setup_steps.dart';
+import 'studio_page.dart';
 import 'studio_phone_home.dart';
+import 'studio_settings.dart';
+import 'work_view.dart';
 
 /// One tab of the creator workspace (V5 spec §5.3): Feed, Deals, Earnings,
 /// Inbox or Profile.
@@ -100,56 +101,36 @@ class StudioTab extends ConsumerWidget {
           : feed;
     } else if (destination == MarketDestination.deals ||
         destination == MarketDestination.work) {
-      content = ref.watch(creatorHireProvider)
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                // V6 WP-H2.5: paid work next to commission deals.
-                ListCard(
-                  children: <Widget>[
-                    ListCardRow(
-                      key: const ValueKey<String>('studio-opportunities'),
-                      icon: Icons.campaign_outlined,
-                      title: context.tr('hire.w.opportunities'),
-                      onTap: () => unawaited(
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const OpportunitiesScreen(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    ListCardRow(
-                      key: const ValueKey<String>('studio-hires'),
-                      icon: Icons.work_outline_rounded,
-                      title: context.tr('hire.w.myHires'),
-                      onTap: () => unawaited(
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const HiresScreen(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: EcomsbdSpacing.md),
-                const MyDealsView(),
-              ],
-            )
-          : const MyDealsView();
+      content = WorkView(onNavigate: onNavigate);
     } else if (destination == MarketDestination.inbox) {
       content = const DealInboxList();
     } else if (destination == MarketDestination.earnings) {
-      content = const EarningsView();
+      content = EarningsView(onNavigate: onNavigate);
     } else if (destination == MarketDestination.profile) {
-      content = const Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          CreatorProfileCard(),
-          CreatorTrustView(),
-          KomEffectSwitch(),
-        ],
+      content = MvSideScope(
+        side: MvSide.creator,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const CreatorProfileCard(),
+            const ProfileScoreCard(),
+            const SizedBox(height: EcomsbdSpacing.md),
+            ListCard(
+              children: <Widget>[
+                ListCardRow(
+                  key: const ValueKey<String>('studio-settings'),
+                  icon: Icons.tune_rounded,
+                  title: context.tr('settings.title'),
+                  onTap: () => unawaited(
+                    openStudio<void>(context, const StudioSettingsScreen()),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: EcomsbdSpacing.md),
+            const CreatorTrustView(),
+          ],
+        ),
       );
     } else {
       content = GlassCard(

@@ -135,7 +135,6 @@ export function minutesLeft(expiresAt: string, now: number = Date.now()): number
 }
 
 export const extensionEn = {
-  'nav.extension': 'Browser extension',
   'ext.subtitle': 'Capture orders from Messenger and WhatsApp Web in Chrome.',
   'ext.notEnabled': 'The browser extension is not available for your shop yet.',
   'ext.readOnly': 'Only the shop owner can pair an extension.',
@@ -167,7 +166,6 @@ export const extensionEn = {
 export type ExtensionKey = keyof typeof extensionEn;
 
 export const extensionBn: Record<ExtensionKey, string> = {
-  'nav.extension': 'ব্রাউজার এক্সটেনশন',
   'ext.subtitle': 'Chrome-এ Messenger ও WhatsApp Web থেকে অর্ডার নিন।',
   'ext.notEnabled': 'আপনার শপের জন্য ব্রাউজার এক্সটেনশন এখনো চালু হয়নি।',
   'ext.readOnly': 'শুধু শপের মালিক এক্সটেনশন যুক্ত করতে পারেন।',

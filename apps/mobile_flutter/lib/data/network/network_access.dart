@@ -24,6 +24,10 @@ class NetworkRepository {
     },
   );
 
+  /// Asks for the blue tick, once the list is complete.
+  Future<Json> submitVerification() =>
+      _api.post('/network/verification/submit');
+
   Future<List<Json>> brands() async {
     final body = await _api.get('/network/brands');
     return <Json>[

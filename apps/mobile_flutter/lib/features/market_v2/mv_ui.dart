@@ -16,6 +16,17 @@ import '../hire/hire_page.dart' show errorText;
 
 // -------------------------------------------------------------------- words ---
 
+/// What the server calls a job without a name (`hires/formats.yaml`), where that is not the
+/// app's own word.
+const Map<String, String> _written = <String, String>{
+  'Lower-third overlay bar': 'OVERLAY_LOWER_THIRD',
+  'Corner badge or logo': 'OVERLAY_CORNER',
+  'Top banner strip': 'OVERLAY_TOP_BANNER',
+  'Story set (3–5 frames)': 'STORY_SET',
+  'Shout-out in a live': 'LIVE_SHOUTOUT',
+  'Bundle (several formats in one hire)': 'BUNDLE',
+};
+
 extension MvText on BuildContext {
   bool get bangla => AppStrings.of(this).locale == AppLocale.bn;
 
@@ -64,6 +75,21 @@ extension MvText on BuildContext {
     return code;
   }
 
+  /// A job's title: its own name, or its format's name in this language. The server names a
+  /// job after its format when the shop gave none.
+  String jobTitle(String title) {
+    final code =
+        _written[title] ??
+        englishStrings.entries
+            .where(
+              (one) => one.key.startsWith('ad.formats.') && one.value == title,
+            )
+            .firstOrNull
+            ?.key
+            .substring('ad.formats.'.length);
+    return code == null ? title : tr('ad.formats.$code');
+  }
+
   /// "2026-12" → "Dec 2026".
   String month(String code) {
     final at = DateTime.tryParse('$code-15');
@@ -100,13 +126,13 @@ extension MvText on BuildContext {
 
 // -------------------------------------------------------------------- sides ---
 
-/// Orange with dark words for the shop, purple with white words for the creator (D12).
+/// The brand's orange for the shop, purple for the creator, both with white words.
 enum MvSide {
   seller(
-    main: EcomsbdColors.orange,
-    onMain: EcomsbdColors.ink,
-    soft: EcomsbdColors.brandSoft,
-    ink: EcomsbdColors.brandInk,
+    main: Color(0xFFCF3800),
+    onMain: Colors.white,
+    soft: Color(0xFFFFF1EA),
+    ink: Color(0xFFA32C00),
   ),
   creator(
     main: EcomsbdColors.studio,
@@ -906,15 +932,6 @@ class PlatformMark extends StatelessWidget {
     );
   }
 }
-
-IconData formatIcon(String code) => switch (code) {
-  'SHORT_VIDEO' => Icons.smartphone_rounded,
-  'DEDICATED_VIDEO' => Icons.smart_display_outlined,
-  'STORY_SET' => Icons.amp_stories_outlined,
-  'LIVE_SELLING' || 'LIVE_SHOUTOUT' => Icons.sensors_rounded,
-  commissionOnly => Icons.percent_rounded,
-  _ => Icons.movie_creation_outlined,
-};
 
 class MvVerified extends StatelessWidget {
   const MvVerified({this.size = 19, super.key});

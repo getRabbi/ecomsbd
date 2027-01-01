@@ -365,7 +365,7 @@ async def test_public_counts_leave_test_creators_out(
     async def creators() -> int | None:
         # A tenant-less session, like the public endpoint's.
         async with session_scope() as db:
-            return (await site_config._counts(db, True))["creators"]
+            return (await site_config._counts(db, True))[0]["creators"]
 
     before = await creators()
     assert before is not None and before >= 1

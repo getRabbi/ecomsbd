@@ -34,7 +34,7 @@ export function conservative(config: SiteConfig): SiteConfig {
   }
   return {
     ...config,
-    market: { public: false, creator_signup: 'CLOSED' },
+    market: { public: false, creator_signup: 'CLOSED', open_deals: false },
     money: { escrow_live: false, online_payments: false },
     counts: { live_deals: null, creators: null },
     status,
@@ -53,6 +53,11 @@ export function buildSiteConfig(raw = process.env.SITE_BUILD_CONFIG): SiteConfig
     parsed = null;
   }
   return conservative(parseSiteConfig(parsed));
+}
+
+/** The moment this HTML is made: a page's first render shows the prices of that moment. */
+export function renderedAt(): number {
+  return Date.now();
 }
 
 /** A page's head: the description that tells of the withdrawal fee once the build's config has one. */

@@ -18,6 +18,25 @@ const PATHS = {
       <rect x="3" y="16" width="7" height="5" rx="1.5" />
     </>
   ),
+  home: <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />,
+  compass: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15.5 8.5-2 5-5 2 2-5z" />
+    </>
+  ),
+  briefcase: (
+    <>
+      <rect x="3" y="7.5" width="18" height="12" rx="2" />
+      <path d="M8.5 7.5V6a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 6v1.5M3 13h18" />
+    </>
+  ),
+  wallet: (
+    <>
+      <rect x="3" y="6" width="18" height="13.5" rx="2.5" />
+      <path d="M3 9.5h18M16 14.5h2" />
+    </>
+  ),
   orders: (
     <>
       <rect x="5" y="4" width="14" height="17" rx="2" />
@@ -182,6 +201,7 @@ const PATHS = {
   ),
   close: <path d="M18 6 6 18M6 6l12 12" />,
   arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
+  back: <path d="m15 5-7 7 7 7" />,
   user: (
     <>
       <circle cx="12" cy="8" r="4" />

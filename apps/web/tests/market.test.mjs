@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { MARKET_PUBLIC_ROUTES, marketBn, marketEn, profileChanges, STUDIO_SECTIONS, studioSection } from '../lib/market.ts';
 import { SITE_PUBLIC_ROUTES } from '../lib/site-config.ts';
 import { workspaceRoutes as workspaceRoutesOf } from '../workspace-routes.mjs';
-import { homeHref, NAV, NETWORK_NAV, navFor, STUDIO_NAV } from '../lib/nav.ts';
+import { homeHref, NAV, navFor, NETWORK_NAV, STUDIO_NAV, TOOLS } from '../lib/nav.ts';
 
 /**
  * V5 WP-M0.5: the workstation's marketplace doors.
@@ -56,20 +56,18 @@ test('the seller section and the Studio are workspace routes', () => {
   assert.ok(workspaceRoutes.includes('studio'));
 });
 
-test('D4: the Network nav is exactly Home, Analytics (A1), five creator screens, Payments, Shop profile, Reviews, Settings', () => {
+test('seller final D1: nine items, and the bottom bar of a phone', () => {
   const network = navFor('network');
   assert.equal(network, NETWORK_NAV);
   assert.deepEqual(hrefs(network), [
     '/home',
     '/analytics',
     '/creators/explore',
-    '/creators/deals',
-    '/creators/campaigns',
-    '/creators/hires',
+    '/creators/work',
     '/creators/inbox',
+    '/creators/orders',
     '/creators/money',
     '/creators/shop-profile',
-    '/creators/reviews',
     '/creators/account',
   ]);
   // Hard rule 2: nothing from the Workstation in the Network.
@@ -78,10 +76,11 @@ test('D4: the Network nav is exactly Home, Analytics (A1), five creator screens,
   }
 });
 
-test('D2: the Workstation keeps its navigation, without Creators, with "Risk check"', () => {
+test('D21: the Workstation has nine items without Creators; "Risk check" is under More tools', () => {
   assert.equal(navFor('workstation'), NAV);
-  assert.ok(!hrefs(NAV).some((href) => href.startsWith('/creators') || href.startsWith('/studio') || href === '/home'));
-  const risk = NAV.flatMap((group) => group.items).find((item) => item.href === '/network');
+  assert.equal(hrefs(NAV).length, 9);
+  assert.ok(![...hrefs(NAV), ...hrefs(TOOLS)].some((href) => href.startsWith('/creators') || href.startsWith('/studio') || href === '/home'));
+  const risk = TOOLS.flatMap((group) => group.items).find((item) => item.href === '/network');
   assert.equal(risk.labelKey, 'nav.riskCheck');
 });
 

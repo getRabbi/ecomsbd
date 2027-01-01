@@ -161,7 +161,6 @@ export function courierProblemKey(code: unknown): AutopilotKey {
 }
 
 export const autopilotEn = {
-  'nav.autopilot': 'Autopilot',
   'ap.subtitle': 'Chat orders that are complete become orders on their own and go to the customer for confirmation.',
   'ap.notEnabled': 'Autopilot is not available for your shop yet.',
   'ap.readOnly': 'Only the shop owner can change this.',
@@ -241,7 +240,6 @@ export const autopilotEn = {
 export type AutopilotKey = keyof typeof autopilotEn;
 
 export const autopilotBn: Record<AutopilotKey, string> = {
-  'nav.autopilot': 'অটোপাইলট',
   'ap.subtitle': 'সম্পূর্ণ চ্যাট অর্ডার নিজে থেকেই অর্ডার হবে এবং কনফার্মেশনের জন্য কাস্টমারের কাছে যাবে।',
   'ap.notEnabled': 'আপনার দোকানে অটোপাইলট এখনো চালু হয়নি।',
   'ap.readOnly': 'শুধু দোকানের মালিক এটি বদলাতে পারেন।',

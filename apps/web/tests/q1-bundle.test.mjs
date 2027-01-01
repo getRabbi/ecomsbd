@@ -13,7 +13,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 const SCREEN_KEY = /['`](sh|ea|sp|st|dt|empty)\.[a-zA-Z$]/;
 // Key literals only (typed as StringKey, translated by the page that imports the register).
-const KEY_TABLES = new Set(['lib/network-screen-strings.ts', 'lib/seller-overview.ts']);
+const KEY_TABLES = new Set(['lib/seller-words.ts', 'lib/network-screen-strings.ts', 'lib/seller-overview.ts']);
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -27,7 +27,7 @@ function walk(dir, out = []) {
 
 test('the screen strings are their own file, EN and BN in step, none left in the shared one', () => {
   assert.deepEqual(Object.keys(networkScreenBn).sort(), Object.keys(networkScreenEn).sort());
-  assert.ok(Object.keys(networkScreenEn).length >= 150);
+  assert.ok(Object.keys(networkScreenEn).length >= 100);
   for (const key of Object.keys(networkEn)) assert.ok(!/^(sh|ea|sp|st|dt|empty)\./.test(key), key);
   assert.deepEqual(Object.keys(networkBn).sort(), Object.keys(networkEn).sort());
 });
@@ -36,7 +36,7 @@ test('every file that uses a screen string imports the register, and only Seller
   const users = ['app', 'components', 'lib']
     .flatMap((dir) => walk(join(ROOT, dir)))
     .filter((file) => !KEY_TABLES.has(file) && SCREEN_KEY.test(read(file)));
-  assert.ok(users.length >= 10, users.join(', '));
+  assert.ok(users.length >= 5, users.join(', '));
   for (const file of users) {
     assert.ok(read(file).includes("import '@/lib/network-screen-register';"), `${file} uses a screen string without the register`);
     assert.ok(
@@ -46,11 +46,8 @@ test('every file that uses a screen string imports the register, and only Seller
   }
 });
 
-test('the Orders tab on /creators/deals and its courier booking load on demand', () => {
-  const page = read('app/(app)/(seller)/creators/deals/page.tsx');
-  assert.match(page, /const CreatorOrders = dynamic\(\(\) => import\('@\/components\/network\/CreatorOrders'\)/);
-  assert.ok(!page.includes("import { CreatorOrders }"));
-  const orders = read('components/network/CreatorOrders.tsx');
-  assert.match(orders, /const CourierBooking = dynamic\(\(\) => import\('@\/components\/OrderPanel'\)/);
-  assert.match(orders, /import type \{ OrderDetail as PanelOrder \} from '@\/components\/OrderPanel';/);
+test('the courier booking of an order loads on demand', () => {
+  const panels = read('components/seller/orders/Panels.tsx');
+  assert.match(panels, /const CourierBooking = dynamic\(\(\) => import\('@\/components\/OrderPanel'\)/);
+  assert.ok(!/import \{[^}]*CourierBooking/.test(panels));
 });

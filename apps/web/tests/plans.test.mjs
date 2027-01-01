@@ -58,13 +58,12 @@ test('before the money the page says what happens to the days left, and where th
 });
 
 test('the plan a shop is on can be renewed, unless another service renews it', async () => {
-  const card = await read('../components/fees/PlansCard.tsx');
-  assert.match(card, /const renewsElsewhere = mine && options\.current\.source !== 'manual_admin' && !options\.current\.trial;/);
-  assert.match(card, /plan\.code === 'free' \|\| renewsElsewhere \? null : options\.pay_with === 'TRX_ID' \?/);
+  const page = await read('../components/seller/plan/SellerPlan.tsx');
+  assert.match(page, /const renewsElsewhere = mine && current\.source !== 'manual_admin' && !current\.trial;/);
+  assert.match(page, /\{renewsElsewhere \? null : open \? \(/);
+  assert.match(page, /mine \? \(current\.trial \? 's\.plan\.keep' : 's\.plan\.renew'\) : 's\.plan\.choose'/);
   // Only a plan paid here "does not renew by itself".
-  assert.match(card, /!current\.trial && current\.source === 'manual_admin' \?/);
-  assert.match(card, /mine \? \(options\.current\.trial \? c\.keepTrial : c\.renew\)/);
-  assert.deepEqual([plansCopy.en.renew, plansCopy.bn.renew], ['Renew', 'নবায়ন করুন']);
+  assert.match(await read('../components/fees/PlansCard.tsx'), /!current\.trial && current\.source === 'manual_admin' \?/);
 });
 
 test('the save line appears only when a plan makes this deal cheaper', () => {
@@ -112,15 +111,15 @@ test('every limit error, the low-balance notification and the composers lead to 
   assert.equal(creditLimit({ top_up: true, packs: [] }), true);
   assert.equal(creditLimit({ code: 'SOMETHING' }), false);
   const routes = await read('../lib/notifications.ts');
-  assert.match(routes, /route === 'billing' && notification\.payload\?\.target\?\.action === 'top_up'\) return '\/workstation#top-up'/);
-  assert.match(routes, /billing: '\/workstation#plans'/);
+  assert.match(routes, /route === 'billing' && notification\.payload\?\.target\?\.action === 'top_up'\) return '\/creators\/plan#top-up'/);
+  assert.match(routes, /billing: '\/creators\/plan#plans'/);
   for (const [file, pattern] of [
     ['../components/ui.tsx', /CREDIT_HREF/],
     ['../components/OrderPanel.tsx', /<TopUpLink \/>/],
     ['../app/(app)/(workstation)/campaigns/new/page.tsx', /<CreditBars kinds=\{\['SMS'\]\}/],
     ['../app/(app)/(workstation)/campaigns/[id]/page.tsx', /NO_SMS_CREDIT' \? <TopUpLink/],
     ['../app/(app)/(workstation)/settings/features/page.tsx', /<CreditBars kinds=\{\['CALLS'\]\}/],
-    ['../app/(app)/(shared)/workstation/page.tsx', /id="top-up"/],
+    ['../components/seller/plan/SellerPlan.tsx', /id="top-up"/],
   ]) {
     assert.match(await read(file), pattern, file);
   }
@@ -130,11 +129,10 @@ test('every limit error, the low-balance notification and the composers lead to 
 });
 
 test('the Play build is never sent to an outside payment for a plan', async () => {
-  const card = await read('../components/fees/PlansCard.tsx');
-  // WEB_ONLY / PLAY show words, no link and no form.
-  const webOnly = card.slice(card.indexOf('data-testid="plan-web-only"') - 200, card.indexOf('data-testid="plan-web-only"') + 200);
-  assert.doesNotMatch(webOnly, /href=|<Link|window\.open/);
-  assert.match(card, /options\.pay_with === 'TRX_ID' \?/);
+  const page = await read('../components/seller/plan/SellerPlan.tsx');
+  // WEB_ONLY / PLAY show words, no link, no button and no form.
+  assert.match(page, /if \(options\.pay_with !== 'TRX_ID'\) return <p className="sl-planbox__now">\{mine \? t\('s\.plan\.on', \{ plan: name \}\) : c\.webOnly\}<\/p>;/);
+  assert.ok(page.indexOf("options.pay_with !== 'TRX_ID'") < page.indexOf('data-testid={`plan-pay-'));
 });
 
 test('the site config gives plans, packs and the next version, or nothing half-read', () => {
@@ -160,26 +158,24 @@ test('the site config gives plans, packs and the next version, or nothing half-r
 });
 
 test('C5: a plan promises calls and AI reading only where they run', async () => {
-  const card = await read('../components/fees/PlansCard.tsx');
-  assert.match(card, /on=\{options\.features\?\.auto_calls !== false\} why=\{c\.callsSoon\}/);
-  assert.match(card, /on=\{options\.features\?\.ai_parse !== false\} why=\{c\.aiSoon\}/);
-  assert.deepEqual([plansCopy.en.soon, plansCopy.bn.soon], ['Soon', 'শিগগির']);
-  const site = await read('../lib/site-copy.ts');
-  assert.equal(site.match(/(calls|ai): '[^']*, where available'/g).length, 3);
-  assert.equal(site.match(/(calls|ai): '[^']*\(যেখানে চালু আছে\)'/g).length, 3);
+  const page = await read('../components/seller/plan/SellerPlan.tsx');
+  assert.match(page, /features\?\.auto_calls === false \? t\('s\.plan\.soonCalls'\) : null, features\?\.ai_parse === false \? t\('s\.plan\.soonAi'\) : null/);
+  assert.match(page, /data-testid="plan-soon"/);
+  // The public fees page says it once, under the three plans.
+  const { feeWords } = await import('../lib/fee-words.ts');
+  assert.match(feeWords.en.available, /Automatic calls and AI work in shops where they are switched on/);
+  assert.match(feeWords.bn.available, /যেসব দোকানে চালু আছে/);
 });
 
-test('E3, E8: a greyed Upgrade says why, and Top up always opens the packs', async () => {
-  const card = await read('../components/fees/PlansCard.tsx');
-  // Either way of paying is enough; with neither the button is grey and says why.
-  assert.match(card, /const open = options\.available \|\| options\.online\?\.available === true;/);
-  assert.match(card, /disabled=\{!open\}/);
-  assert.match(card, /open \? null : \(\s*<span className="card__hint" id=/);
+test('E3, E8: a plan that cannot be paid yet says why, and Top up always opens the packs', async () => {
+  const page = await read('../components/seller/plan/SellerPlan.tsx');
+  // Either way of paying is enough; with neither there is no button and it says why.
+  assert.match(page, /const open = options\.available \|\| options\.online\?\.available === true;/);
+  assert.match(page, /data-testid="plan-pay-off">\s*\{c\.payOff\}/);
   assert.equal(plansCopy.en.payOff, "Payments open soon — we're adding our bKash/Nagad number");
   assert.match(plansCopy.bn.payOff, /বিকাশ\/নগদ/);
   // The section the links go to is there even while SMS and calls are free.
-  const page = await read('../app/(app)/(shared)/workstation/page.tsx');
-  assert.match(page, /\{owner && credit\.data \? \(\s*<div id="top-up">/);
+  assert.match(page, /<section className="sf-card" id="top-up"/);
   const { feesCopy } = await import('../lib/fees.ts');
   assert.match(feesCopy.en.packsAhead, /^Free until \{date\} — you can buy ahead/);
   assert.match(feesCopy.bn.packsAhead, /^\{date\} পর্যন্ত ফ্রি/);

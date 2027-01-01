@@ -7,13 +7,44 @@ visitors of the public site, still shown to test workspaces so the walks work.
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.tenancy import allow_cross_tenant
-from app.market.models import MarketListing, SellerMarketSettings
+from app.market.models import MarketListing, MarketPublicCreator, SellerMarketSettings
 from app.tenants.models import Tenant, test_tenant_ids
+
+
+def shown_to_shops() -> sa.ColumnElement[bool]:
+    """Seller final, D7: whom a shop meets in a list or a search. A creator without a photo
+    or a channel is not there yet; one without the blue tick has no public row at all.
+    A page opened by its link and a creator the shop already works with stay as they are."""
+    row = MarketPublicCreator
+
+    def filled(column: Any) -> sa.ColumnElement[bool]:
+        # JSON as text: the same words on PostgreSQL and SQLite.
+        return sa.func.coalesce(sa.cast(column, sa.Text), "[]").not_in(["[]", "null", ""])
+
+    return sa.and_(
+        row.avatar_key.is_not(None), sa.or_(filled(row.links), filled(row.channel_stats))
+    )
+
+
+def profile_shown() -> sa.ColumnElement[bool]:
+    """:func:`shown_to_shops` for a read of ``CreatorProfile`` itself. The blue tick is the
+    workspace's (``Tenant.network_status``): the caller asks for it."""
+    from app.creators.models import CreatorChannel, CreatorProfile
+    from app.social.models import SocialChannel
+
+    return sa.and_(
+        CreatorProfile.avatar_key.is_not(None),
+        sa.or_(
+            sa.exists().where(CreatorChannel.tenant_id == CreatorProfile.tenant_id),
+            sa.exists().where(SocialChannel.tenant_id == CreatorProfile.tenant_id),
+        ),
+    )
 
 
 async def hidden_listing_ids(db: AsyncSession, viewer: uuid.UUID | None) -> set[uuid.UUID]:

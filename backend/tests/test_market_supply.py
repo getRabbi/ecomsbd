@@ -146,7 +146,18 @@ async def _project(listing_id: str) -> None:
         await sync_listing(db, uuid.UUID(listing_id))
 
 
+async def _photo(creator: dict[str, Any]) -> None:
+    """A shop meets no creator without a photo in a list (seller final, D7)."""
+    async with system_session("test: a creator's photo") as db:
+        await db.execute(
+            sa.update(CreatorProfile)
+            .where(CreatorProfile.tenant_id == uuid.UUID(str(creator["tenant_id"])))
+            .values(avatar_key="market/test/face.jpg")
+        )
+
+
 async def _onboard(client: AsyncClient, creator: dict[str, Any], handle: str) -> None:
+    await _photo(creator)
     headers = auth_header(creator)
     steps = [
         ("PATCH", "/v1/market/creator/profile", {"handle": handle}),
@@ -461,6 +472,37 @@ async def test_handle_rules_limit_and_redirect(client: AsyncClient) -> None:
         "/v1/market/creator/profile", json={"handle": first}, headers=auth_header(other)
     )
     assert blocked.status_code == 409
+
+
+@pytest.mark.usefixtures("market_flags")
+async def test_a_name_can_be_asked_for_while_it_is_typed(client: AsyncClient) -> None:
+    owner = await _creator(client)
+    name = f"nila{uuid.uuid4().hex[:6]}"
+    await client.patch(
+        "/v1/market/creator/profile", json={"handle": name}, headers=auth_header(owner)
+    )
+
+    async def ask(raw: str, session: dict[str, Any]) -> dict[str, Any]:
+        answer = await client.get(
+            "/v1/creators/handle", params={"name": raw}, headers=auth_header(session)
+        )
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    # Before there is a Studio to save it in, and from a shop.
+    newcomer = await sign_in(client, _phone())
+    assert await ask(f"@{name.upper()}", newcomer) == {"handle": name, "state": "taken"}
+    assert (await ask(f"{name}2", newcomer))["state"] == "free"
+    assert (await ask("ab", newcomer))["state"] == "format"
+    assert (await ask("Support", newcomer))["state"] == "reserved"
+    # One's own name is not somebody else's.
+    assert (await ask(name, owner))["state"] == "free"
+    # A name given up keeps leading to its creator for 90 days: nobody else gets it.
+    await client.patch(
+        "/v1/market/creator/profile", json={"handle": f"{name}x"}, headers=auth_header(owner)
+    )
+    assert (await ask(name, newcomer))["state"] == "taken"
+    assert (await client.get("/v1/creators/handle", params={"name": name})).status_code == 401
 
 
 @pytest.mark.usefixtures("market_flags")

@@ -96,6 +96,9 @@ class AdminPermission(StrEnum):
     PRICING_WRITE = "admin.pricing_write"
     #: Fees P4: write and run promotions, make codes, decide held uses.
     PROMO_WRITE = "admin.promo_write"
+    #: Send creators' withdrawals by hand: the full numbers, sent, sent back, pause.
+    #: SUPERADMIN only.
+    PAYOUT_SEND = "admin.payout_send"
     #: Let people into the panel, change their role, put them out. SUPERADMIN only.
     PEOPLE_MANAGE = "admin.people_manage"
     #: Block a shop, a creator or a person, and let them back in. SUPERADMIN only.

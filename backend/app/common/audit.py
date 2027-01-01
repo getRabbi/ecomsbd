@@ -159,6 +159,14 @@ class AuditAction(StrEnum):
     ONLINE_PAYMENT_CHECKED = "billing.online_payment_checked"
     ONLINE_PAYMENT_REFUND_REQUESTED = "billing.online_payment_refund_requested"
     ONLINE_PAYMENT_REFUNDED = "billing.online_payment_refunded"
+    #: Creators' withdrawals that staff send by hand (app.market_ledger.payout_desk).
+    ADMIN_PAYOUT_NUMBER_SHOWN = "admin.payout_number_shown"
+    ADMIN_PAYOUT_SENT = "admin.payout_sent"
+    ADMIN_PAYOUT_SENT_BACK = "admin.payout_sent_back"
+    ADMIN_PAYOUTS_PAUSED = "admin.payouts_paused"
+    ADMIN_PAYOUTS_RESUMED = "admin.payouts_resumed"
+    ADMIN_PAYOUT_BALANCE_SET = "admin.payout_balance_set"
+    ADMIN_PAYOUT_LIST_EXPORTED = "admin.payout_list_exported"
     ONLINE_PAYMENT_CLOSED = "billing.online_payment_closed"
     BILLING_RECONCILED = "billing.reconciled"
     SUBSCRIPTION_STATE_CHANGED = "billing.subscription_state_changed"
@@ -250,6 +258,8 @@ class AuditAction(StrEnum):
     #: V5 WP-M4.4: support opened a dispute for a party, or decided one.
     ADMIN_MARKET_DISPUTE_OPENED = "admin.market_dispute_opened"
     ADMIN_MARKET_DISPUTE_RESOLVED = "admin.market_dispute_resolved"
+    #: Seller final, D17: a shop opened a creator's full payout number to pay them.
+    MARKET_PAYOUT_NUMBER_VIEWED = "market.payout_number_viewed"
     #: V5 WP-M4.2/M4.3: support changed a seller's settlement mode.
     ADMIN_MARKET_SETTLEMENT_MODE = "admin.market_settlement_mode"
     #: Fees P2: the Pricing Book's draft was started or edited; a version published.

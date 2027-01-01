@@ -11,7 +11,6 @@ import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/features/creator_studio/discovery_feed.dart';
 import 'package:ecomsbd/features/creator_studio/studio_deals.dart';
-import 'package:ecomsbd/features/market_seller/discover_creators.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
 import 'package:ecomsbd/l10n/analytics_strings.dart';
@@ -32,8 +31,6 @@ import 'commerce_harness.dart';
 ///   only as a hash to the signals;
 /// * the deal page: the feed position goes with take, follow the seller,
 ///   similar deals;
-/// * the seller's Discover creators: one invite, "Invite top 10" and the plan
-///   notice for a Free shop;
 /// * every screen fits 360×800 in English and Bangla.
 
 AccountProfile _profile(String kind) =>
@@ -473,124 +470,6 @@ void main() {
           ).where((event) => event['type'] == 'dwell');
           expect(dwell.single, containsPair('surface', 'for_you'));
           expect(dwell.single, containsPair('listing_id', 'listing-1'));
-        },
-      );
-    });
-
-    group('seller (${locale.name})', () {
-      testWidgets(
-        'Discover creators fits 360×800; one invite, then "Invite top 10" '
-        'on a Free shop shows the plan notice',
-        (tester) async {
-          final auth = await _pump(
-            tester,
-            const DiscoverCreatorsScreen(),
-            locale: locale,
-            kind: 'SELLER',
-            routes: (auth) {
-              auth.adapter.onJson('GET', '/market/listings', <String, dynamic>{
-                'items': <Map<String, dynamic>>[
-                  <String, dynamic>{
-                    'id': 'listing-1',
-                    'title_en': 'Cotton Panjabi',
-                    'title_bn': 'কটন পাঞ্জাবি',
-                    'status': 'ACTIVE',
-                    'display_price_paisa': 100000,
-                  },
-                ],
-              });
-              auth.adapter.onJson(
-                'GET',
-                '/discovery/creators/recommended',
-                <String, dynamic>{
-                  'items': <Map<String, dynamic>>[
-                    <String, dynamic>{
-                      'handle': 'rimastyles',
-                      'name': 'Rima Styles',
-                      'level': 2,
-                      'niches': <String>['mens-fashion'],
-                      'reason_chips': <Map<String, dynamic>>[
-                        <String, dynamic>{
-                          'code': 'SOLD_SIMILAR',
-                          'en': 'Sold similar deals',
-                          'bn': 'একই রকম ডিল বিক্রি করেছেন',
-                        },
-                      ],
-                      'invite_capped': false,
-                    },
-                  ],
-                },
-              );
-              auth.adapter.onJson(
-                'GET',
-                '/discovery/creators/lookalike',
-                <String, dynamic>{
-                  'seed': null,
-                  'items': const <Map<String, dynamic>>[],
-                },
-              );
-              auth.adapter.onJson('POST', '/market/invites', <String, dynamic>{
-                'id': 'invite-1',
-              });
-              auth.adapter.on(
-                'POST',
-                '/discovery/creators/invite-top',
-                (_) => const FakeReply(<String, dynamic>{
-                  'code': 'ENTITLEMENT_REQUIRED',
-                  'message_en': 'Not allowed now',
-                  'message_bn': 'এখন করা যাবে না',
-                  'retryable': false,
-                }, statusCode: 402),
-              );
-            },
-          );
-          expect(tester.takeException(), isNull);
-          expect(find.text('Rima Styles'), findsOneWidget);
-          expect(
-            auth.adapter
-                .to('GET', '/discovery/creators/recommended')
-                .single
-                .query,
-            containsPair('listing_id', 'listing-1'),
-          );
-          await tester.tap(
-            find.widgetWithText(
-              TextButton,
-              _tr(locale, 'disc.seller.inviteOne'),
-            ),
-          );
-          await settle(
-            tester,
-            frames: 4,
-            step: const Duration(milliseconds: 50),
-          );
-          expect(
-            auth.adapter.to('POST', '/market/invites').single.jsonBody,
-            <String, dynamic>{
-              'listing_id': 'listing-1',
-              'handle': 'rimastyles',
-            },
-          );
-          await tester.tap(find.byType(FilledButton));
-          await settle(
-            tester,
-            frames: 4,
-            step: const Duration(milliseconds: 50),
-          );
-          expect(
-            auth.adapter
-                .to('POST', '/discovery/creators/invite-top')
-                .single
-                .jsonBody,
-            <String, dynamic>{'listing_id': 'listing-1', 'count': 10},
-          );
-          expect(
-            find.text(
-              locale == AppLocale.bn ? 'এখন করা যাবে না' : 'Not allowed now',
-            ),
-            findsOneWidget,
-          );
-          expect(tester.takeException(), isNull);
         },
       );
     });

@@ -35,6 +35,8 @@ from app.hire_campaigns.models import HireCampaign, HireCampaignState
 from app.market.models import ListingStatus, MarketListing
 from app.market.today import waiting as today_waiting
 from app.market.today_models import MarketTodayCard
+from app.market_ledger.models import MarketRailOperation
+from app.market_ledger.payout_desk import WAITING as WITHDRAWALS_WAITING
 from app.metrics.models import FlagState, MetricFlag
 from app.orders.models import Order
 from app.promotions.models import PromotionRedemption, RedemptionState
@@ -53,6 +55,12 @@ _QUEUES: tuple[tuple[str, AdminPermission, Any, tuple[Any, ...]], ...] = (
         (BillingPaymentSubmission.state == str(ManualPaymentState.SUBMITTED),),
     ),
     ("online_payments", AdminPermission.BILLING_READ, OnlinePayment.updated_at, ONLINE_WAITING),
+    (
+        "withdrawals",
+        AdminPermission.BILLING_READ,
+        MarketRailOperation.created_at,
+        WITHDRAWALS_WAITING,
+    ),
     (
         # Test accounts are left out: nobody waits for them.
         "verification",

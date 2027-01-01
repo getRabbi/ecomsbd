@@ -1,11 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { MessageButton, type CreatorActions, type Subject } from '@/components/market-v2/actions';
-import { CardSkeletons, CreatorCardV2 } from '@/components/market-v2/CreatorCardV2';
-import type { Comparing } from '@/components/market-v2/ExploreGrid';
+import { CardsOnTheWay, FindCard, type View } from '@/components/seller/creators/FindCard';
 import { Card, EmptyState, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { FeedPosition } from '@/lib/discovery';
@@ -36,19 +35,20 @@ type Events = ReturnType<typeof useDiscoveryEvents>;
 /**
  * M1/M3/M4: the seller's Creators feed: cards matched to what the shop sells, each with its
  * first reason; more load on scroll, 20 at a time. Impressions count once a card is half
- * visible for a second. Under them who follows the shop, how complete its profile is and
- * how matching works.
+ * visible for a second. After the last one `then` goes on (everybody else), and under it who
+ * follows the shop, how complete its profile is and how matching works.
  */
 export function SellerFeed({
   surface,
   actions,
-  format,
-  compare,
+  view,
+  then,
 }: {
   surface: SellerSurface;
   actions: CreatorActions;
-  format?: string | null;
-  compare?: Comparing;
+  view: View;
+  /** Gets the handles that are shown. */
+  then?: (shown: string[]) => ReactNode;
 }) {
   const { t } = useSession();
   const events = useDiscoveryEvents(SELLER_CARD_EVENTS);
@@ -79,18 +79,18 @@ export function SellerFeed({
   const items = pages.flatMap((page) => page.items.map((item) => ({ item, page })));
   const creators = items.filter(({ item }) => item.kind !== 'BENCHMARK' && item.creator);
   return (
-    <div className="mv-block" data-testid="seller-feed">
+    <div className="sf-block" data-testid="seller-feed">
       {first.error ? <ErrorState error={first.error} onRetry={first.reload} /> : null}
       {error ? <ErrorState error={error} /> : null}
       {/* S3: card-shaped placeholders, the height of a creator card. */}
-      {!first.data && !first.error ? <CardSkeletons /> : null}
-      {first.data && !creators.length ? (
+      {!first.data && !first.error ? <CardsOnTheWay /> : null}
+      {first.data && !creators.length && !then ? (
         <Card>
           <EmptyState icon="search" title={t(`sf.empty.${surface}` as StringKey)} />
         </Card>
       ) : null}
       {creators.length ? (
-        <div className="mv-cards">
+        <div className="sl-cards">
           {creators.map(({ item, page }) => (
             <FeedCard
               key={`${page.request_id}:${item.creator!.creator_tenant_id}`}
@@ -98,8 +98,8 @@ export function SellerFeed({
               where={{ surface: page.event_surface, request_id: page.request_id, position: item.position }}
               events={events}
               actions={actions}
-              format={format}
-              compare={compare}
+              view={view}
+              best={item.position === 1 && surface === 'for_you'}
             />
           ))}
         </div>
@@ -110,6 +110,7 @@ export function SellerFeed({
           {t('sf.more')}
         </button>
       ) : null}
+      {then && first.data && !next ? then(creators.map(({ item }) => item.creator!.handle)) : null}
       {items
         .filter(({ item }) => item.kind === 'BENCHMARK')
         .map(({ item, page }) => (
@@ -179,15 +180,15 @@ function FeedCard({
   where,
   events,
   actions,
-  format,
-  compare,
+  view,
+  best,
 }: {
   item: SellerFeedItem;
   where: FeedPosition;
   events: Events;
   actions: CreatorActions;
-  format?: string | null;
-  compare?: Comparing;
+  view: View;
+  best: boolean;
 }) {
   const { t, locale } = useSession();
   const seen = item.creator!;
@@ -203,9 +204,9 @@ function FeedCard({
 
   if (hidden) {
     return (
-      <div className="mv-card mv-gone" role="status">
-        <span className="mv-soft">{t('sf.hidden')}</span>
-        <button type="button" className="mv-btn" onClick={() => void actions.act(subject, 'unhide').then((ok) => ok && setHidden(false))}>
+      <div className="sl-creator sl-gone" role="status">
+        <span className="sf-soft">{t('sf.hidden')}</span>
+        <button type="button" className="sf-btn" onClick={() => void actions.act(subject, 'unhide').then((ok) => ok && setHidden(false))}>
           {t('sf.undo')}
         </button>
       </div>
@@ -219,20 +220,20 @@ function FeedCard({
   }
 
   return (
-    <CreatorCardV2
+    <FindCard
       cardRef={events.watch(seen.creator_tenant_id, where)}
       onOpen={opened}
       subject={subject}
       actions={actions}
-      format={format}
-      quote
+      view={view}
+      totals={null}
+      tag={best ? t('mv.x.sort.match') : item.kind === 'NEW' ? t('s.home.newHere') : following ? t('sf.following') : null}
       why={OWN_LINE.includes(item.kind) || !first ? kindLine(item, t as never, locale) : first}
-      compare={compare ? { on: compare.has(creator.handle), full: compare.full, toggle: () => compare.toggle(creator) } : undefined}
       footer={
-        <div className="mv-morepart">
+        <div className="sl-why">
           <button
             type="button"
-            className="mv-link"
+            className="sf-link"
             aria-expanded={more}
             onClick={() => {
               setMore(!more);
@@ -250,29 +251,29 @@ function FeedCard({
                 ))}
               </ul>
               {hiding ? (
-                <div className="mv-morepart__pick" role="group" aria-label={t('sf.hideTitle')}>
+                <div className="sl-why__acts" role="group" aria-label={t('sf.hideTitle')}>
                   <b>{t('sf.hideTitle')}</b>
                   {SELLER_HIDE_REASONS.map((reason) => (
-                    <button key={reason} type="button" className="mv-btn" onClick={() => void hide(reason)}>
+                    <button key={reason} type="button" className="sf-btn" onClick={() => void hide(reason)}>
                       {t(`sf.hide.${reason}`)}
                     </button>
                   ))}
-                  <button type="button" className="mv-link" onClick={() => setHiding(false)}>
+                  <button type="button" className="sf-link" onClick={() => setHiding(false)}>
                     {t('sf.cancel')}
                   </button>
                 </div>
               ) : (
-                <div className="mv-morepart__row">
+                <div className="sl-why__acts">
                   <button
                     type="button"
-                    className="mv-btn"
+                    className="sf-btn"
                     aria-pressed={following}
                     onClick={() => void actions.act(subject, following ? 'unfollow' : 'follow').then((ok) => ok && setFollowing(!following))}
                   >
                     {t(following ? 'sf.following' : 'sf.follow')}
                   </button>
                   <MessageButton creator={creator} actions={actions} label={t('sf.message')} onAsk={() => void actions.act(subject, 'message')} />
-                  <button type="button" className="mv-btn" onClick={() => setHiding(true)}>
+                  <button type="button" className="sf-btn" onClick={() => setHiding(true)}>
                     {t('sf.hide')}
                   </button>
                 </div>

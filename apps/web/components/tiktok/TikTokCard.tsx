@@ -189,10 +189,9 @@ export function TikTokCard({
         />
       ))}
       {data && !data.accounts.length ? (data.available ? <Consent scopes={data.scopes} /> : <p className="muted">{t('tt.off')}</p>) : null}
-      {data?.available ? (
-        <button type="button" className={`btn ${data.accounts.length ? 'btn--sm' : 'btn--primary'}`} onClick={onConnect}>
-          {t(data.accounts.length ? 'tt.another' : 'tt.connect')}
-        </button>
+      {/* Another account: "Add another" on the accounts card above. */}
+      {data?.available && !data.accounts.length ? (
+        <button type="button" className="btn btn--primary" onClick={onConnect}>{t('tt.connect')}</button>
       ) : null}
     </Card>
   );

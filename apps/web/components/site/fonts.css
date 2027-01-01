@@ -45,6 +45,30 @@
     U+2074, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+2713, U+FEFF, U+FFFD;
 }
 
+/*
+ * The same face for a Bangla page, in two files instead of three: there it draws the spaces, the
+ * punctuation and a few names beside Noto Sans Bengali, which has one bold weight too.
+ */
+@font-face {
+  font-family: 'Reddit Sans BN';
+  src: url('/fonts/reddit-sans-400.v1.woff2') format('woff2');
+  font-weight: 300 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+2713, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Reddit Sans BN';
+  src: url('/fonts/reddit-sans-800.v1.woff2') format('woff2');
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+2713, U+FEFF, U+FFFD;
+}
+
 @font-face {
   font-family: 'Noto Sans Bengali';
   src: url('/fonts/noto-sans-bengali-400.v1.woff2') format('woff2');

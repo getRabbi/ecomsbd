@@ -143,19 +143,23 @@ export function lengthLine(seconds: number | null): string | null {
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
-/** TikTok's counts are TikTok's word, read through its API: ecomsbd does not verify them. */
+/** Only YouTube's views count as verified; the others are that platform's word, read through its API. */
 export function viewsLabel(platform: string, level: string): 'tt.testViews' | 'tt.views' | 'hire.pf.views' {
   if (level === 'T2') return 'tt.testViews';
-  return platform === 'tiktok' ? 'tt.views' : 'hire.pf.views';
+  return platform === 'youtube' ? 'hire.pf.views' : 'tt.views';
 }
 
-const HOSTS = ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'];
+const HOSTS: ['tiktok' | 'instagram' | 'facebook_page', RegExp][] = [
+  ['tiktok', /^((www|m|vm|vt)\.)?tiktok\.com$/],
+  ['instagram', /^(www\.)?instagram\.com$/],
+  ['facebook_page', /^((www|m|web)\.)?facebook\.com$/],
+];
 
 /** Which platform a pasted video link is for. Only the host decides; the API checks the rest. */
-export function linkPlatform(link: string): 'tiktok' | 'youtube' {
+export function linkPlatform(link: string): 'tiktok' | 'instagram' | 'facebook_page' | 'youtube' {
   try {
     const url = new URL(/^https?:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`);
-    return HOSTS.includes(url.hostname.toLowerCase()) ? 'tiktok' : 'youtube';
+    return HOSTS.find(([, host]) => host.test(url.hostname.toLowerCase()))?.[0] ?? 'youtube';
   } catch {
     return 'youtube';
   }
@@ -213,7 +217,6 @@ export const tiktokEn = {
   'tt.off': 'We are opening TikTok to creators step by step, and it is not open for this workspace yet. You can still work with fixed prices there.',
   'tt.lead': 'Connect your TikTok account to show your own videos and their numbers here.',
   'tt.connect': 'Connect TikTok',
-  'tt.another': 'Connect another TikTok account',
   'tt.reads': 'What TikTok will ask you to allow',
   'tt.scope.user.info.basic': 'Your name and profile picture, to show which account is connected',
   'tt.scope.user.info.profile': 'Your @username, bio, verified badge and profile link',
@@ -241,9 +244,6 @@ export const tiktokEn = {
   'tt.sure': 'Disconnect this TikTok account? Its videos leave your portfolio, and paid posts that are still being measured stop getting new numbers.',
   'tt.yes': 'Yes, disconnect',
   'tt.no': 'Keep it',
-  'tt.finishing': 'Finishing the connection…',
-  'tt.result.connected': 'TikTok is connected. Now choose the videos you want in your portfolio.',
-  'tt.result.claimed': 'This TikTok account is already connected to another ecomsbd workspace. Disconnect it there first.',
   'tt.choose': 'Choose videos',
   'tt.pick.title': 'Your public TikTok videos',
   'tt.pick.hint': 'Tick the ones you want in your portfolio. The others are not saved.',
@@ -253,9 +253,6 @@ export const tiktokEn = {
   'tt.pick.empty': 'No public videos on this account yet.',
   'tt.pick.added': '{n} added to your portfolio.',
   'tt.pick.missing': '{n} could not be added: no longer public.',
-  'tt.linkHint': 'A YouTube or TikTok link to your own video.',
-  'tt.linkHintTiktok': 'A link to a public video of the TikTok account you connected.',
-  'tt.linkHintYoutube': 'TikTok videos: connect your account above first.',
   'tt.remove': 'Remove',
   'tt.numbers': 'Numbers',
   'tt.testViews': 'test views',
@@ -313,7 +310,6 @@ export const tiktokBn: typeof tiktokEn = {
   'tt.off': 'TikTok ক্রিয়েটরদের জন্য ধাপে ধাপে চালু হচ্ছে, এই ওয়ার্কস্পেসে এখনো চালু হয়নি। ততদিন সেখানে নির্দিষ্ট দামে কাজ করতে পারবেন।',
   'tt.lead': 'আপনার TikTok অ্যাকাউন্ট কানেক্ট করুন, তাহলে নিজের ভিডিও ও তার সংখ্যা এখানে দেখাতে পারবেন।',
   'tt.connect': 'TikTok কানেক্ট করুন',
-  'tt.another': 'আরেকটি TikTok অ্যাকাউন্ট কানেক্ট করুন',
   'tt.reads': 'TikTok আপনার কাছে যেসব অনুমতি চাইবে',
   'tt.scope.user.info.basic': 'আপনার নাম ও প্রোফাইল ছবি, কোন অ্যাকাউন্ট কানেক্ট হলো তা দেখাতে',
   'tt.scope.user.info.profile': 'আপনার @username, বায়ো, ভেরিফায়েড ব্যাজ ও প্রোফাইল লিংক',
@@ -341,9 +337,6 @@ export const tiktokBn: typeof tiktokEn = {
   'tt.sure': 'এই TikTok অ্যাকাউন্ট ডিসকানেক্ট করবেন? এর ভিডিওগুলো পোর্টফোলিও থেকে চলে যাবে, আর যেসব পেইড পোস্টের হিসাব চলছে সেগুলোতে নতুন সংখ্যা আসবে না।',
   'tt.yes': 'হ্যাঁ, ডিসকানেক্ট করুন',
   'tt.no': 'থাক',
-  'tt.finishing': 'কানেকশন শেষ করা হচ্ছে…',
-  'tt.result.connected': 'TikTok কানেক্ট হয়েছে। এবার পোর্টফোলিওতে যে ভিডিওগুলো চান সেগুলো বাছুন।',
-  'tt.result.claimed': 'এই TikTok অ্যাকাউন্ট আরেকটি ecomsbd ওয়ার্কস্পেসে কানেক্ট করা আছে। আগে সেখান থেকে ডিসকানেক্ট করুন।',
   'tt.choose': 'ভিডিও বাছুন',
   'tt.pick.title': 'আপনার পাবলিক TikTok ভিডিও',
   'tt.pick.hint': 'পোর্টফোলিওতে যেগুলো চান সেগুলোতে টিক দিন। বাকিগুলো সেভ হয় না।',
@@ -353,9 +346,6 @@ export const tiktokBn: typeof tiktokEn = {
   'tt.pick.empty': 'এই অ্যাকাউন্টে এখনো কোনো পাবলিক ভিডিও নেই।',
   'tt.pick.added': '{n}টি পোর্টফোলিওতে যোগ হয়েছে।',
   'tt.pick.missing': '{n}টি যোগ করা যায়নি: এখন আর পাবলিক নয়।',
-  'tt.linkHint': 'আপনার নিজের ভিডিওর YouTube বা TikTok লিংক।',
-  'tt.linkHintTiktok': 'আপনার কানেক্ট করা TikTok অ্যাকাউন্টের কোনো পাবলিক ভিডিওর লিংক।',
-  'tt.linkHintYoutube': 'TikTok ভিডিওর জন্য আগে উপরে অ্যাকাউন্ট কানেক্ট করুন।',
   'tt.remove': 'সরান',
   'tt.numbers': 'সংখ্যা',
   'tt.testViews': 'টেস্ট ভিউ',

@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { newSellerHref } from '../old-routes.mjs';
+
 import {
   addDays, bidActions, briefOf, briefText, commissionOnly, draftTooEarly, emptyWizard, fromTemplate, HIRE_GROUPS, HIRE_STATES, hireActions, hireGroup,
   milestoneActions, myBidActions, stepProblems, timeLeft, workBn, workEn,
+  firstAsked,
 } from '../lib/hire-work.ts';
 import { placementLine } from '../lib/placements.ts';
 
@@ -60,8 +63,9 @@ test('both sides read what the shop asked for, from either kind of hire', () => 
 });
 
 test('the hire page: where to pay, what was sent, and what a refusal keeps', () => {
+  // The shop: the creator's number, or in words that there is none yet.
+  assert.match(readFileSync(new URL('../components/seller/work/JobPage.tsx', import.meta.url), 'utf8'), /\{hire\.pay_to \? <PayTo to=\{hire\.pay_to\}/);
   const page = readFileSync(new URL('../components/hire/HireDetail.tsx', import.meta.url), 'utf8');
-  assert.match(page, /payToLine\(h\.pay_to\)/); // the shop: the creator's number
   assert.match(page, /paidLine\(m\.trx_ref\)/); // the creator: how it was sent and the TrxID
   assert.match(page, /<BriefLines brief=\{brief\}/);
   const card = readFileSync(new URL('../components/hire/DeliverableCard.tsx', import.meta.url), 'utf8');
@@ -135,8 +139,8 @@ test('countdowns', () => {
 test('hire pages never live where the SMS campaigns do', () => {
   const app = new URL('../app/(app)/', import.meta.url);
   for (const page of [
-    '(seller)/creators/campaigns/page.tsx', '(seller)/creators/campaigns/new/page.tsx', '(seller)/creators/campaigns/[id]/page.tsx',
-    '(seller)/creators/hires/page.tsx', '(seller)/creators/hires/[id]/page.tsx', '(seller)/creators/hire/page.tsx',
+    '(seller)/creators/work/page.tsx', '(seller)/creators/campaigns/new/page.tsx', '(seller)/creators/campaigns/[id]/page.tsx',
+    '(seller)/creators/hires/[id]/page.tsx', '(seller)/creators/profile/page.tsx',
     '(studio)/studio/opportunities/page.tsx', '(studio)/studio/opportunities/[id]/page.tsx', '(studio)/studio/hires/page.tsx', '(studio)/studio/hires/[id]/page.tsx',
   ]) {
     assert.ok(existsSync(new URL(page, app)), page);
@@ -144,7 +148,16 @@ test('hire pages never live where the SMS campaigns do', () => {
   for (const page of ['(workstation)/campaigns/page.tsx', '(workstation)/campaigns/new/page.tsx', '(workstation)/campaigns/[id]/page.tsx']) {
     assert.doesNotMatch(readFileSync(new URL(page, app), 'utf8'), /\/hire\/|hire-work/, page);
   }
-  // The public "Hire now" button opens the direct offer page.
+  // The public "Hire now" button opens the creator's page with the offer beside it.
   const views = readFileSync(new URL('../app/(network)/channel-views.tsx', import.meta.url), 'utf8');
   assert.match(views, /\/creators\/hire\?/);
+  assert.equal(newSellerHref('/creators/hire?handle=rima&package=p1'), '/creators/profile?handle=rima&package=p1');
+});
+
+test('what a brief asks for is read from where the list of open campaigns has it', () => {
+  const asked = { format: 'SHORT_VIDEO', platforms: ['youtube'] };
+  const what = { format: 'SHORT_VIDEO', platform: 'youtube' };
+  assert.deepEqual(firstAsked({ brief: { items: [asked] } }), what);
+  assert.deepEqual(firstAsked({ brief: {}, items: [{ id: 'i', ...asked }] }), what);
+  assert.equal(firstAsked({ brief: {} }), null);
 });

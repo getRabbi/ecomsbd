@@ -1,5 +1,7 @@
 import type { Me, NetworkStatus, ShopSummary } from './me.ts';
 import { workspaceKind } from './me.ts';
+import { isTool } from './nav.ts';
+import type { Setup } from './setup-line.ts';
 
 /**
  * WP "Two personas, one key": a seller and a creator work in two different
@@ -24,6 +26,8 @@ export interface NetworkAccess {
   /** R2 R3: verification replaces "request access" (same column). Old APIs omit it. */
   verification?: Verification;
   public_stats?: { followers: boolean; median_views: boolean };
+  /** The creator's own account, 0-100, with every step (`lib/setup-line.ts`). */
+  setup?: Setup;
 }
 
 export type VerificationState = 'NOT_SUBMITTED' | 'IN_REVIEW' | 'VERIFIED' | 'NEEDS_CHANGES';
@@ -51,11 +55,11 @@ export const VERIFY_HREF: Record<VerificationItem, string> = {
   phone: '/creators/shop-profile',
   page_or_website: '/creators/shop-profile',
   logo: '/creators/shop-profile',
-  photo: '/studio/profile',
-  name: '/studio/profile',
-  handle: '/studio/profile',
-  niche: '/studio/profile',
-  city: '/studio/profile',
+  photo: '/studio/profile?edit=1',
+  name: '/studio/profile?edit=1',
+  handle: '/studio/profile?edit=1',
+  niche: '/studio/profile?edit=1',
+  city: '/studio/profile?edit=1',
   channel: '/studio/channels',
   receive_method: '/studio/settings?s=receive',
 };
@@ -112,18 +116,6 @@ export function creatorActs(me: Me | null): boolean {
   return me?.network_status === 'APPROVED';
 }
 
-/** Where a strength part is fixed in the Studio. */
-export const STRENGTH_HREF: Record<StrengthPart, string> = {
-  profile: '/studio/profile',
-  photo: '/studio/profile',
-  bio: '/studio/profile',
-  links: '/studio/profile',
-  channel: '/studio/channels',
-  videos: '/studio/channels',
-  rate_card: '/studio/rate-card',
-  media_kit: '/studio/rate-card',
-};
-
 /** The avatar menu's persona entries for this person. */
 export interface PersonaLinks {
   /** R2: switch to the other kind (a tenant to switch to, and its name for the label). */
@@ -179,16 +171,16 @@ export const NAV_ALIASES: Record<string, string> = {
   '/studio/level': '/studio/profile',
   '/studio/reviews': '/studio/profile',
   '/studio/overlays': '/studio/work',
-  '/creators/hire': '/creators/explore',
   '/creators/profile': '/creators/explore',
-  '/creators/applications': '/creators/deals',
-  '/creators/contracts': '/creators/deals',
-  '/creators/disputes': '/creators/money',
-  '/creators/settings': '/creators/account',
-  '/creators/overlays': '/creators/hires',
+  '/creators/deals': '/creators/work',
+  '/creators/hires': '/creators/work',
+  '/creators/campaigns': '/creators/work',
+  '/creators/overlays': '/creators/work',
+  '/creators/plan': '/creators/account',
 };
 
 export function navPath(pathname: string): string {
+  if (isTool(pathname)) return '/dashboard/tools';
   for (const [from, to] of Object.entries(NAV_ALIASES)) {
     if (pathname === from || pathname.startsWith(`${from}/`)) return to;
   }
@@ -196,13 +188,15 @@ export function navPath(pathname: string): string {
 }
 
 export const personasEn = {
-  'nav.exploreCreators': 'Explore creators',
   'nav.messages': 'Messages',
   'nav.settingsGroup': 'Settings',
-  'nav.creatorStudio': 'Creator',
+  'nav.g.discover': 'Discover',
+  'nav.g.workspace': 'Workspace',
+  'nav.g.account': 'Account',
   'nav.opportunities': 'Opportunities',
   'nav.brands': 'Brands',
   'nav.myWork': 'My work',
+  'nav.work': 'Work',
   'nav.earnings': 'Earnings',
   'nav.profile': 'Profile',
   'studio.brandName': 'ecomsbd Creator',
@@ -249,7 +243,9 @@ export const personasEn = {
     'Browse creators, build your profile, draft deals and shortlist now. Publishing, inviting, hiring, messaging and appearing in search need a verified account.',
   'net.approvedTitle': 'Your account is verified',
   'net.draftDeal': 'Draft a listing',
-  'net.empty.deals': 'No deals yet',
+  'net.empty.orders': 'No orders from creators yet',
+  'net.empty.ordersHint': 'Orders that come through a creator’s link are here. It opens with a verified account.',
+  'net.empty.deals': 'No work yet',
   'net.empty.dealsHint':
     'A deal pays creators a commission on delivered orders. Publishing one needs a verified account.',
   'net.empty.campaigns': 'No campaigns yet',
@@ -268,16 +264,6 @@ export const personasEn = {
   'net.cr.fix': 'Open',
   'net.cr.done': 'Done',
   'net.cr.locked': 'After verification',
-  'net.strength': 'Profile strength',
-  'net.strengthScore': '{score} of 100',
-  'net.strength.profile': 'Name, niches and district',
-  'net.strength.photo': 'Profile photo',
-  'net.strength.bio': 'A short bio',
-  'net.strength.links': 'Links to your pages',
-  'net.strength.channel': 'A connected channel',
-  'net.strength.rate_card': 'A published rate card',
-  'net.strength.media_kit': 'A published media kit',
-  'net.strength.videos': 'Three portfolio videos',
   'net.founding': 'Founding creators',
   'net.foundingHint': 'The first creators approved on ecomsbd.',
   'net.invite.title': 'Invite creators you work with',
@@ -325,9 +311,6 @@ export const personasEn = {
   'net.brands.noActive': 'No open deals or campaigns right now.',
   'net.home.subtitle': 'Your Studio at a glance.',
   'net.home.earnings': 'Earnings',
-  'net.home.matched': 'Matched opportunities',
-  'net.home.noMatches': 'No open opportunities match you yet.',
-  'net.home.allOpportunities': 'All opportunities',
   'net.home.viewAsSeller': 'View as seller',
   'net.home.publicStats': 'Numbers on your public page',
   'net.home.showFollowers': 'Show follower counts',
@@ -346,8 +329,6 @@ export const personasEn = {
   'net.sect.channels': 'Channels',
   'net.sect.rateCard': 'Rate card',
   'nav.backTo': 'Back to {page}',
-  'net.openShop.title': 'Open a shop',
-  'net.openShop.subtitle': 'A shop of your own next to your Studio. Switch between them from the avatar menu.',
   'net.profile.subtitle': 'What shops see: your profile, channels, rate card and media kit.',
   'net.profile.channels': 'Connected accounts',
   'net.profile.rateCard': 'Rate card and media kit',
@@ -358,13 +339,15 @@ export const personasEn = {
 export type PersonasKey = keyof typeof personasEn;
 
 export const personasBn: Record<PersonasKey, string> = {
-  'nav.exploreCreators': 'ক্রিয়েটর খুঁজুন',
   'nav.messages': 'মেসেজ',
   'nav.settingsGroup': 'সেটিংস',
-  'nav.creatorStudio': 'ক্রিয়েটর',
+  'nav.g.discover': 'খুঁজুন',
+  'nav.g.workspace': 'কাজের জায়গা',
+  'nav.g.account': 'অ্যাকাউন্ট',
   'nav.opportunities': 'সুযোগ',
   'nav.brands': 'ব্র্যান্ড',
   'nav.myWork': 'আমার কাজ',
+  'nav.work': 'কাজ',
   'nav.earnings': 'আয়',
   'nav.profile': 'প্রোফাইল',
   'studio.brandName': 'ecomsbd ক্রিয়েটর',
@@ -409,7 +392,9 @@ export const personasBn: Record<PersonasKey, string> = {
     'এখনই ক্রিয়েটর খুঁজুন, প্রোফাইল তৈরি করুন, ডিলের খসড়া আর শর্টলিস্ট রাখুন। প্রকাশ, ইনভাইট, হায়ার, মেসেজ আর সার্চে দেখা যেতে ভেরিফায়েড অ্যাকাউন্ট লাগে।',
   'net.approvedTitle': 'আপনার অ্যাকাউন্ট ভেরিফায়েড',
   'net.draftDeal': 'লিস্টিংয়ের খসড়া করুন',
-  'net.empty.deals': 'এখনো কোনো ডিল নেই',
+  'net.empty.orders': 'ক্রিয়েটরের অর্ডার এখনো নেই',
+  'net.empty.ordersHint': 'ক্রিয়েটরের লিংক থেকে আসা অর্ডার এখানে থাকে। অ্যাকাউন্ট ভেরিফায়েড হলে এটি খোলে।',
+  'net.empty.deals': 'এখনো কোনো কাজ নেই',
   'net.empty.dealsHint':
     'ডিলে ডেলিভারি হওয়া অর্ডারে ক্রিয়েটর কমিশন পান। ডিল প্রকাশ করতে ভেরিফায়েড অ্যাকাউন্ট লাগে।',
   'net.empty.campaigns': 'এখনো কোনো ক্যাম্পেইন নেই',
@@ -429,16 +414,6 @@ export const personasBn: Record<PersonasKey, string> = {
   'net.cr.fix': 'খুলুন',
   'net.cr.done': 'হয়েছে',
   'net.cr.locked': 'ভেরিফিকেশনের পরে',
-  'net.strength': 'প্রোফাইলের শক্তি',
-  'net.strengthScore': '১০০-এর মধ্যে {score}',
-  'net.strength.profile': 'নাম, নিশ আর জেলা',
-  'net.strength.photo': 'প্রোফাইল ছবি',
-  'net.strength.bio': 'ছোট পরিচিতি',
-  'net.strength.links': 'আপনার পেজের লিংক',
-  'net.strength.channel': 'যুক্ত চ্যানেল',
-  'net.strength.rate_card': 'প্রকাশিত রেট কার্ড',
-  'net.strength.media_kit': 'প্রকাশিত মিডিয়া কিট',
-  'net.strength.videos': 'পোর্টফোলিওতে তিনটি ভিডিও',
   'net.founding': 'প্রথম দিকের ক্রিয়েটর',
   'net.foundingHint': 'ecomsbd-তে প্রথম অনুমোদিত ক্রিয়েটররা।',
   'net.invite.title': 'যাঁদের সাথে কাজ করেন, সেই ক্রিয়েটরদের ডাকুন',
@@ -486,9 +461,6 @@ export const personasBn: Record<PersonasKey, string> = {
   'net.brands.noActive': 'এখন কোনো খোলা ডিল বা ক্যাম্পেইন নেই।',
   'net.home.subtitle': 'এক নজরে আপনার স্টুডিও।',
   'net.home.earnings': 'আয়',
-  'net.home.matched': 'আপনার সাথে মেলে এমন সুযোগ',
-  'net.home.noMatches': 'এখনো আপনার সাথে মেলে এমন খোলা সুযোগ নেই।',
-  'net.home.allOpportunities': 'সব সুযোগ',
   'net.home.viewAsSeller': 'সেলারের চোখে দেখুন',
   'net.home.publicStats': 'পাবলিক পেজে যে সংখ্যা দেখাবে',
   'net.home.showFollowers': 'ফলোয়ার সংখ্যা দেখান',
@@ -507,8 +479,6 @@ export const personasBn: Record<PersonasKey, string> = {
   'net.sect.channels': 'চ্যানেল',
   'net.sect.rateCard': 'রেট কার্ড',
   'nav.backTo': '{page}-এ ফিরে যান',
-  'net.openShop.title': 'শপ খুলুন',
-  'net.openShop.subtitle': 'স্টুডিওর পাশাপাশি নিজের একটি শপ। অ্যাভাটার মেনু থেকে দুটোর মধ্যে বদলান।',
   'net.profile.subtitle': 'শপরা যা দেখে: আপনার প্রোফাইল, চ্যানেল, রেট কার্ড আর মিডিয়া কিট।',
   'net.profile.channels': 'যুক্ত অ্যাকাউন্ট',
   'net.profile.rateCard': 'রেট কার্ড আর মিডিয়া কিট',

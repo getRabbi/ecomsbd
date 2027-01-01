@@ -47,7 +47,7 @@ function Body() {
         {list.data?.length ? <OnlineRows payments={list.data} current={number} /> : null}
         {list.data && !list.data.length ? <EmptyState icon="money" title={c.none} /> : null}
         <p>
-          <Link href="/workstation#plans">{c.back}</Link>
+          <Link href="/creators/plan#plans">{c.back}</Link>
         </p>
       </Card>
     </>

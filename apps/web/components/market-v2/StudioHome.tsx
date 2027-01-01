@@ -3,6 +3,7 @@
 // This screen's strings load with it.
 import '@/lib/network-screen-register';
 import '@/lib/market-v2-register';
+import '@/lib/studio-final-register';
 import './market-v2.css';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -11,7 +12,7 @@ import { toast } from '@/components/glass/toast';
 import { Icon, type IconName } from '@/components/icons';
 import { DealShare } from '@/components/market/DealShare';
 import { ErrorState, LoadingBlock } from '@/components/ui';
-import { api, upload } from '@/lib/api';
+import { api } from '@/lib/api';
 import { dateLine } from '@/lib/channel';
 import { inDigits } from '@/lib/digits';
 import type { StringKey } from '@/lib/i18n';
@@ -19,9 +20,8 @@ import { offAir, shareCaption, type ContractView, type EarningsSummary } from '@
 import type { CreatorTrust } from '@/lib/market-trust';
 import { formatPaisa } from '@/lib/money';
 import type { NetLocale } from '@/lib/network';
-import { photoForm } from '@/lib/photo';
 import { useSession } from '@/lib/session';
-import { currentStep, draftDue, openJobs, pipeline, type CreatorCounts, type JobKey, type PipelineStep } from '@/lib/studio-home';
+import { currentStep, draftDue, hasMoney, homeSteps, openJobs, type CreatorCounts, type JobKey, type PipelineStep } from '@/lib/studio-home';
 import { useApi, type AsyncState } from '@/lib/useApi';
 
 import { shopHref, useShopKind } from './DealCards';
@@ -29,43 +29,6 @@ import { Photo } from './Face';
 
 /** Creator Home of Marketplace V2: each block from real data only (D1, D13). */
 
-/** An approved creator without a photo: one card that asks for it and takes it here (D11). */
-export function PhotoCard({ onSaved }: { onSaved: () => void }) {
-  const { t } = useSession();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
-  async function send(file: File | undefined) {
-    if (!file) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await upload('/market/creator/profile/photo', await photoForm(file, t('mkt.photoBad')));
-      toast(t('mv.st.photoSaved'));
-      onSaved();
-    } catch (caught) {
-      setError(caught);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="mv-band" data-testid="studio-photo">
-      <div className="mv-grow">
-        <h2>{t('mv.st.photo')}</h2>
-        <p className="mv-soft">{t('mv.st.photoBody')}</p>
-        {error ? <ErrorState error={error} /> : null}
-      </div>
-      <label className="mv-btn mv-btn--main mv-file" aria-disabled={busy || undefined}>
-        {t(busy ? 'mv.c.posting' : 'mv.c.photo')}
-        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => void send(event.target.files?.[0])} />
-      </label>
-    </section>
-  );
-}
-
-const has = (step: PipelineStep) => step.count + step.hires > 0;
 
 /**
  * The money: the sum nearest to the creator, then each step it stands at. A step without
@@ -75,10 +38,12 @@ export function MoneyPanel() {
   const { t, locale } = useSession();
   const earnings = useApi<EarningsSummary>('/market/earnings/summary');
   const data = earnings.data;
-  const steps = pipeline(data, new Date());
+  const steps = homeSteps(data, new Date());
   const now = currentStep(steps);
   const main = steps.find((step) => step.key === now);
-  const boxes = steps.filter(has);
+  const boxes = steps.filter(hasMoney);
+  const name = (step: PipelineStep) => t(step.held ? (step.key === 'due' ? 'se.available' : 'wd.withdrawn') : `mv.st.${step.key}`);
+  const meaning = (step: PipelineStep) => (step.held ? (step.key === 'due' ? t('st.about.dueEscrow') : undefined) : t(`st.about.${step.key}`));
   const about = (step: PipelineStep) =>
     [
       step.key === 'hold' && step.safeInDays !== null ? t('mv.st.safeIn', { n: step.safeInDays }) : null,
@@ -95,7 +60,7 @@ export function MoneyPanel() {
         <>
           <div className="mv-head mv-money__top">
             <div>
-              <h2>{t(`mv.st.${main.key}`)}</h2>
+              <h2>{name(main)}</h2>
               <b className="mv-money__sum">{formatPaisa(main.amount_paisa, { locale })}</b>
             </div>
             <Link href="/studio/earnings" className="mv-btn">
@@ -107,18 +72,18 @@ export function MoneyPanel() {
               {boxes.map((step) => (
                 <Link
                   key={step.key}
-                  href={step.count || !step.hires ? `/studio/earnings?step=${step.key}` : '/studio/hires'}
-                  title={t(step.key === 'due' && data.settlement_mode === 'ESCROW' ? 'st.about.dueEscrow' : `st.about.${step.key}`)}
+                  href={step.held ? '/studio/earnings' : step.count || !step.hires ? `/studio/earnings?step=${step.key}` : '/studio/hires'}
+                  title={meaning(step)}
                   data-on={step.key === main.key || undefined}
                 >
-                  <span>{t(`mv.st.${step.key}`)}</span>
+                  <span>{name(step)}</span>
                   <b>{formatPaisa(step.amount_paisa, { locale })}</b>
                   <span>{about(step)}</span>
                 </Link>
               ))}
             </div>
           ) : (
-            <p className="mv-money__note">{t(main.key === 'due' && data.settlement_mode === 'ESCROW' ? 'st.about.dueEscrow' : `st.about.${main.key}`)}</p>
+            <p className="mv-money__note">{meaning(main)}</p>
           )}
         </>
       ) : null}

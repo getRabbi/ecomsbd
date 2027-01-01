@@ -84,7 +84,7 @@ async def test_nothing_on_means_early_access_or_coming_soon(client: AsyncClient,
     for key, state in body["status"].items():
         assert state == ("COMING_SOON" if key in NOT_BUILT else "EARLY_ACCESS"), key
     assert {"escrow", "views_facebook", "views_instagram", "views_tiktok"} == NOT_BUILT
-    assert body["market"] == {"public": False, "creator_signup": "CLOSED"}
+    assert body["market"] == {"public": False, "open_deals": False, "creator_signup": "CLOSED"}
     assert body["hire"]["enabled"] is False and body["money"]["escrow_live"] is False
     assert body["verified_platforms"] == [] and body["couriers"] == []
     assert body["counts"] == {"live_deals": None, "creators": None}

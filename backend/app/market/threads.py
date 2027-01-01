@@ -4,9 +4,11 @@
   seller opens it with a creator who has finished onboarding.
 * Text is masked **on write** until an ACTIVE contract exists between the two
   workspaces (decision M15): the stored body is the masked one.
-* An offer is a message carrying ``TermsV1``. The other side accepts (a new
-  contract, or a new version of the existing one), declines or counters. A
-  newer offer in the thread supersedes any open one.
+* An offer is a message carrying ``TermsV1``: the offered commission on the
+  listing's other terms as they are that moment, so both sides see and accept
+  the whole deal. The other side accepts (a new contract, or a new version of
+  the existing one), declines or counters. A newer offer in the thread
+  supersedes any open one.
 * Each side has an unread counter; ``market.message.created`` notifies the
   recipient (pushes follow the market caps and quiet hours).
 """
@@ -39,7 +41,7 @@ from app.market.deal_models import (
 )
 from app.market.listings import image_type
 from app.market.masking import mask_contacts
-from app.market.terms import TermsV1, check_bounds
+from app.market.terms import TermsV1, check_bounds, with_commission_of
 
 __all__ = ["MAX_ATTACHMENT_BYTES", "MAX_BODY", "ThreadService"]
 
@@ -397,7 +399,10 @@ class ThreadService:
 
     # --------------------------------------------------------------- offers ---
 
-    async def _offer_terms(self, thread: MarketThread, raw: Any) -> TermsV1:
+    async def _offer_terms(
+        self, thread: MarketThread, raw: Any, *, on_listing: bool = False
+    ) -> TermsV1:
+        """``on_listing``: only the commission is taken from ``raw``, the rest from the deal."""
         try:
             terms = TermsV1.model_validate(raw)
         except Exception as exc:  # pydantic.ValidationError
@@ -407,6 +412,8 @@ class ThreadService:
                 message_bn="অফারের শর্ত সঠিক নয়",
             ) from exc
         listing = await self._contracts.listing(self.deal_id(thread))
+        if on_listing and (own := await self._contracts.listing_terms(listing)) is not None:
+            terms = with_commission_of(own, terms)
         problems = check_bounds(
             terms, price_paisa=listing.display_price_paisa, settings=self._settings
         )
@@ -442,7 +449,7 @@ class ThreadService:
     ) -> MarketMessage:
         thread = await self.get(thread_id)
         side = _side_of(thread, tenant_id)
-        terms = await self._offer_terms(thread, raw_terms)
+        terms = await self._offer_terms(thread, raw_terms, on_listing=True)
         await self._supersede_open_offers(thread)
         if terms.basis == "FIXED":
             summary = f"OFFER FIXED {terms.fixed_paisa_per_unit}"
@@ -523,7 +530,8 @@ class ThreadService:
         self, message_id: uuid.UUID, tenant_id: uuid.UUID, user_id: uuid.UUID, raw_terms: Any
     ) -> MarketMessage:
         message, thread, _side = await self._open_offer(message_id, tenant_id)
-        await self._offer_terms(thread, raw_terms)  # validate before closing the old one
+        # Validate before closing the old one.
+        await self._offer_terms(thread, raw_terms, on_listing=True)
         message.offer_state = OfferState.COUNTERED
         await self._db.flush()
         return await self.offer(thread.id, tenant_id, user_id, raw_terms, reply_to=message.id)

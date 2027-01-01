@@ -7,8 +7,9 @@
  * go — so a correct code pasted as "১২৩ ৪৫৬" is not refused for its shape.
  */
 
-//: Supabase's email OTP length is set per project, between 6 and 10 digits.
-export const MIN_CODE_LENGTH = 6;
+//: The length set in this project (`docs/email-templates/README.md`).
+export const CODE_LENGTH = 8;
+//: The longest code Supabase can be set to: one digit too many is told, not cut off.
 export const MAX_CODE_LENGTH = 10;
 
 //: Supabase allows one confirmation email per address per minute.
@@ -30,10 +31,9 @@ export function normalizeCode(raw: string): string {
   return digits.slice(0, MAX_CODE_LENGTH);
 }
 
-/** Whether `code` has a plausible length to send for checking. */
+/** Whether `code` has the length of a code; anything else is not sent for checking. */
 export function isCodeComplete(code: string): boolean {
-  const length = normalizeCode(code).length;
-  return length >= MIN_CODE_LENGTH && length <= MAX_CODE_LENGTH;
+  return normalizeCode(code).length === CODE_LENGTH;
 }
 
 export type CodeFailure = 'invalid' | 'rateLimited' | 'other';

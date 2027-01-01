@@ -26,8 +26,28 @@ export interface ExploreCard {
   /** Where their audience lives. */
   districts?: string[];
   on_time_bps?: number | null;
+  /** Of how many jobs, as a band. */
+  on_time_of?: string | null;
+  /** The share of delivered orders, and of how many. `null`: too few to say (D10). */
+  arrive_bps?: number | null;
+  arrive_of?: string | null;
+  /** What the creator brought this shop in the last 30 days (`working=true` only). */
+  with_you?: WithYou | null;
+  /** On a creator saved from a match (`/shortlists` `saved`). */
+  creator_tenant_id?: string;
   /** The newest review with words, without its author's name. */
   review?: ReviewLine | null;
+}
+
+/** One creator and one shop, the last 30 days (`market/together.py`). */
+export interface WithYou {
+  days: number;
+  orders: number;
+  delivered: number;
+  returned: number;
+  finished: number;
+  sales_paisa: number;
+  commission_paisa: number;
 }
 
 export interface ExplorePage {
@@ -37,6 +57,11 @@ export interface ExplorePage {
   advanced_filters: boolean;
   /** The lowest flat price of each format over everyone found, not over this page. */
   format_prices?: Record<string, number>;
+  /** Over all creators, whatever is filtered: the prices of the goals and the niches of the chips. */
+  all_prices?: Record<string, number>;
+  all_niches?: string[];
+  /** How many creators work with this shop now. */
+  working?: number;
 }
 
 export interface CompareCard extends ExploreCard {
@@ -127,12 +152,6 @@ export function memberships(lists: Shortlist[], handle: string): { list: Shortli
   return lists.flatMap((list) => list.items.filter((item) => item.creator?.handle === handle).map((item) => ({ list, item })));
 }
 
-/** Tick or untick a creator for the comparison; one more than `max` is not added. */
-export function toggleCompare<C extends { handle: string }>(chosen: C[], creator: C, max: number = MAX_COMPARE): C[] {
-  if (chosen.some((c) => c.handle === creator.handle)) return chosen.filter((c) => c.handle !== creator.handle);
-  return chosen.length >= max ? chosen : [...chosen, creator];
-}
-
 /** The stat a card leads with: proven channels first, then the most typical views. */
 export function leadStat(stats: ChannelStat[]): ChannelStat | null {
   const rank = (s: ChannelStat) => (s.source === 'L1' || s.source === 'L2' ? 1 : 0);
@@ -166,9 +185,6 @@ export const exploreEn = {
   'hire.ex.maxPriceHint': "The creator's own price, before ecomsbd's fee.",
   'hire.ex.wrongNumber': 'Write a whole number, like 2200 or 2,200.',
   'hire.ex.empty': 'No creator matches these filters.',
-  'hire.ex.found': '{n} {n|creator|creators}',
-  'hire.ex.more': 'Next page',
-  'hire.ex.first': 'First page',
   'hire.ex.profile': 'Open profile',
   'hire.ex.save': 'Save',
   'hire.ex.saved': 'Saved',
@@ -181,12 +197,10 @@ export const exploreEn = {
   'hire.ex.delete': 'Delete list',
   'hire.ex.remove': 'Remove',
   'hire.ex.gone': 'This creator is no longer listed.',
-  'hire.ex.saveTo': 'Save to',
   'hire.ex.price': 'Price from',
   'hire.ex.views': 'Typical views',
   'hire.ex.followers': 'Followers',
   'hire.ex.rating': 'Rating',
-  'hire.ex.packages': 'Packages',
   'hire.ex.reason.NICHE_MATCH': 'Matches your products',
   'hire.ex.reason.VERIFIED_CHANNEL': 'Verified channel',
   'hire.ex.reason.TOP_RATED': 'Top rated',
@@ -216,9 +230,6 @@ export const exploreBn: typeof exploreEn = {
   'hire.ex.maxPriceHint': 'ক্রিয়েটরের নিজের দাম, ecomsbd-এর ফি ছাড়া।',
   'hire.ex.wrongNumber': 'পূর্ণ সংখ্যা লিখুন, যেমন ২২০০ বা ২,২০০।',
   'hire.ex.empty': 'এই ফিল্টারে কোনো ক্রিয়েটর মেলেনি।',
-  'hire.ex.found': '{n} জন ক্রিয়েটর',
-  'hire.ex.more': 'পরের পাতা',
-  'hire.ex.first': 'প্রথম পাতা',
   'hire.ex.profile': 'প্রোফাইল দেখুন',
   'hire.ex.save': 'সেভ করুন',
   'hire.ex.saved': 'সেভ হয়েছে',
@@ -231,12 +242,10 @@ export const exploreBn: typeof exploreEn = {
   'hire.ex.delete': 'লিস্ট মুছুন',
   'hire.ex.remove': 'সরান',
   'hire.ex.gone': 'এই ক্রিয়েটর এখন আর তালিকায় নেই।',
-  'hire.ex.saveTo': 'যেখানে সেভ হবে',
   'hire.ex.price': 'শুরুর দাম',
   'hire.ex.views': 'সাধারণ ভিউ',
   'hire.ex.followers': 'ফলোয়ার',
   'hire.ex.rating': 'রেটিং',
-  'hire.ex.packages': 'প্যাকেজ',
   'hire.ex.reason.NICHE_MATCH': 'আপনার প্রোডাক্টের সাথে মেলে',
   'hire.ex.reason.VERIFIED_CHANNEL': 'যাচাই করা চ্যানেল',
   'hire.ex.reason.TOP_RATED': 'সেরা রেটিং',

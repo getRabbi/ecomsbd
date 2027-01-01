@@ -1,5 +1,4 @@
 import 'package:ecomsbd/app/providers.dart';
-import 'package:ecomsbd/core/money.dart';
 import 'package:ecomsbd/data/auth/auth_controller.dart';
 import 'package:ecomsbd/data/auth/auth_models.dart';
 import 'package:ecomsbd/data/market/deals.dart';
@@ -31,7 +30,7 @@ import 'commerce_harness.dart';
 /// * deal detail (take with one confirm), My deals (the feed is Phase M5's,
 ///   `discovery_screens_test.dart`);
 /// * the deal chat with the masking notice and an offer to answer;
-/// * the seller's contracts and requests (approve in one tap);
+/// * the seller's contracts (the requests are in `seller_final_screens_test.dart`);
 /// * every screen fits 360×800 in English and Bangla.
 
 AccountProfile _profile(String kind) =>
@@ -107,6 +106,8 @@ Future<AuthHarness> _pump(
         trustRepositoryProvider.overrideWithValue(
           TrustRepository(auth.repository.api),
         ),
+        // Earnings also reads the money side, straight from the client.
+        apiClientProvider.overrideWithValue(auth.repository.api),
       ],
       child: MaterialApp(
         theme: buildEcomsbdTheme(),
@@ -367,8 +368,9 @@ void main() {
                   'terms': <String, dynamic>{
                     'basis': 'PERCENT',
                     'rate_bps': 1500,
+                    'customer_discount_bps': 1000,
                   },
-                  'per_delivered_paisa': 15000,
+                  'per_delivered_paisa': 13500,
                 },
               ],
             });
@@ -403,8 +405,14 @@ void main() {
         // is not silent.
         final invite = find.textContaining('15% · ');
         expect(invite, findsOneWidget);
-        expect(tester.widget<Text>(invite).data, contains('৳150'));
+        expect(tester.widget<Text>(invite).data, contains('৳135'));
         final strings = locale == AppLocale.bn ? dealBn : dealEn;
+        expect(
+          find.text(
+            strings['deal.inbox.with.discount']!.replaceAll('{rate}', '10'),
+          ),
+          findsOneWidget,
+        );
         await tester.tap(find.text(strings['deal.invite.accept']!));
         await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
         expect(
@@ -616,6 +624,15 @@ void main() {
                     'offer_terms': <String, dynamic>{
                       'basis': 'PERCENT',
                       'rate_bps': 1500,
+                      'tiers': <Map<String, dynamic>>[
+                        <String, dynamic>{
+                          'min_delivered_in_month': 20,
+                          'rate_bps': 1775,
+                        },
+                      ],
+                      'customer_discount_bps': 550,
+                      'cap_paisa_per_order': 20050,
+                      'new_customer_bonus_paisa': 0,
                     },
                     'offer_state': 'OPEN',
                   },
@@ -633,6 +650,18 @@ void main() {
         expect(
           find.textContaining(
             locale == AppLocale.bn ? 'ডিল শুরু' : 'Numbers can be shared',
+          ),
+          findsOneWidget,
+        );
+        // What stays of the deal is on the card, before anyone accepts.
+        expect(
+          find.text(
+            locale == AppLocale.bn
+                ? 'মাসে 20টি ডেলিভারির পর 17.75% · কোডে ক্রেতার ছাড় 5.5% · '
+                      'অর্ডারপ্রতি সর্বোচ্চ ৳200.5'
+                : '17.75% after 20 delivered in a month · '
+                      'buyers get 5.5% off with the code · '
+                      'at most ৳200.5 an order',
           ),
           findsOneWidget,
         );
@@ -912,52 +941,6 @@ void main() {
         );
         expect(tester.takeException(), isNull);
       });
-
-      testWidgets('an application is approved in one tap', (tester) async {
-        final auth = await _pump(
-          tester,
-          const SellerRequestsScreen(),
-          locale: locale,
-          kind: 'SELLER',
-          routes: (auth) {
-            auth.adapter.onJson(
-              'GET',
-              '/market/applications',
-              <String, dynamic>{
-                'items': <Map<String, dynamic>>[
-                  <String, dynamic>{
-                    'id': 'app-1',
-                    'listing': _listing,
-                    'counterpart': <String, dynamic>{
-                      'name': 'Rima Styles',
-                      'handle': 'rimastyles',
-                    },
-                    'state': 'PENDING',
-                    'note': 'I post Eid looks every week',
-                  },
-                ],
-              },
-            );
-            auth.adapter.onJson(
-              'GET',
-              '/market/sample-requests',
-              <String, dynamic>{'items': <Map<String, dynamic>>[]},
-            );
-            auth.adapter.onJson(
-              'POST',
-              '/market/applications/app-1/approve',
-              <String, dynamic>{'contract_id': 'contract-1'},
-            );
-          },
-        );
-        expect(tester.takeException(), isNull);
-        await tester.tap(find.byIcon(Icons.check_circle_outline_rounded));
-        await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
-        expect(
-          auth.adapter.to('POST', '/market/applications/app-1/approve'),
-          hasLength(1),
-        );
-      });
     });
   }
 
@@ -1007,6 +990,14 @@ void main() {
             auth.adapter.onJson('GET', '/market/earnings/summary', summary);
             auth.adapter.onJson(
               'GET',
+              '/market/money/summary',
+              <String, dynamic>{
+                'settlement_mode': 'DIRECT',
+                'statements': <String, dynamic>{},
+              },
+            );
+            auth.adapter.onJson(
+              'GET',
               '/market/attributions',
               <String, dynamic>{
                 'items': <Map<String, dynamic>>[
@@ -1035,95 +1026,70 @@ void main() {
             });
           },
         );
+        // The summary is read once the page knows who holds the money.
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
         expect(tester.takeException(), isNull);
-        expect(find.byType(CustomPaint), findsWidgets);
-        expect(find.textContaining('NF-20261210-0001'), findsOneWidget);
         // What shops paid straight for hires is money received too.
-        expect(find.text(const Money(400000).format()), findsOneWidget);
         expect(
-          find.text(
-            AppStrings(locale).t('earn.hires', <String, Object?>{'n': 2}),
+          find.text(locale == AppLocale.bn ? '৳৪,০০০' : '৳4,000'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining(
+            AppStrings(locale).t('earn.hires', <String, Object?>{
+              'n': locale == AppLocale.bn ? '২' : '2',
+            }),
           ),
           findsOneWidget,
         );
+        final links = find.byKey(const ValueKey<String>('earnings-links'));
+        await tester.ensureVisible(links);
+        await settle(tester, frames: 3);
+        await tester.tap(links);
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(find.textContaining('NF-20261210-0001'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
   }
 
-  testWidgets('a seller approves a claim and sees the creator on an order', (
+  testWidgets('an order says who brought it, and what it costs', (
     tester,
   ) async {
-    final auth = await _pump(
+    await _pump(
       tester,
       const Scaffold(
-        body: SingleChildScrollView(
-          child: Column(
-            children: <Widget>[
-              SizedBox(height: 600, child: SellerRequestsScreen()),
-              _ReadsAuth(),
-              OrderCreatorLine(orderId: 'order-1'),
-            ],
-          ),
+        body: Column(
+          children: <Widget>[
+            _ReadsAuth(),
+            OrderCreatorLine(orderId: 'order-1'),
+          ],
         ),
       ),
       kind: 'SELLER',
-      routes: (auth) {
-        auth.adapter.onJson('GET', '/market/applications', <String, dynamic>{
-          'items': <Map<String, dynamic>>[],
-        });
-        auth.adapter.onJson('GET', '/market/sample-requests', <String, dynamic>{
-          'items': <Map<String, dynamic>>[],
-        });
-        auth.adapter.onJson(
-          'GET',
-          '/market/attribution-claims',
-          <String, dynamic>{
-            'items': <Map<String, dynamic>>[
-              <String, dynamic>{
-                'id': 'claim-1',
-                'order_number': 'NF-0042',
-                'creator_handle': 'rimastyles',
-                'state': 'PENDING',
-              },
-            ],
-          },
-        );
-        auth.adapter.onJson(
-          'POST',
-          '/market/attribution-claims/claim-1/decide',
-          <String, dynamic>{'id': 'claim-1', 'state': 'APPROVED'},
-        );
-        auth.adapter.onJson(
-          'GET',
-          '/market/orders/order-1/attribution',
-          <String, dynamic>{
-            'attribution': <String, dynamic>{
-              'method': 'CODE',
-              'creator': <String, dynamic>{
-                'name': 'Rima',
-                'handle': 'rimastyles',
-              },
+      routes: (auth) => auth.adapter.onJson(
+        'GET',
+        '/market/orders/order-1/attribution',
+        <String, dynamic>{
+          'attribution': <String, dynamic>{
+            'method': 'CODE',
+            'creator': <String, dynamic>{
+              'name': 'Rima',
+              'handle': 'rimastyles',
             },
-            'commissions': <Map<String, dynamic>>[
-              <String, dynamic>{
-                'state': 'EARNED',
-                'seller_cost_paisa': 12000,
-                'estimate': false,
-              },
-            ],
           },
-        );
-      },
+          'commissions': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'state': 'EARNED',
+              'seller_cost_paisa': 12000,
+              'estimate': false,
+            },
+          ],
+        },
+      ),
     );
     expect(tester.takeException(), isNull);
-    // The claim row and the order's creator line.
-    expect(find.text('@rimastyles'), findsNWidgets(2));
-    await tester.tap(find.byIcon(Icons.check_circle_outline_rounded));
-    await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
-    expect(
-      auth.adapter.to('POST', '/market/attribution-claims/claim-1/decide'),
-      hasLength(1),
-    );
+    expect(find.text('@rimastyles'), findsOneWidget);
   });
 }
 

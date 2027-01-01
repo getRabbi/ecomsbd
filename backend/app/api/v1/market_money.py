@@ -19,7 +19,8 @@ statements (§3.13); a creator never sees the seller's platform fee.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Sequence
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 import sqlalchemy as sa
@@ -36,29 +37,39 @@ from app.api.deps import (
 from app.api.v1.billing_online import WebSession
 from app.api.v1.market import market_access
 from app.commissions.models import MarketCommission
+from app.common.audit import AuditAction, record_audit
 from app.common.feature_flags import FeatureFlagService, FlagKey
+from app.core.clock import business_date, ensure_utc, utc_now
+from app.core.config import Settings
 from app.core.errors import ErrorCode, ForbiddenError, NotFoundError
 from app.creators.models import CreatorProfile
+from app.db.tenancy import allow_cross_tenant
 from app.disputes.models import (
     OPEN_DISPUTE_STATES,
     MarketDispute,
     MarketDisputeEvent,
 )
 from app.disputes.service import DisputeService
+from app.hires.models import HireMilestone, MilestoneKind, MilestoneState
+from app.market.analytics import day_from_number, dhaka_day, dhaka_day_number, dialect_of
 from app.market.images import image_urls
 from app.market_ledger.escrow import EscrowService
+from app.market_ledger.fees import FeeInvoiceService, month_bounds
 from app.market_ledger.models import (
     AccountKind,
     FeeInvoiceState,
     MarketFeeInvoice,
     MarketRailOperation,
     MarketStatement,
+    RailOperationKind,
+    RailOperationStatus,
     SettlementMode,
     StatementState,
 )
 from app.market_ledger.modes import settlement_mode_for
+from app.market_ledger.owed import Owed, days_late, owed, split
 from app.market_ledger.service import LedgerService
-from app.market_ledger.statements import StatementService
+from app.market_ledger.statements import AUTO_CONFIRM_DAYS, MAX_PROOF_BYTES, StatementService
 from app.tenants.models import TenantKind
 from app.tenants.roles import Permission
 
@@ -156,18 +167,74 @@ def _statement_view(row: MarketStatement, *, seller: bool) -> dict[str, Any]:
         "due_at": row.due_at,
         "overdue_at": row.overdue_at,
         "created_at": row.created_at,
+        # Said nothing by then: it counts as received.
+        "check_until": (
+            row.marked_at + timedelta(days=AUTO_CONFIRM_DAYS)
+            if row.state == StatementState.PAID_MARKED and row.marked_at
+            else None
+        ),
     }
     if seller:
+        view["days_late"] = (
+            days_late(ensure_utc(row.due_at), utc_now())
+            if row.state in (StatementState.OPEN, StatementState.OVERDUE)
+            else 0
+        )
         view["fee_paisa"] = row.fee_paisa
         view["fee_credit_paisa"] = row.fee_credit_paisa
         view["fee_discount_paisa"] = row.fee_discount_paisa
     return view
 
 
+def _counterpart(name: str, handle: str | None) -> str:
+    return f"{name} (@{handle})" if handle else name
+
+
+async def _proof(settings: SettingsDep, row: MarketStatement, *, seller: bool) -> dict[str, Any]:
+    """The seller's screenshot of the payment: theirs always, the creator's once it is sent."""
+    if row.proof_key and (seller or row.marked_at is not None):
+        urls = await image_urls(settings, [row.proof_key], limit=1)
+        return {"proof": True, "proof_url": urls[0] if urls else None}
+    return {"proof": False, "proof_url": None}
+
+
+async def _creators(
+    db: DbSession, settings: SettingsDep, ids: set[uuid.UUID]
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """Who a shop pays: name, photo and where to, the number masked (D17)."""
+    if not ids:
+        return {}
+
+    c = CreatorProfile
+    with allow_cross_tenant("market money: the creators a shop pays, numbers masked"):
+        found = (
+            await db.execute(
+                sa.select(
+                    c.tenant_id,
+                    c.display_name,
+                    c.handle,
+                    c.avatar_key,
+                    c.receive_method_kind,
+                    c.receive_method_masked,
+                ).where(c.tenant_id.in_(ids))
+            )
+        ).all()
+    out = {}
+    for r in found:
+        photo = await image_urls(settings, [r.avatar_key] if r.avatar_key else [], limit=1)
+        out[r.tenant_id] = {
+            "name": r.display_name,
+            "handle": r.handle,
+            "avatar_url": photo[0] if photo else None,
+            "pay_to_kind": r.receive_method_kind,
+            "pay_to_masked": r.receive_method_masked,
+        }
+    return out
+
+
 async def _names(
     db: DbSession, rows: list[MarketStatement], *, seller: bool
 ) -> dict[uuid.UUID, str]:
-    from app.db.tenancy import allow_cross_tenant
     from app.market.models import SellerMarketSettings
     from app.tenants.models import Tenant
 
@@ -183,7 +250,7 @@ async def _names(
                     ).where(CreatorProfile.tenant_id.in_(ids))
                 )
             ).all()
-            return {t: f"{name} (@{handle})" if handle else name for t, name, handle in found}
+            return {t: _counterpart(name, handle) for t, name, handle in found}
         public: dict[uuid.UUID, str | None] = {}
         for tenant, public_name in (
             await db.execute(
@@ -232,6 +299,12 @@ def _operation_view(row: MarketRailOperation) -> dict[str, Any]:
         "failure_reason": row.failure_reason,
         "created_at": row.created_at,
         "completed_at": row.completed_at,
+        # A withdrawal: where it went, the sender's reference, and why it came back.
+        "destination": row.destination_masked,
+        "trx_ref": row.provider_ref
+        if row.kind == RailOperationKind.PAYOUT and row.status == RailOperationStatus.SUCCEEDED
+        else None,
+        "note": row.note,
     }
 
 
@@ -300,6 +373,7 @@ def _receive_view(profile: CreatorProfile | None) -> dict[str, Any]:
         "set": bool(profile and profile.receive_method_enc),
         "kind": profile.receive_method_kind if profile else None,
         "masked": profile.receive_method_masked if profile else None,
+        "changed_at": profile.receive_method_changed_at if profile else None,
     }
 
 
@@ -385,16 +459,43 @@ async def statement_not_received(
 class MarkPaidPayload(BaseModel):
     #: The column holds 40 (R2 F4: the web sends "bKash 8N7A…"); longer was a 500.
     trx_ref: str | None = Field(default=None, max_length=40)
+    #: Correct the TrxID of a payment that is already marked as sent.
+    change: bool = False
 
 
 @seller_router.post("/statements/{statement_id}/mark-paid", summary="I paid this creator")
 async def statement_mark_paid(
-    statement_id: uuid.UUID, payload: MarkPaidPayload, principal: Money, statements: Statements
+    statement_id: uuid.UUID,
+    payload: MarkPaidPayload,
+    principal: Money,
+    statements: Statements,
+    settings: SettingsDep,
 ) -> dict[str, Any]:
     row = await statements.mark_paid(
-        statement_id, principal.require_tenant(), principal.user_id, payload.trx_ref
+        statement_id,
+        principal.require_tenant(),
+        principal.user_id,
+        payload.trx_ref,
+        change=payload.change,
     )
-    return _statement_view(row, seller=True)
+    return _statement_view(row, seller=True) | await _proof(settings, row, seller=True)
+
+
+@seller_router.post(
+    "/statements/{statement_id}/proof",
+    status_code=201,
+    summary="A screenshot of the payment (optional)",
+)
+async def statement_proof(
+    statement_id: uuid.UUID,
+    principal: Money,
+    statements: Statements,
+    settings: SettingsDep,
+    image: Annotated[UploadFile, File()],
+) -> dict[str, Any]:
+    content = await image.read(MAX_PROOF_BYTES + 1)
+    row = await statements.add_proof(statement_id, principal.require_tenant(), content)
+    return _statement_view(row, seller=True) | await _proof(settings, row, seller=True)
 
 
 @seller_router.get("/fee-invoices", summary="Monthly marketplace fee invoices")
@@ -421,6 +522,9 @@ async def fee_invoices(
     )
     return {
         "items": [_invoice_view(r) for r in rows],
+        "running": await FeeInvoiceService(db, settings).running(
+            principal.require_tenant(), parts=True
+        ),
         "manual": {"available": manual.available},
         "online": await OnlinePaymentService(db, settings).offer(
             principal.require_tenant(), PaymentPurpose.MARKET_FEE, web=web
@@ -524,42 +628,136 @@ async def money_summary(
         )
         summary["receive_method"] = _receive_view(profile)
     else:
-        mode = await settlement_mode_for(db, settings, tenant_id)
-        summary["settlement_mode"] = str(mode)
-        if mode == SettlementMode.ESCROW:
-            summary["wallet"] = await escrow.seller_view(tenant_id)
-        from app.db.tenancy import allow_cross_tenant
-        from app.market_ledger.statements import overdue_clause
-
-        # One round trip for both (Q-9): what is still to pay, and whether any of it is late.
-        with allow_cross_tenant("market money: the shop's own open fees and overdue check"):
-            count, total, overdue = (
-                await db.execute(
-                    sa.select(
-                        sa.func.count(),
-                        sa.func.coalesce(sa.func.sum(MarketFeeInvoice.amount_paisa), 0),
-                        overdue_clause(tenant_id),
-                    ).where(
-                        MarketFeeInvoice.tenant_id == tenant_id,
-                        MarketFeeInvoice.state != FeeInvoiceState.PAID,
-                    )
-                )
-            ).one()
-        summary["fee_invoices_open"] = {"count": int(count), "amount_paisa": int(total)}
-        summary["overdue"] = bool(overdue)
+        summary |= await seller_summary(db, settings, escrow, tenant_id, await owed(db, tenant_id))
     return summary
+
+
+async def seller_summary(
+    db: DbSession,
+    settings: Settings,
+    escrow: EscrowService,
+    tenant_id: uuid.UUID,
+    unpaid: Sequence[Owed],
+) -> dict[str, Any]:
+    """What a shop owes (``unpaid``: its rows, already read), what it paid, and its bill."""
+    from app.market_ledger.statements import overdue_clause
+
+    mode = await settlement_mode_for(db, settings, tenant_id)
+    # One round trip for both (Q-9): what is still to pay, and whether any of it is late.
+    with allow_cross_tenant("market money: the shop's own open fees and overdue check"):
+        count, total, overdue = (
+            await db.execute(
+                sa.select(
+                    sa.func.count(),
+                    sa.func.coalesce(sa.func.sum(MarketFeeInvoice.amount_paisa), 0),
+                    overdue_clause(tenant_id),
+                ).where(
+                    MarketFeeInvoice.tenant_id == tenant_id,
+                    MarketFeeInvoice.state != FeeInvoiceState.PAID,
+                )
+            )
+        ).one()
+    now = utc_now()
+    return {
+        "settlement_mode": str(mode),
+        **(
+            {"wallet": await escrow.seller_view(tenant_id)} if mode == SettlementMode.ESCROW else {}
+        ),
+        "fee_invoices_open": {"count": int(count), "amount_paisa": int(total)},
+        "overdue": bool(overdue),
+        **split(unpaid, now),
+        "paid": await _paid_by_week(db, tenant_id, now),
+        "fee_invoice": await _unpaid_bill(db, tenant_id, now) if count else None,
+    }
+
+
+PAID_WEEKS = 12
+
+
+async def _paid_by_week(db: DbSession, seller: uuid.UUID, now: datetime) -> dict[str, Any]:
+    """D16: what the shop said it sent, per week of Dhaka days (a week starts on Friday, when
+    the payment lists close), and this month. Weekly payments and paid jobs together."""
+    today = dhaka_day_number(now)
+    this_week = today - (day_from_number(today).weekday() - 4) % 7
+    first = this_week - 7 * (PAID_WEEKS - 1)
+    month = dhaka_day_number(month_bounds(business_date(at=now).strftime("%Y-%m"))[0])
+    since = datetime.fromtimestamp(min(first, month) * 86_400, UTC) - timedelta(hours=6)
+    dialect = dialect_of(db)
+
+    def per_day(at: Any, amount: Any, *where: Any) -> Any:
+        day = dhaka_day(at, dialect).label("day")
+        return (
+            sa.select(day, sa.func.sum(amount).label("amount")).where(at >= since, *where)
+        ).group_by(day)
+
+    # A creator may say "I got it" before the shop marks it: that day counts then.
+    sent = sa.func.coalesce(MarketStatement.marked_at, MarketStatement.confirmed_at)
+    job_sent = sa.func.coalesce(HireMilestone.marked_at, HireMilestone.confirmed_at)
+    rows = (
+        await db.execute(
+            sa.union_all(
+                per_day(
+                    sent,
+                    MarketStatement.amount_paisa,
+                    MarketStatement.seller_tenant_id == seller,
+                ),
+                per_day(
+                    job_sent,
+                    HireMilestone.amount_paisa,
+                    HireMilestone.seller_tenant_id == seller,
+                    HireMilestone.kind != str(MilestoneKind.RETURN),
+                    HireMilestone.state.in_(
+                        [str(MilestoneState.MARKED), str(MilestoneState.CONFIRMED)]
+                    ),
+                ),
+            )
+        )
+    ).all()
+    weeks = [0] * PAID_WEEKS
+    this_month = 0
+    for day, amount in rows:
+        if int(day) >= first:
+            weeks[min((int(day) - first) // 7, PAID_WEEKS - 1)] += int(amount)
+        if int(day) >= month:
+            this_month += int(amount)
+    return {
+        "weeks": [
+            {"start": day_from_number(first + 7 * i).isoformat(), "amount_paisa": amount}
+            for i, amount in enumerate(weeks)
+        ],
+        "total_paisa": sum(weeks),
+        "month_paisa": this_month,
+    }
+
+
+async def _unpaid_bill(db: DbSession, seller: uuid.UUID, now: datetime) -> dict[str, Any] | None:
+    """The ecomsbd bill that is due first."""
+    row = await db.scalar(
+        sa.select(MarketFeeInvoice)
+        .where(MarketFeeInvoice.tenant_id == seller, MarketFeeInvoice.state != FeeInvoiceState.PAID)
+        .order_by(MarketFeeInvoice.due_at)
+        .limit(1)
+    )
+    if row is None:
+        return None
+    # A payment that waits for our check is not late.
+    open_bill = row.state == FeeInvoiceState.OPEN
+    return _invoice_view(row) | {
+        "days_late": days_late(ensure_utc(row.due_at), now) if open_bill else 0
+    }
 
 
 @shared_router.get("/statements", summary="Weekly statements (DIRECT)")
 async def list_statements(
     principal: MoneyViewer,
     db: DbSession,
-    state: str | None = None,
+    settings: SettingsDep,
+    state: Annotated[str | None, Query(description="One state, or several with commas")] = None,
     offset: int = Query(default=0, ge=0, le=5000),
 ) -> dict[str, Any]:
     stmt = sa.select(MarketStatement)
     if state:
-        stmt = stmt.where(MarketStatement.state == state.upper())
+        stmt = stmt.where(MarketStatement.state.in_(state.upper().split(",")))
     rows = list(
         (
             await db.scalars(
@@ -570,28 +768,41 @@ async def list_statements(
         ).all()
     )
     seller = not _is_creator(principal)
-    names = await _names(db, rows[:50], seller=seller)
+    people = (
+        await _creators(db, settings, {r.creator_tenant_id for r in rows[:50]}) if seller else {}
+    )
+    names = {} if seller else await _names(db, rows[:50], seller=False)
     items = []
     for row in rows[:50]:
-        view = _statement_view(row, seller=seller)
-        view["counterpart"] = names.get(
-            row.creator_tenant_id if seller else row.seller_tenant_id, ""
-        )
+        view = _statement_view(row, seller=seller) | await _proof(settings, row, seller=seller)
+        if seller:
+            who = people.get(row.creator_tenant_id)
+            view["creator"] = who
+            view["counterpart"] = _counterpart(who["name"], who["handle"]) if who else ""
+        else:
+            view["counterpart"] = names.get(row.seller_tenant_id, "")
         items.append(view)
     return {"items": items, "next_offset": offset + 50 if len(rows) > 50 else None}
 
 
 @shared_router.get("/statements/{statement_id}", summary="One statement with its commissions")
 async def get_statement(
-    statement_id: uuid.UUID, principal: MoneyViewer, db: DbSession, settings: SettingsDep
+    statement_id: uuid.UUID,
+    principal: MoneyViewer,
+    db: DbSession,
+    settings: SettingsDep,
+    number: Annotated[
+        bool, Query(description="Where to send the money, in full. Each look is logged.")
+    ] = True,
 ) -> dict[str, Any]:
     from app.attribution.models import MarketOrderAttribution
+    from app.market.models import MarketListing
 
     row = await db.get(MarketStatement, statement_id)
     if row is None:
         raise NotFoundError("Statement not found")
     seller = not _is_creator(principal)
-    view = _statement_view(row, seller=seller)
+    view = _statement_view(row, seller=seller) | await _proof(settings, row, seller=seller)
     view["counterpart"] = (await _names(db, [row], seller=seller)).get(
         row.creator_tenant_id if seller else row.seller_tenant_id, ""
     )
@@ -602,31 +813,50 @@ async def get_statement(
             .order_by(MarketCommission.releasable_at)
         )
     ).all()
-    numbers: dict[uuid.UUID, str] = {}
+    orders: dict[uuid.UUID, Any] = {}
     if commissions:
-        for attribution_id, number in (
-            await db.execute(
-                sa.select(MarketOrderAttribution.id, MarketOrderAttribution.order_number).where(
-                    MarketOrderAttribution.id.in_({c.attribution_id for c in commissions})
+        with allow_cross_tenant("market money: the product of each order on a payment"):
+            for found in (
+                await db.execute(
+                    sa.select(
+                        MarketOrderAttribution.id,
+                        MarketOrderAttribution.order_number,
+                        MarketListing.title_en,
+                        MarketListing.title_bn,
+                    )
+                    .outerjoin(MarketListing, MarketListing.id == MarketOrderAttribution.listing_id)
+                    .where(MarketOrderAttribution.id.in_({c.attribution_id for c in commissions}))
                 )
-            )
-        ).all():
-            numbers[attribution_id] = number
+            ).all():
+                orders[found.id] = found
     view["commissions"] = [
         {
             "id": c.id,
-            "order_number": numbers.get(c.attribution_id),
+            "order_number": getattr(orders.get(c.attribution_id), "order_number", None),
+            "title_en": getattr(orders.get(c.attribution_id), "title_en", None),
+            "title_bn": getattr(orders.get(c.attribution_id), "title_bn", None),
+            # The parcel arrived: the day the commission was earned.
+            "earned_at": c.earned_at,
             "net_to_creator_paisa": c.net_to_creator_paisa,
             "state": c.state,
             **({"fee_paisa": c.fee_paisa} if seller else {}),
         }
         for c in commissions
     ]
-    if seller and row.state != StatementState.SETTLED:
-        # §3.13: the receive number on this seller's own statement, to pay it.
+    if seller and row.clawback_paisa:
+        view["taken_off"] = await _taken_off(db, row.id)
+    if seller and number and row.state != StatementState.SETTLED:
+        # §3.13: the receive number on this seller's own statement, to pay it (D17: logged).
         from app.creators.receive import read_receive_method
 
         view["pay_to"] = await read_receive_method(db, settings, row.creator_tenant_id)
+        if view["pay_to"]:
+            await record_audit(
+                db,
+                AuditAction.MARKET_PAYOUT_NUMBER_VIEWED,
+                entity_type="market_statement",
+                entity_id=row.id,
+            )
     open_dispute = await db.scalar(
         sa.select(MarketDispute.id).where(
             MarketDispute.statement_id == row.id, MarketDispute.state.in_(OPEN_DISPUTE_STATES)
@@ -637,9 +867,48 @@ async def get_statement(
     return view
 
 
+async def _taken_off(db: DbSession, statement_id: uuid.UUID) -> list[dict[str, Any]]:
+    """Why a payment is smaller than its orders: what came back after it was paid."""
+    from app.attribution.models import MarketOrderAttribution
+    from app.commissions.models import AdjustmentDirection, MarketCommissionAdjustment
+    from app.market.models import MarketListing
+
+    a, c, o = MarketCommissionAdjustment, MarketCommission, MarketOrderAttribution
+    with allow_cross_tenant("market money: the orders behind a smaller payment"):
+        found = await db.execute(
+            sa.select(
+                a.kind,
+                a.applied_paisa,
+                a.created_at,
+                o.order_number,
+                MarketListing.title_en,
+                MarketListing.title_bn,
+            )
+            .join(c, c.id == a.commission_id)
+            .outerjoin(o, o.id == c.attribution_id)
+            .outerjoin(MarketListing, MarketListing.id == o.listing_id)
+            .where(
+                a.statement_id == statement_id,
+                a.direction == AdjustmentDirection.DEBIT_CREATOR,
+            )
+            .order_by(a.created_at)
+        )
+    return [
+        {
+            # A return, or a problem that was decided for the shop.
+            "returned": r.kind == "CLAWBACK",
+            "amount_paisa": r.applied_paisa,
+            "at": r.created_at,
+            "order_number": r.order_number,
+            "title_en": r.title_en,
+            "title_bn": r.title_bn,
+        }
+        for r in found.all()
+    ]
+
+
 async def _payout_note(db: DbSession, seller_tenant_id: uuid.UUID) -> str | None:
     """Q-1 "Paying creators": the seller's note (how and when they pay), on the statement."""
-    from app.db.tenancy import allow_cross_tenant
     from app.market.models import SellerMarketSettings
 
     with allow_cross_tenant("market money: the seller's note on a statement"):

@@ -2,7 +2,6 @@ import 'package:ecomsbd/app/providers.dart';
 import 'package:ecomsbd/data/analytics/analytics_providers.dart';
 import 'package:ecomsbd/data/auth/auth_controller.dart';
 import 'package:ecomsbd/data/auth/auth_models.dart';
-import 'package:ecomsbd/data/hire/explore.dart';
 import 'package:ecomsbd/data/hire/work.dart';
 import 'package:ecomsbd/data/market/market.dart';
 import 'package:ecomsbd/design/components/pills.dart';
@@ -10,14 +9,15 @@ import 'package:ecomsbd/design/components/navigation.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/core/device/kom_effect.dart';
-import 'package:ecomsbd/data/network/seller_home.dart';
 import 'package:ecomsbd/features/creator_studio/studio_phone_home.dart';
+import 'package:ecomsbd/features/creator_studio/studio_settings.dart';
 import 'package:ecomsbd/features/creator_studio/studio_tab.dart';
-import 'package:ecomsbd/features/menu/network_more_screen.dart';
-import 'package:ecomsbd/features/network/seller_phone_home.dart';
-import 'package:ecomsbd/features/network/shop_profile_screen.dart';
+import 'package:ecomsbd/features/seller/chats_screen.dart';
+import 'package:ecomsbd/features/seller/home_tab.dart';
+import 'package:ecomsbd/features/seller/payments_tab.dart';
+import 'package:ecomsbd/features/seller/seller_bars.dart';
+import 'package:ecomsbd/features/seller/shop_screen.dart';
 import 'package:ecomsbd/features/splash/splash_screen.dart';
-import 'package:ecomsbd/features/market_seller/creators_tab.dart';
 import 'package:ecomsbd/features/shell/main_shell.dart';
 import 'package:ecomsbd/features/shell/shell_tabs.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
@@ -33,11 +33,14 @@ import 'package:flutter_test/flutter_test.dart';
 import '../data/auth_harness.dart';
 import '../helpers.dart';
 import 'commerce_harness.dart';
+import 'market_v2_harness.dart';
+import 'seller_final_harness.dart';
 
 /// Network-first P7: the shell follows the workspace kind only (no modes).
 ///
-/// * A shop lands in the network: Home · Creators · Deals · Messages · More;
-///   its Workstation is its own area with the business tabs and "← Network".
+/// * A shop lands in the network: Home · Creators · Work · Orders · Payments, with its
+///   messages and its own page in the bar on top; its Workstation is its own area with the
+///   business tabs and "← Network".
 /// * A creator workspace: Home · Opportunities · My work · Earnings · Profile,
 ///   and no shop actions in the top bar.
 /// * The splash stays until the profile is known.
@@ -115,8 +118,6 @@ Widget _app(
     key: UniqueKey(),
     overrides: <Override>[
       effectsModeProvider.overrideWith((ref) => effects),
-      // V6: the Creators tab asks whether hires are on for the signed-in role.
-      hireAvailableProvider.overrideWithValue(true),
       // M1 tabs read the market API; these tests are about the shell.
       creatorProfileProvider.overrideWith(
         (ref) async => const CreatorProfile(
@@ -127,12 +128,6 @@ Widget _app(
       ),
       creatorNichesProvider.overrideWith(
         (ref) async => const <MarketCategory>[],
-      ),
-      marketSettingsProvider.overrideWith(
-        (ref) async => const MarketSettings(joined: true, termsVersion: 'v1'),
-      ),
-      marketListingsProvider.overrideWith(
-        (ref) async => const <MarketListing>[],
       ),
       ...overrides,
     ],
@@ -177,6 +172,10 @@ Future<void> _pumpShell(
   EffectsMode effects = EffectsMode.reduced,
 }) async {
   final commerce = CommerceHarness();
+  if (profile.activeTenant?.kind == WorkspaceKind.seller) {
+    serveV2(commerce.adapter);
+    serveSeller(commerce.adapter);
+  }
   final auth = harness ?? AuthHarness();
   final controller = _Profiled(auth.repository, profile);
   addTearDown(() async {
@@ -207,16 +206,21 @@ Finder get _bar => find.byType(BottomGlassNavigation<ShellTab>);
 Finder _inBar(String label) =>
     find.descendant(of: _bar, matching: find.text(label));
 
+/// A shop that may see its creators, its orders and its payments.
+AccountProfile _shop({bool workstation = false}) => AccountProfile.fromJson(
+  profileJson(workstation: workstation, permissions: ownerMay),
+);
+
 void main() {
   group('shellTabs', () {
-    test('a shop lands in the network: Home · Creators · Deals · Messages · '
-        'More', () {
+    test('a shop lands in the network: Home · Creators · Work · Orders · '
+        'Payments', () {
       expect(shellTabs(kind: WorkspaceKind.seller), <ShellTab>[
-        MainDestination.home,
-        MarketDestination.creators,
-        MarketDestination.deals,
-        MarketDestination.messages,
-        MainDestination.more,
+        SellerDestination.home,
+        SellerDestination.creators,
+        SellerDestination.work,
+        SellerDestination.orders,
+        SellerDestination.payments,
       ]);
     });
 
@@ -248,8 +252,7 @@ void main() {
       final old = _profile();
       expect(old.marketAvailable, isFalse);
       expect(old.marketSellerTab, 'TAB');
-      expect(shellTabsFor(old).last, MainDestination.more);
-      expect(shellTabsFor(old)[1], MarketDestination.creators);
+      expect(shellTabsFor(old), SellerDestination.values);
       expect(old.workstationUsed, isFalse);
       expect(_profile(workstation: true).workstationUsed, isTrue);
       expect(
@@ -272,29 +275,11 @@ void main() {
           isNotNull,
         );
       }
-      expect(banglaStrings['mkt.tab.creators'], 'ক্রিয়েটর');
     });
   });
 
   group('360×800', () {
     for (final locale in AppLocale.values) {
-      testWidgets('the Creators tab fits (${locale.name})', (tester) async {
-        await _pump(
-          tester,
-          const Scaffold(body: CreatorsTab(section: CreatorsSection.deals)),
-          locale: locale,
-        );
-        expect(tester.takeException(), isNull);
-        expect(
-          find.text(
-            locale == AppLocale.en
-                ? 'Create your first deal — it takes 2 minutes.'
-                : 'প্রথম ডিল তৈরি করুন — ২ মিনিট লাগবে।',
-          ),
-          findsOneWidget,
-        );
-      });
-
       for (final destination in <MarketDestination>[
         MarketDestination.feed,
         MarketDestination.deals,
@@ -307,7 +292,7 @@ void main() {
         testWidgets(
           'the Studio ${destination.name} tab fits (${locale.name})',
           (tester) async {
-            // V6: the deals tab also lists paid work (Opportunities, My hires).
+            // V6: with paid jobs open, My work has the jobs next to the links.
             final hire = destination == MarketDestination.deals;
             await _pump(
               tester,
@@ -320,7 +305,7 @@ void main() {
             expect(tester.takeException(), isNull);
             if (hire) {
               expect(
-                find.byKey(const ValueKey<String>('studio-opportunities')),
+                find.byKey(const ValueKey<String>('work-hires')),
                 findsOneWidget,
               );
             }
@@ -348,171 +333,178 @@ void main() {
       expect(_bar, findsNothing);
     });
 
-    testWidgets('a shop sees the network tabs and the Workstation button', (
+    testWidgets(
+      'a shop has its five tabs, with the number of things that wait',
+      (tester) async {
+        await _pumpShell(tester, _shop());
+        expect(_bar, findsNothing);
+        for (final (tab, name) in <(String, String)>[
+          ('home', 'Home'),
+          ('creators', 'Creators'),
+          ('work', 'Work, 4'),
+          ('orders', 'Orders'),
+          ('payments', 'Payments, 3'),
+        ]) {
+          expect(byKey('seller-tab-$tab'), findsOneWidget, reason: tab);
+          expect(find.bySemanticsLabel(name), findsWidgets, reason: name);
+        }
+        expect(find.byType(SellerHomeTab), findsOneWidget);
+        expect(byKey('open-messages'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('M5: the bar goes away while the keyboard is open', (
       tester,
     ) async {
-      await _pumpShell(tester, _profile());
-      for (final label in <String>[
-        'Home',
-        'Creators',
-        'Deals',
-        'Messages',
-        'More',
-      ]) {
-        expect(_inBar(label), findsOneWidget, reason: label);
-      }
-      expect(_inBar('Orders'), findsNothing);
-      expect(find.byType(SellerPhoneHome), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey<String>('open-workstation')),
-        findsOneWidget,
-      );
-      // Never used: the button offers to set the Workstation up.
-      expect(find.byTooltip('Set up Workstation · free'), findsOneWidget);
+      await _pumpShell(tester, _shop());
+      expect(byKey('seller-tab-home'), findsOneWidget);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+      addTearDown(tester.view.resetViewInsets);
+      await settle(tester, frames: 3);
+      expect(byKey('seller-tab-home'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Workstation opens its own area; ← Network comes back', (
-      tester,
-    ) async {
-      await _pumpShell(tester, _profile(workstation: true));
-      expect(find.byTooltip('Workstation'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey<String>('open-workstation')));
-      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+    testWidgets('the Workstation is a door of the shop page; ← Network comes '
+        'back', (tester) async {
+      await _pumpShell(tester, _shop(workstation: true));
+      await tester.tap(byKey('open-shop'));
+      await rest(tester);
+      expect(find.byType(ShopScreen), findsOneWidget);
+      await bring(tester, 'door-workstation');
+      await press(tester, 'door-workstation');
+      expect(find.byType(ShopScreen), findsNothing);
       for (final label in <String>['Home', 'Orders', 'Inbox', 'Money']) {
         expect(_inBar(label), findsOneWidget, reason: label);
       }
-      expect(
-        find.byKey(const ValueKey<String>('back-to-network')),
-        findsOneWidget,
-      );
-      expect(find.byType(SellerPhoneHome), findsNothing);
+      expect(byKey('back-to-network'), findsOneWidget);
+      expect(find.byType(SellerHomeTab), findsNothing);
 
-      await tester.tap(find.byKey(const ValueKey<String>('back-to-network')));
-      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
-      expect(_inBar('Creators'), findsOneWidget);
-      expect(find.byType(SellerPhoneHome), findsOneWidget);
+      await tester.tap(byKey('back-to-network'));
+      await rest(tester);
+      expect(byKey('seller-tab-creators'), findsOneWidget);
+      expect(find.byType(SellerHomeTab), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('More: Payments, Shop profile, Campaigns, Hires, Settings, '
-        'Workstation', (tester) async {
-      await _pumpShell(tester, _profile());
-      await tester.tap(_inBar('More'));
-      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
-      expect(find.byType(NetworkMoreScreen), findsOneWidget);
-      for (final key in <String>[
-        'more-payments',
-        'more-shop-profile',
-        'more-campaigns',
-        'more-hires',
-        'more-settings',
-        'more-workstation',
-      ]) {
-        expect(
-          find.byKey(ValueKey<String>(key), skipOffstage: false),
-          findsOneWidget,
-          reason: key,
-        );
-      }
-      await tester.tap(find.byKey(const ValueKey<String>('more-workstation')));
-      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
-      expect(_inBar('Orders'), findsOneWidget);
+    testWidgets('messages open over the shell; a need opens its tab on the '
+        'right part', (tester) async {
+      await _pumpShell(tester, _shop());
+      await tester.tap(byKey('open-messages'));
+      await rest(tester);
+      expect(find.byType(ChatsScreen), findsOneWidget);
+      Navigator.of(tester.element(find.byType(ChatsScreen))).pop();
+      await rest(tester);
+      // Two creators to pay: the list of what is due.
+      await tester.tap(
+        find.descendant(
+          of: byKey('need-PAY'),
+          matching: find.bySubtype<ButtonStyleButton>(),
+        ),
+      );
+      await rest(tester);
+      expect(find.byType(SellerPaymentsTab), findsOneWidget);
+      expect(byKey('owed'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     for (final locale in AppLocale.values) {
-      testWidgets('every network tab fits 360×800 (${locale.name})', (
+      for (final size in <Size>[narrowPhone, widePhone]) {
+        testWidgets('every tab of the shop fits ${size.width.round()} px '
+            '(${locale.name})', (tester) async {
+          await _pumpShell(tester, _shop(), locale: locale);
+          tester.view.physicalSize = size * 3;
+          await settle(tester, frames: 3);
+          for (final tab in <SellerDestination>[
+            SellerDestination.creators,
+            SellerDestination.work,
+            SellerDestination.orders,
+            SellerDestination.payments,
+            SellerDestination.home,
+          ]) {
+            await tester.tap(byKey('seller-tab-${tab.name}'));
+            await rest(tester);
+            expect(tester.takeException(), isNull, reason: '$tab');
+          }
+          await leave(tester);
+        });
+      }
+    }
+
+    for (final locale in AppLocale.values) {
+      testWidgets('a creator workspace gets the Studio shell (${locale.name})', (
         tester,
       ) async {
-        await _pumpShell(tester, _profile(), locale: locale);
-        if (locale == AppLocale.bn) {
+        await _pumpShell(tester, _profile(kind: 'CREATOR'), locale: locale);
+        for (final destination in <MarketDestination>[
+          MarketDestination.home,
+          MarketDestination.opportunities,
+          MarketDestination.work,
+          MarketDestination.earnings,
+          MarketDestination.profile,
+        ]) {
           expect(
-            find.text(
-              'ক্রিয়েটররা আপনার হয়ে বিক্রি করেন। কমিশন দেবেন শুধু ডেলিভারি হলে।',
-            ),
+            find.descendant(of: _bar, matching: find.byIcon(destination.icon)),
             findsOneWidget,
           );
         }
-        for (final tab in <ShellTab>[
-          MarketDestination.creators,
-          MarketDestination.deals,
-          MarketDestination.messages,
-          MainDestination.more,
-          MainDestination.home,
+        expect(find.byType(StudioTab), findsOneWidget);
+        expect(find.byType(StudioPhoneHome), findsOneWidget);
+        // Chats and the bell in the top bar, no new order and no search: those
+        // are the shop's (the Studio feed has its own deal search, Phase M5).
+        final top = find.byType(GlassTopBar);
+        expect(top, findsOneWidget);
+        expect(
+          find.descendant(of: top, matching: find.byIcon(Icons.add_rounded)),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: top, matching: find.byIcon(Icons.search_rounded)),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+
+        for (final destination in <MarketDestination>[
+          MarketDestination.earnings,
+          MarketDestination.profile,
         ]) {
           await tester.tap(
-            find.descendant(of: _bar, matching: find.byIcon(tab.icon)),
+            find.descendant(of: _bar, matching: find.byIcon(destination.icon)),
           );
           await settle(
             tester,
             frames: 6,
             step: const Duration(milliseconds: 50),
           );
-          expect(tester.takeException(), isNull, reason: '$tab');
-        }
-      });
-    }
-
-    for (final locale in AppLocale.values) {
-      testWidgets(
-        'a creator workspace gets the Studio shell (${locale.name})',
-        (tester) async {
-          await _pumpShell(tester, _profile(kind: 'CREATOR'), locale: locale);
-          for (final destination in <MarketDestination>[
-            MarketDestination.home,
-            MarketDestination.opportunities,
-            MarketDestination.work,
-            MarketDestination.earnings,
-            MarketDestination.profile,
-          ]) {
-            expect(
-              find.descendant(
-                of: _bar,
-                matching: find.byIcon(destination.icon),
-              ),
-              findsOneWidget,
-            );
-          }
-          expect(find.byType(StudioTab), findsOneWidget);
-          expect(find.byType(StudioPhoneHome), findsOneWidget);
-          // No new order, search or bell in the top bar: those are the
-          // shop's (the Studio feed has its own deal search, Phase M5).
-          final top = find.byType(GlassTopBar);
-          expect(top, findsOneWidget);
-          expect(
-            find.descendant(of: top, matching: find.byIcon(Icons.add_rounded)),
-            findsNothing,
-          );
-          expect(
-            find.descendant(
-              of: top,
-              matching: find.byIcon(Icons.search_rounded),
-            ),
-            findsNothing,
-          );
           expect(tester.takeException(), isNull);
-
-          for (final destination in <MarketDestination>[
-            MarketDestination.earnings,
-            MarketDestination.profile,
-          ]) {
-            await tester.tap(
-              find.descendant(
-                of: _bar,
-                matching: find.byIcon(destination.icon),
-              ),
-            );
-            await settle(
-              tester,
-              frames: 6,
-              step: const Duration(milliseconds: 50),
-            );
-            expect(tester.takeException(), isNull);
-          }
-          expect(find.byType(KomEffectSwitch), findsOneWidget);
-        },
-      );
+        }
+        final settings = find.byKey(const ValueKey<String>('studio-settings'));
+        // The middle of the screen: the bars lie over its edges.
+        await Scrollable.ensureVisible(
+          tester.element(settings),
+          alignment: 0.5,
+        );
+        await settle(tester, frames: 3);
+        await tester.tap(settings);
+        await settle(
+          tester,
+          frames: 12,
+          step: const Duration(milliseconds: 80),
+        );
+        expect(find.byType(StudioSettingsScreen), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.byType(KomEffectSwitch),
+          220,
+          scrollable: find
+              .descendant(
+                of: find.byType(StudioSettingsScreen),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect(tester.takeException(), isNull);
+      });
     }
   });
 
@@ -523,12 +515,14 @@ void main() {
     int blurs(WidgetTester tester) =>
         find.byType(BackdropFilter, skipOffstage: false).evaluate().length;
 
-    testWidgets('network Home and Deals', (tester) async {
-      await _pumpShell(tester, _profile(), effects: EffectsMode.full);
-      expect(blurs(tester), lessThanOrEqualTo(4), reason: 'Home');
-      await tester.tap(_inBar('Deals'));
-      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
-      expect(blurs(tester), lessThanOrEqualTo(4), reason: 'Deals');
+    testWidgets('the shop has none on any tab', (tester) async {
+      await _pumpShell(tester, _shop(), effects: EffectsMode.full);
+      for (final tab in SellerDestination.values) {
+        await tester.tap(byKey('seller-tab-${tab.name}'));
+        await rest(tester);
+        expect(blurs(tester), 0, reason: '$tab');
+      }
+      await leave(tester);
     });
 
     testWidgets('Workstation Orders', (tester) async {
@@ -554,31 +548,6 @@ void main() {
       await _pumpShell(tester, _profile());
       expect(blurs(tester), 0);
     });
-  });
-
-  group('shop profile', () {
-    for (final locale in AppLocale.values) {
-      testWidgets('fits 360×800 and shows the saved fields (${locale.name})', (
-        tester,
-      ) async {
-        await _pump(
-          tester,
-          const ShopProfileScreen(),
-          locale: locale,
-          overrides: <Override>[
-            shopProfileProvider.overrideWith(
-              (ref) async => <String, dynamic>{
-                'about_en': 'Handmade kurtis from Dhaka.',
-                'city': 'Dhaka',
-              },
-            ),
-          ],
-        );
-        expect(find.text('Handmade kurtis from Dhaka.'), findsOneWidget);
-        expect(find.byKey(const ValueKey<String>('sp-save')), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
   });
 
   group('network phone', () {

@@ -29,7 +29,7 @@ test('/signup opens the sign-in form in sign-up mode with the role and a safe ne
   // STEP 3: a config redirect (OpenNext routing layer), not a server-rendered page.
   const config = await read('../next.config.ts');
   assert.match(config, /source: '\/signup',\s+destination: '\/sign-in\?mode=signup',\s+permanent: false,/);
-  const signIn = await read('../app/sign-in/page.tsx');
+  const signIn = await read('../components/login/arrival.ts');
   assert.match(signIn, /signupRole\(new URLSearchParams\(window\.location\.search\)\.get\('as'\)\)/);
   assert.match(signIn, /safeNextPath\(new URLSearchParams\(window\.location\.search\)\.get\('next'\)\)/);
   assert.deepEqual(signInReads('as=seller&next=%2Fhome'), { mode: 'signup', as: 'seller', next: '/home' });
@@ -51,12 +51,13 @@ test('D1: an account lands on the Network or the Studio, never the Workstation',
 
 test('the role survives the email round trip and is stored on the user', async () => {
   const page = await read('../app/sign-in/page.tsx');
-  assert.match(page, /data: \{ signup_intent: role \}/);
+  const form = await read('../components/login/SignUp.tsx');
+  assert.match(form, /data: \{ signup_intent: role \}/);
   assert.match(page, /api\.put\('\/me\/signup-intent', \{ role: intent \}\)/);
   assert.match(page, /session\.user\?\.user_metadata\?\.signup_intent/);
-  assert.match(page, /data-testid="signup-role"/);
+  assert.match(form, /data-testid="signup-role"/);
   // The confirmation address stays the one Supabase allows.
-  assert.doesNotMatch(page, /emailRedirectTo: `\$\{window\.location\.origin\}\/signup/);
+  assert.doesNotMatch(form, /emailRedirectTo: `\$\{window\.location\.origin\}\/signup/);
   // The workspace route list lives in workspace-routes.mjs (shared with the static site's _redirects).
   const routes = await read('../workspace-routes.mjs');
   assert.match(routes, /'reset-password',\s*\/\/ WP-S4[^\n]*\n\s*'signup',/);
@@ -64,8 +65,9 @@ test('the role survives the email round trip and is stored on the user', async (
 
 test('a creator without a workspace gets the Studio start, not the shop form (WP "Two personas": no waitlist screen)', async () => {
   const gate = await read('../components/ShopSetup.tsx');
-  assert.match(gate, /if \(me\.signup_intent === 'CREATOR'\) \{\s*return <CreatorStart \/>;/);
-  assert.match(gate, /api\.post<\{ tenant_id: string \}>\('\/creators', \{ display_name: name, referrer_handle: ref, invite \}\)/);
+  assert.match(gate, /if \(role === 'CREATOR'\) return <CreatorSetup profile=\{null\}/);
+  const steps = await read('../components/setup/CreatorSetup.tsx');
+  assert.match(steps, /api\.post<\{ tenant_id: string \}>\('\/creators', \{ display_name: name\.trim\(\), referrer_handle: ref, invite \}\)/);
   assert.doesNotMatch(gate, /feature: 'creator', channel_links/);
   assert.doesNotMatch(gate, /creator-waitlist/);
 });

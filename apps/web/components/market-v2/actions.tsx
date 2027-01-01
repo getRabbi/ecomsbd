@@ -71,15 +71,13 @@ interface Asking {
 
 /**
  * Save and invite for every creator card of a page, called once per page: a creator invited
- * from the matches is "Invited" in the grid below too. Matched creators go through
- * `/discovery/seller/actions`, the ones from the search through shortlists and invites.
+ * from the matches is "Invited" in the grid below too. A save goes into a shortlist; a
+ * creator the matching served is reported to it as well.
  */
 export function useCreatorActions({ lists, onListsChanged }: { lists?: Shortlist[]; onListsChanged?: () => void } = {}): CreatorActions {
   const { t } = useSession();
   const { me } = useShop();
   const router = useRouter();
-  /** The matching's own "Saved" (its tab), for cards the matching served. */
-  const [fed, setFed] = useState<Record<string, boolean>>({});
   /** In a shortlist or not, as this page left it; the lists themselves say so once they are read again. */
   const [listed, setListed] = useState<{ lists: Shortlist[] | undefined; now: Record<string, boolean> }>({ lists, now: {} });
   const [choosing, setChoosing] = useState<{ creator: Who; from: Membership[]; done: (from: Membership | null) => void } | null>(null);
@@ -110,7 +108,6 @@ export function useCreatorActions({ lists, onListsChanged }: { lists?: Shortlist
 
   const isSaved = (subject: Subject): boolean => {
     const { handle } = subject.creator;
-    if (subject.where) return fed[handle] ?? Boolean(subject.saved);
     if (subject.list) return true;
     const known = listed.lists === lists ? listed.now[handle] : undefined;
     return known ?? (Boolean(subject.saved) || memberships(lists ?? [], handle).length > 0);
@@ -191,10 +188,10 @@ export function useCreatorActions({ lists, onListsChanged }: { lists?: Shortlist
     problem: (handle) => problems[handle] ?? null,
     toggleSave: (subject) =>
       run(subject.creator.handle, async () => {
-        if (!subject.where || !subject.creator.tenantId) return toggleShortlist(subject);
+        // The matching learns from it (M8); a list is where the shop finds them again.
         const now = isSaved(subject);
-        await post(subject, now ? 'unsave' : 'save');
-        setFed((all) => ({ ...all, [subject.creator.handle]: !now }));
+        if (!(await toggleShortlist(subject))) return false;
+        if (subject.creator.tenantId) await post(subject, now ? 'unsave' : 'save');
         return true;
       }),
     removeFromList: (list, item) =>

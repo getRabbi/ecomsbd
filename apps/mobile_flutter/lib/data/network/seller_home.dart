@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show MultipartFile;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
@@ -25,6 +26,14 @@ class SellerNetworkRepository {
 
   Future<NetJson> saveShopProfile(NetJson changes) =>
       _api.patch('/market/settings', body: changes);
+
+  /// [kind]: `logo` or `cover`.
+  Future<NetJson> savePicture(String kind, List<int> photo) => _api.postForm(
+    '/market/settings/images/$kind',
+    fields: <String, dynamic>{
+      'image': MultipartFile.fromBytes(photo, filename: 'photo.jpg'),
+    },
+  );
 }
 
 final sellerNetworkRepositoryProvider = Provider<SellerNetworkRepository>(

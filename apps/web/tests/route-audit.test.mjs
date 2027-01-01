@@ -27,9 +27,11 @@ test('old Creators paths redirect to the Creators tabs (D9)', () => {
   assert.equal(to('/creators'), '/creators/explore');
   assert.equal(to('/creators/discover'), '/creators/explore'); // M1: Recommended folds into For you
   assert.ok(result.routes.some((r) => r.url === '/creators/explore'));
-  // Requests and Creators tabs of Deals stay pages (DealTabs).
-  assert.ok(result.routes.some((r) => r.url === '/creators/applications'));
-  assert.ok(result.routes.some((r) => r.url === '/creators/contracts'));
+  // Seller final (D1): the old lists are parts of Work, Orders and Payments (`old-routes.mjs`).
+  for (const old of ['/creators/deals', '/creators/applications', '/creators/contracts', '/creators/hires', '/creators/campaigns', '/creators/disputes']) {
+    assert.ok(to(old), old);
+    assert.ok(!result.routes.some((r) => r.url === old), `${old} has no page of its own`);
+  }
 });
 
 test('the apex path set is unchanged (39 paths: 38 and, with online payments, /billing; the staff panel is not one of them)', () => {

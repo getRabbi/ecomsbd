@@ -224,7 +224,7 @@ export function DealShell({ locale }: { locale: NetLocale }) {
           <p className={styles.earn} style={{ fontSize: 22 }}>
             {perDelivered(deal, locale)}
           </p>
-          <a className={styles.button} href={takeHref(deal.slug)}>
+          <a className={styles.button} href={takeHref(deal.slug, locale)}>
             {c.takeDeal}
           </a>
           {description ? <p style={{ whiteSpace: 'pre-line' }}>{description}</p> : null}

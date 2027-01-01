@@ -2,11 +2,12 @@
 
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
-import { creatorSignupHref, parseSiteConfig, type Availability, type SiteConfig, type SiteOffer } from '@/lib/site-config';
-import { liveStatus, payoutText, percentText, type PayoutWords } from '@/lib/site-live';
+import { creatorSignupHref, parseSiteConfig, type Availability, type SiteConfig, type SiteLang } from '@/lib/site-config';
+import { liveStatus } from '@/lib/site-live';
 
 import { EpsStrip } from '@/components/fees/EpsStrip';
 
+import f from './frame.module.css';
 import s from './site.module.css';
 
 /**
@@ -87,18 +88,6 @@ export function LiveBadge({
   );
 }
 
-/** A fee from the Pricing Book, in the page's language. */
-export function LiveFee({ who, initial, locale }: { who: 'seller_fee_bps' | 'creator_fee_bps'; initial: string; locale: 'en' | 'bn' }) {
-  const pricing = useLiveConfig()?.pricing;
-  return <>{pricing ? percentText(pricing[who], locale) : initial}</>;
-}
-
-/** Words that depend on the withdrawal fee: the build's (`bps`) until the live config answers. */
-export function LivePayout(words: PayoutWords) {
-  const pricing = useLiveConfig()?.pricing;
-  return <>{payoutText({ ...words, bps: pricing ? pricing.payout_fee_bps : words.bps })}</>;
-}
-
 /** The "opening in stages" note keeps its place but not its words once the live config says it is open. */
 export function LiveEarly({ children }: { children: ReactNode }) {
   const config = useLiveConfig();
@@ -111,31 +100,24 @@ export function LiveEarly({ children }: { children: ReactNode }) {
 }
 
 /** EPS's "Pay with" strip, the last thing on the page: nothing below it moves when it comes. */
-export function LiveEps({ label }: { label: string }) {
-  return useLiveConfig()?.money.online_payments ? <EpsStrip dark label={label} className={s.footPay} /> : null;
+export function LiveEps({ label, initial }: { label: string; initial: boolean }) {
+  return (useLiveConfig()?.money.online_payments ?? initial) ? <EpsStrip dark label={label} className={f.footPay} /> : null;
 }
 
-/** The advertised offers: the build's until the live config answers; ended ones drop out then. */
-export function LiveOffers({ locale, initial, title, until }: { locale: 'en' | 'bn'; initial: SiteOffer[]; title: string; until: string }) {
-  const offers = useLiveConfig()?.offers ?? initial;
-  if (!offers.length) return null;
-  const day = new Intl.DateTimeFormat(locale === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Dhaka' });
-  return (
-    <div data-testid="site-offers">
-      <h3 className={s.h3} style={{ marginTop: 28 }}>
-        {title}
-      </h3>
-      <ul className={s.feeNotes} style={{ marginTop: 12 }}>
-        {offers.map((offer) => (
-          <li key={offer.id}>
-            <strong>{locale === 'bn' ? offer.name_bn : offer.name_en}</strong>
-            <span>{locale === 'bn' ? offer.rule_bn : offer.rule_en}</span>
-            <span>({until.replace('{date}', day.format(new Date(offer.ends_at)))})</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+/** Words that are true only while shops can pay online. */
+export function WhenOnline({ initial, children }: { initial: boolean; children: ReactNode }) {
+  return (useLiveConfig()?.money.online_payments ?? initial) ? <span>{children}</span> : null;
+}
+
+/** One line for a feature that is open, another until the live config says so. */
+export function WhenLive({ feature, live, until }: { feature: string; live: string; until: string }) {
+  const config = useLiveConfig();
+  return <>{config && liveStatus(config, feature, 'EARLY_ACCESS') === 'LIVE' ? live : until}</>;
+}
+
+/** D5: a link to the deals exists only while there is a deal to take. */
+export function OpenDeals({ children }: { children: ReactNode }) {
+  return useLiveConfig()?.market.open_deals ? <>{children}</> : null;
 }
 
 /**
@@ -143,16 +125,16 @@ export function LiveOffers({ locale, initial, title, until }: { locale: 'en' | '
  * Studio (WP-M6.3). The server read it per request; the static page reads it
  * here and points the page's own creator buttons (hero and final) at it.
  */
-export function EarnRef() {
+export function EarnRef({ locale }: { locale: SiteLang }) {
   useEffect(() => {
     const ref = new URLSearchParams(window.location.search).get('ref');
     if (!ref) return;
-    const href = creatorSignupHref(ref);
+    const href = creatorSignupHref(locale, ref);
     for (const link of document.querySelectorAll<HTMLAnchorElement>(
       'a[data-cta="creator"][data-cta-pos="hero"], a[data-cta="creator"][data-cta-pos="final"]',
     )) {
       link.setAttribute('href', href);
     }
-  }, []);
+  }, [locale]);
   return null;
 }

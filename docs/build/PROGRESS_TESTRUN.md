@@ -2,14 +2,16 @@
 
 Base: main `0d19688` · **One branch (`market/test-run`), one draft PR, one merge, in Part D**
 
+**Done and released on 2026-12-25 (PR #210, main `4102746`, `a81001`); the test accounts were made on production on 2026-12-27.**
+
 ## Now
 
 | Part | What | State |
 | --- | --- | --- |
 | A | Fixes from the 20-account run (A1-A10) | done |
-| B | One video per listing | done; the bucket needs its CORS rule first (below) |
+| B | One video per listing | done; the bucket has its CORS rule (below) |
 | C | Preview of a test shop's deal and order page | done |
-| D | Full suites, release, test accounts, report | suites run; the rest waits for the operator |
+| D | Full suites, release, test accounts, report | done |
 
 ## Process
 
@@ -43,7 +45,7 @@ Base: main `0d19688` · **One branch (`market/test-run`), one draft PR, one merg
 
 - **T-D19 The seed script** (`backend/tools/seed_test_market.py`) ran against a local stack of this branch: 10 shops, 10 creators, 20 live listings; a second run added nothing; `check` agrees, and the public lists stay empty. Two changes: it also takes the staff sign-in (`ADMIN_ACCESS_JWT`) where a token alone is refused, and it prints no e-mail address.
 
-## Bucket CORS rule (asked for in chat before it is set)
+## Bucket CORS rule (set on 2026-12-25; there was none before)
 
 `PUT` from `https://app.ecomsbd.com`, allowed header `content-type`, max age 3600. Reading needs no rule: photos and videos are shown with plain `img` and `video` elements.
 
@@ -51,8 +53,17 @@ Base: main `0d19688` · **One branch (`market/test-run`), one draft PR, one merg
 
 `a81001` by hand first (it only adds columns, so today's API keeps working), then the web, then the merge, which deploys API + worker. The public site is built from the web app and needs its own deploy (the deal and order pages changed).
 
+## Open
+
+- A video upload on production has not been tried yet. It worked in a real browser on a local stack with the same bucket rule.
+- **The creators' deal feed and test deals.** A page of the feed is cut to 20 entries first, and test shops' deals are taken out for a real creator after that (`_page_view` in `api/v1/discovery.py`). Nothing leaks, but a page can come out short or empty while real deals wait on the next one. Leave them out when the candidates are picked. Found by reading the code, not reproduced.
+- The phone app's part reaches people with the next Android build.
+- Photos and videos stay in storage after a listing ends or an account is deleted, as photos always did.
+
 ## Log
 
+- 2026-12-27, the test accounts (UTC). `seed` 06:39 to 07:06, then `check`: 10 shops and 10 creators approved, 20 live listings; every shop has one application waiting, every creator one deal and one invite. No call of the run was refused. Seen on production afterwards: every new workspace carries the test mark, no notice went to a workspace that is not a test one, the public deal and creator lists show none of them, a test deal and a test creator's page answer 404, no error in the logs of API and worker. The worker logged `DISCOVERY_EMBED_DEGRADED` 12 times: without embeddings a new listing takes the vector of its category, as designed.
+- 2026-12-25, release (UTC). Backup, `a81001`, web, public site, merge 20:14, API + worker 20:17. The live check passed 40 of 40, before and after the watch. The first 10-minute watch was cut short when the computer went to sleep; a full one on 2026-12-26 passed 76 of 76. Hire switches were read before the release and not changed.
 - Part D, full run in CI (SQLite and PostgreSQL, web, Flutter): one finding, twice: the new nightly job `market_video_cleanup` had no runbook and was missing from the capacity bench. Both added.
 - Part D, browser walk on a local stack: the seller adds a video with only the CORS rule below in place, a file that is no video is refused; `/go` opens a test shop's order page, the order becomes a draft; without a token the page says the deal is not available (EN, BN); video plays on the order, deal and studio pages; nothing overflows at 390 px. The two filters above the notices now share the width on a phone.
 - Part C: targeted backend tests pass (test shops, discovery, prices, promotions, statement counts); web tests, types and lint clean.

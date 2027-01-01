@@ -3,7 +3,6 @@
  * Email, Meta) stay English in Bangla, the way sellers say them.
  */
 export const campaignsEn = {
-  'nav.campaigns': 'Campaigns',
   'cmp.title': 'Campaigns',
   'cmp.subtitle': 'Offers to customers who agreed to receive them. Order updates stay in Messaging.',
   'cmp.new': 'New campaign',
@@ -137,7 +136,6 @@ export const campaignsEn = {
 } as const;
 
 export const campaignsBn: Record<keyof typeof campaignsEn, string> = {
-  'nav.campaigns': 'ক্যাম্পেইন',
   'cmp.title': 'ক্যাম্পেইন',
   'cmp.subtitle': 'যে গ্রাহকেরা অফার পেতে রাজি, শুধু তাঁদের জন্য। অর্ডারের আপডেট মেসেজিং-এ থাকে।',
   'cmp.new': 'নতুন ক্যাম্পেইন',

@@ -28,7 +28,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.commissions.models import AdjustmentDirection, MarketCommission, MarketCommissionAdjustment
-from app.core.clock import utc_now
+from app.core.clock import business_date, utc_now
 from app.core.config import Settings
 from app.core.errors import AppError, ErrorCode, NotFoundError
 from app.core.logging import get_logger
@@ -73,29 +73,22 @@ class FeeInvoiceService:
         self._settings = settings
         self._ledger = LedgerService(db)
 
-    async def _fees_before(self, seller: uuid.UUID, end: datetime) -> int:
-        statements = int(
-            await self._db.scalar(
-                sa.select(sa.func.coalesce(sa.func.sum(MarketStatement.fee_paisa), 0)).where(
-                    MarketStatement.seller_tenant_id == seller, MarketStatement.created_at < end
-                )
-            )
-            or 0
-        )
-        return statements + await self._hire_fees_before(seller, end)
-
-    async def _hire_fees_before(self, seller: uuid.UUID, end: datetime) -> int:
-        """V6 DIRECT-Unprotected hires: the seller fee is invoiced monthly as here (§2.7)."""
+    @staticmethod
+    def _fees_sql(seller: uuid.UUID, end: datetime) -> sa.ColumnElement[int]:
+        """Statements, and V6 DIRECT-Unprotected hires: their seller fee is invoiced monthly
+        as here (§2.7)."""
         from app.hires.models import HireSettlement
 
-        return int(
-            await self._db.scalar(
-                sa.select(sa.func.coalesce(sa.func.sum(HireSettlement.direct_fee_paisa), 0)).where(
-                    HireSettlement.seller_tenant_id == seller, HireSettlement.settled_at < end
-                )
-            )
-            or 0
+        statements = sa.select(sa.func.coalesce(sa.func.sum(MarketStatement.fee_paisa), 0)).where(
+            MarketStatement.seller_tenant_id == seller, MarketStatement.created_at < end
         )
+        hires = sa.select(sa.func.coalesce(sa.func.sum(HireSettlement.direct_fee_paisa), 0)).where(
+            HireSettlement.seller_tenant_id == seller, HireSettlement.settled_at < end
+        )
+        return statements.scalar_subquery() + hires.scalar_subquery()
+
+    async def _fees_before(self, seller: uuid.UUID, end: datetime) -> int:
+        return int(await self._db.scalar(sa.select(self._fees_sql(seller, end))) or 0)
 
     async def _discounts(self, seller: uuid.UUID, start: datetime, end: datetime) -> int:
         """What promotions took off this month's fees: shown, already left out of F."""
@@ -118,39 +111,87 @@ class FeeInvoiceService:
         )
         return int(statements or 0) + int(hires or 0)
 
-    async def _promo_credits_before(self, seller: uuid.UUID, end: datetime) -> int:
+    @staticmethod
+    def _promo_credits_sql(seller: uuid.UUID, end: datetime) -> sa.ColumnElement[int]:
         from app.promotions.models import PromotionRedemption
 
-        return int(
-            await self._db.scalar(
-                sa.select(
-                    sa.func.coalesce(sa.func.sum(PromotionRedemption.credited_paisa), 0)
-                ).where(
-                    PromotionRedemption.tenant_id == seller,
-                    PromotionRedemption.credited_to == "INVOICE",
-                    PromotionRedemption.credited_at < end,
-                )
+        return (
+            sa.select(sa.func.coalesce(sa.func.sum(PromotionRedemption.credited_paisa), 0))
+            .where(
+                PromotionRedemption.tenant_id == seller,
+                PromotionRedemption.credited_to == "INVOICE",
+                PromotionRedemption.credited_at < end,
             )
-            or 0
+            .scalar_subquery()
         )
 
+    async def _promo_credits_before(self, seller: uuid.UUID, end: datetime) -> int:
+        return int(await self._db.scalar(sa.select(self._promo_credits_sql(seller, end))) or 0)
+
+    @classmethod
+    def _credits_sql(cls, seller: uuid.UUID, end: datetime) -> sa.ColumnElement[int]:
+        returned = (
+            sa.select(sa.func.coalesce(sa.func.sum(MarketCommissionAdjustment.fee_paisa), 0))
+            .join(
+                MarketCommission,
+                MarketCommission.id == MarketCommissionAdjustment.commission_id,
+            )
+            .where(
+                MarketCommissionAdjustment.seller_tenant_id == seller,
+                MarketCommissionAdjustment.direction == AdjustmentDirection.DEBIT_CREATOR,
+                MarketCommissionAdjustment.created_at < end,
+                MarketCommission.statement_id.is_not(None),
+            )
+        )
+        return cls._promo_credits_sql(seller, end) + returned.scalar_subquery()
+
     async def _credits_before(self, seller: uuid.UUID, end: datetime) -> int:
-        return await self._promo_credits_before(seller, end) + int(
-            await self._db.scalar(
-                sa.select(sa.func.coalesce(sa.func.sum(MarketCommissionAdjustment.fee_paisa), 0))
-                .join(
-                    MarketCommission,
-                    MarketCommission.id == MarketCommissionAdjustment.commission_id,
-                )
-                .where(
-                    MarketCommissionAdjustment.seller_tenant_id == seller,
-                    MarketCommissionAdjustment.direction == AdjustmentDirection.DEBIT_CREATOR,
-                    MarketCommissionAdjustment.created_at < end,
-                    MarketCommission.statement_id.is_not(None),
+        return int(await self._db.scalar(sa.select(self._credits_sql(seller, end))) or 0)
+
+    async def _due(self, seller: uuid.UUID, month: str, end: datetime) -> tuple[int, int, int]:
+        """F, C and what an invoice for ``month`` asks for (the module's formula)."""
+        invoiced = sa.select(sa.func.coalesce(sa.func.sum(MarketFeeInvoice.amount_paisa), 0)).where(
+            MarketFeeInvoice.tenant_id == seller, MarketFeeInvoice.month < month
+        )
+        fees, credits, asked = (
+            await self._db.execute(
+                sa.select(
+                    self._fees_sql(seller, end),
+                    self._credits_sql(seller, end),
+                    invoiced.scalar_subquery(),
                 )
             )
-            or 0
-        )
+        ).one()
+        fees_total, credits_total = int(fees), int(credits)
+        return fees_total, credits_total, max(0, fees_total - credits_total - int(asked))
+
+    async def running(
+        self, seller: uuid.UUID, now: datetime | None = None, *, parts: bool = False
+    ) -> dict[str, Any]:
+        """The bill of this month as it stands today: the same sum :meth:`issue` will ask.
+        ``parts``: also how it adds up."""
+        now = now or utc_now()
+        month = business_date(at=now).strftime("%Y-%m")
+        start, end = month_bounds(month)
+        with allow_cross_tenant("market fees: one seller's running month"):
+            fees, credits, amount = await self._due(seller, month, end)
+            how: dict[str, int] = {}
+            if parts:
+                fees -= await self._fees_before(seller, start)
+                credits -= await self._credits_before(seller, start)
+                how = {
+                    "fees_paisa": fees,
+                    "discount_paisa": await self._discounts(seller, start, end),
+                    "credits_paisa": credits,
+                    # What was left of a month before: a credit bigger than its fees.
+                    "before_paisa": amount - (fees - credits),
+                }
+        return how | {
+            "month": month,
+            "amount_paisa": amount,
+            "comes_at": end,
+            "due_days": FEE_DUE_DAYS,
+        }
 
     async def issue(
         self, seller: uuid.UUID, month: str, now: datetime | None = None
@@ -166,17 +207,7 @@ class FeeInvoiceService:
             if existing is not None:
                 return existing
             start, end = month_bounds(month)
-            fees_total = await self._fees_before(seller, end)
-            credits_total = await self._credits_before(seller, end)
-            invoiced = int(
-                await self._db.scalar(
-                    sa.select(
-                        sa.func.coalesce(sa.func.sum(MarketFeeInvoice.amount_paisa), 0)
-                    ).where(MarketFeeInvoice.tenant_id == seller, MarketFeeInvoice.month < month)
-                )
-                or 0
-            )
-            amount = max(0, fees_total - credits_total - invoiced)
+            fees_total, credits_total, amount = await self._due(seller, month, end)
             if amount == 0:
                 return None
             row = MarketFeeInvoice(

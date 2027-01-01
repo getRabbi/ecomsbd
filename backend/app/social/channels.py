@@ -4,14 +4,16 @@ Add: the creator pastes a channel link or any of their public video links; the
 adapter resolves the channel and its public counts; the row starts ``PENDING``
 at level L0 with a one-time code. Verify: the code must be in the channel
 description, or in the description of a video that belongs to the channel.
-Then the row is ``VERIFIED`` at the adapter's level (YouTube public: L1). A
-channel proven by another creator workspace is refused.
+Then the row is ``VERIFIED`` at the adapter's level (YouTube public: L1). Signing in with
+Google proves the same without a code (:meth:`ChannelService.prove_by_login`). A channel
+proven by another creator workspace is refused.
 """
 
 from __future__ import annotations
 
 import secrets
 import uuid
+from collections.abc import Sequence
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,7 +26,7 @@ from app.social.models import ChannelStatus, SocialChannel
 from app.social.port import ChannelStats, get_manifest
 from app.social.registry import platform_for
 
-__all__ = ["ChannelService", "new_ownership_code"]
+__all__ = ["ChannelService", "apply_stats", "new_ownership_code"]
 
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -33,7 +35,7 @@ def new_ownership_code() -> str:
     return "ECOMSBD-" + "".join(secrets.choice(_ALPHABET) for _ in range(6))
 
 
-def _apply_stats(row: SocialChannel, stats: ChannelStats) -> None:
+def apply_stats(row: SocialChannel, stats: ChannelStats) -> None:
     row.title = (stats.title or "")[:200] or row.title
     row.handle = (stats.handle or "")[:100] or row.handle
     row.thumbnail_url = (stats.thumbnail_url or "")[:500] or row.thumbnail_url
@@ -62,8 +64,8 @@ class ChannelService:
             raise NotFoundError()
         return row
 
-    async def add(self, platform: str, url: str) -> SocialChannel:
-        adapter = await platform_for(platform, self.db, self.settings)
+    async def add(self, platform: str, url: str, tenant_id: uuid.UUID) -> SocialChannel:
+        adapter = await platform_for(platform, self.db, self.settings, tenant_id=tenant_id)
         ref = await adapter.resolve(url)
         channel_id = ref.channel_id or ref.content_id
         stats = await adapter.channel_profile(None, channel_id)
@@ -79,7 +81,7 @@ class ChannelService:
                 existing.ownership_verified_at = None
                 existing.ownership_method = None
                 existing.ownership_code = new_ownership_code()
-            _apply_stats(existing, stats)
+            apply_stats(existing, stats)
             await self.db.flush()
             return existing
         row = SocialChannel(
@@ -90,7 +92,7 @@ class ChannelService:
             status=ChannelStatus.PENDING,
             ownership_code=new_ownership_code(),
         )
-        _apply_stats(row, stats)
+        apply_stats(row, stats)
         self.db.add(row)
         await self.db.flush()
         return row
@@ -98,7 +100,7 @@ class ChannelService:
     async def verify(self, row: SocialChannel, *, video_url: str | None = None) -> SocialChannel:
         if row.status == ChannelStatus.VERIFIED:
             return row
-        adapter = await platform_for(row.platform, self.db, self.settings)
+        adapter = await platform_for(row.platform, self.db, self.settings, tenant_id=row.tenant_id)
         stats = await adapter.channel_profile(None, row.channel_id)
         method: str | None = None
         if row.ownership_code in (stats.description or ""):
@@ -116,37 +118,77 @@ class ChannelService:
                 method = "VIDEO_DESCRIPTION"
         if method is None:
             raise ConflictError(code=ErrorCode.SOCIAL_OWNERSHIP_UNPROVEN)
+        if await self._claimed(row.tenant_id, row.platform, row.channel_id):
+            raise ConflictError(code=ErrorCode.SOCIAL_CHANNEL_CLAIMED)
+        return await self._proven(row, method, stats)
+
+    async def _claimed(self, tenant_id: uuid.UUID, platform: str, channel_id: str) -> bool:
         with allow_cross_tenant("social: is this channel proven by another creator"):
-            claimed = await self.db.scalar(
-                sa.select(sa.func.count())
-                .select_from(SocialChannel)
-                .where(
-                    SocialChannel.platform == row.platform,
-                    SocialChannel.channel_id == row.channel_id,
-                    SocialChannel.status == ChannelStatus.VERIFIED,
-                    SocialChannel.tenant_id != row.tenant_id,
+            return bool(
+                await self.db.scalar(
+                    sa.select(sa.func.count())
+                    .select_from(SocialChannel)
+                    .where(
+                        SocialChannel.platform == platform,
+                        SocialChannel.channel_id == channel_id,
+                        SocialChannel.status == ChannelStatus.VERIFIED,
+                        SocialChannel.tenant_id != tenant_id,
+                    )
                 )
             )
-        if claimed:
+
+    async def prove_by_login(
+        self, tenant_id: uuid.UUID, platform: str, channel_ids: Sequence[str]
+    ) -> Sequence[SocialChannel]:
+        """Channels the platform's own login said belong to this person. One that another
+        creator has already proven is left out; an error when nothing is left."""
+        adapter = await platform_for(platform, self.db, self.settings, tenant_id=tenant_id)
+        rows: list[SocialChannel] = []
+        for channel_id in channel_ids:
+            if await self._claimed(tenant_id, platform, channel_id):
+                continue
+            stats = await adapter.channel_profile(None, channel_id)
+            row = await self.db.scalar(
+                sa.select(SocialChannel).where(
+                    SocialChannel.tenant_id == tenant_id,
+                    SocialChannel.platform == platform,
+                    SocialChannel.channel_id == channel_id,
+                )
+            )
+            if row is None:
+                row = SocialChannel(
+                    tenant_id=tenant_id,
+                    platform=platform,
+                    channel_id=channel_id,
+                    url=f"https://www.youtube.com/channel/{channel_id}",
+                    ownership_code=new_ownership_code(),
+                )
+                self.db.add(row)
+            rows.append(await self._proven(row, "OAUTH", stats))
+        if channel_ids and not rows:
             raise ConflictError(code=ErrorCode.SOCIAL_CHANNEL_CLAIMED)
+        return rows
+
+    async def _proven(self, row: SocialChannel, method: str, stats: ChannelStats) -> SocialChannel:
         row.status = ChannelStatus.VERIFIED
         row.verified_level = get_manifest(row.platform).level
         row.ownership_method = method
         row.ownership_verified_at = utc_now()
-        _apply_stats(row, stats)
+        apply_stats(row, stats)
         await self.db.flush()
         return row
 
     async def remove(self, row: SocialChannel) -> None:
-        if row.platform == "tiktok" and row.connection_id is not None:
-            # A TikTok channel exists only through its connection: leave both.
-            from app.social.models import SocialConnection
-            from app.social.tiktok import disconnect
+        """The channel, its connection when it has one, and everything read from it."""
+        from app.social.connections import ConnectionService
+        from app.social.leaving import forget_account
+        from app.social.models import SocialConnection
 
+        if row.connection_id is not None:
             connection = await self.db.get(SocialConnection, row.connection_id)
             if connection is not None:
-                await disconnect(self.db, self.settings, connection)
+                await ConnectionService(self.db, self.settings).revoke(connection)
                 return
-        row.status = ChannelStatus.REMOVED
-        row.verified_level = "L0"
-        await self.db.flush()
+        await forget_account(
+            self.db, tenant_id=row.tenant_id, platform=row.platform, account_id=row.channel_id
+        )

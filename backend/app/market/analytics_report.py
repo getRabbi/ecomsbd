@@ -502,6 +502,22 @@ def _series(w: an.Window, by_day: dict[int, an.Totals]) -> list[dict[str, Any]]:
     return out
 
 
+def _daily(start: datetime, days: int, by_day: dict[int, an.Totals]) -> list[dict[str, Any]]:
+    first = an.dhaka_day_number(start)
+    out = []
+    for number in range(first, first + days):
+        t = by_day.get(number) or an.Totals()
+        out.append(
+            {
+                "day": an.day_from_number(number).isoformat(),
+                "sales_paisa": t.sales_paisa,
+                "orders": t.orders,
+                "commission_paisa": t.commission_paisa,
+            }
+        )
+    return out
+
+
 async def report(
     db: AsyncSession,
     settings: Settings,
@@ -544,9 +560,11 @@ async def report(
 
     by_day: dict[int, an.Totals] = defaultdict(an.Totals)
     heat = [[0] * 7 for _ in an.SLOTS]
-    for (day, hour), t in split["time"]:
+    for (is_current, day, hour), t in split["time"]:
         number = int(day or 0)
         by_day[number].add(t)
+        if is_current != "1":
+            continue
         heat[_slot(int(hour or 0))][weekday_sat_first(number)] += t.orders
     best_slot = None
     if current.orders:
@@ -728,6 +746,9 @@ async def report(
         "changes": changes,
         "other_orders_rate_bps": await _other_orders_rate(db, seller, w) if started else None,
         "series": _series(w, by_day),
+        # Each day, and the same days one period earlier: for a running total beside it.
+        "daily": _daily(w.start, days, by_day),
+        "daily_before": _daily(w.prev_start, days, by_day),
         "funnel": funnel,
         "creators": creators,
         "median_orders": med,

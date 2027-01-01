@@ -398,6 +398,23 @@ class OrderService:
             raise NotFoundError("Order not found")
         return order
 
+    def search_clause(self, search: str) -> sa.ColumnElement[bool]:
+        """Order number, phone or buyer's name, as the order lists search."""
+        term = normalize_digits(search.strip())
+        conditions: list[sa.ColumnElement[bool]] = [
+            Order.order_number.ilike(f"%{term}%"),
+            sa.func.lower(sa.func.coalesce(Order.customer_name, "")).like(f"%{term.lower()}%"),
+        ]
+        if parse_order_number(term) is not None:
+            conditions.append(Order.order_number == term.upper())
+
+        number = try_normalize_bd_phone(term)
+        if number is not None:
+            conditions.append(
+                Order.customer_phone_hmac == self._customers.phone_search_hash(number.e164)
+            )
+        return sa.or_(*conditions)
+
     async def list_orders(
         self,
         *,
@@ -407,10 +424,12 @@ class OrderService:
         customer_id: uuid.UUID | None = None,
         search: str | None = None,
         via_creator: bool = False,
+        where: sa.ColumnElement[bool] | None = None,
     ) -> list[Order]:
         """List orders newest first.
 
-        ``via_creator`` (V5 WP-M3.5) keeps only orders that count for a creator.
+        ``via_creator`` (V5 WP-M3.5) keeps only orders that count for a creator;
+        ``where`` is one more filter on ``Order`` (a step of :mod:`app.orders.desk`).
 
         Search covers order number, phone and customer name (section 129), with
         Bangla numerals normalised first so a seller searching `০১৭…` finds the
@@ -427,21 +446,10 @@ class OrderService:
 
             stmt = stmt.where(sa.exists().where(MarketOrderAttribution.active_order_id == Order.id))
 
+        if where is not None:
+            stmt = stmt.where(where)
         if search:
-            term = normalize_digits(search.strip())
-            conditions: list[sa.ColumnElement[bool]] = [
-                Order.order_number.ilike(f"%{term}%"),
-                sa.func.lower(sa.func.coalesce(Order.customer_name, "")).like(f"%{term.lower()}%"),
-            ]
-            if parse_order_number(term) is not None:
-                conditions.append(Order.order_number == term.upper())
-
-            number = try_normalize_bd_phone(term)
-            if number is not None:
-                conditions.append(
-                    Order.customer_phone_hmac == self._customers.phone_search_hash(number.e164)
-                )
-            stmt = stmt.where(sa.or_(*conditions))
+            stmt = stmt.where(self.search_clause(search))
 
         stmt = apply_cursor(stmt, Order, cursor)
 

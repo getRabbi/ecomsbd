@@ -29,19 +29,22 @@ test('"New shops" keeps deals whose shop first published within 30 days', () => 
 test('Opportunities shows the New shops checkbox and counts it as filtering', async () => {
   const feed = await read('../components/market/StudioFeed.tsx');
   assert.match(feed, /checked=\{filters\.newShopsOnly\}/);
-  assert.match(feed, /filters\.discountOnly \|\| filters\.newShopsOnly/);
+  assert.match(feed, /filters\.discountOnly, filters\.newShopsOnly\]\.filter\(Boolean\)\.length/);
+  assert.match(feed, /const filtering = active > 0;/);
 });
 
 test('Settings: no "Contact support" lines; name, phone and email change; both new deal settings save', async () => {
   for (const key of ['set.support', 'set.supportLink', 'set.nameSupport']) assert.ok(!(key in appSettingsEn), key);
   assert.deepEqual(Object.keys(appSettingsBn).sort(), Object.keys(appSettingsEn).sort());
-  const page = await read('../components/AppSettings.tsx');
+  const page = await read('../components/AccountParts.tsx');
   assert.ok(page.includes("api.patch('/account/profile', body)"));
   assert.ok(page.includes('getSupabase().auth.updateUser('), 'email goes through the confirm-new-email link');
-  assert.match(page, /emailRedirectTo: `\$\{window\.location\.origin\}\$\{SETTINGS_HREF\[app\]\}\?s=account`/);
-  assert.ok(page.includes("api.patch('/market/settings', { default_deal_mode: next })"));
-  assert.ok(page.includes("api.patch('/market/settings', { payout_note: value.trim() })"));
-  assert.match(page, /<ProfileCard app=\{app\} \/>\n          <AccountSecurity \/>/);
+  assert.match(page, /emailRedirectTo: `\$\{window\.location\.origin\}\$\{backTo\}`/);
+  const shop = await read('../components/seller/settings/SellerSettings.tsx');
+  assert.match(shop, /change\(\{ default_deal_mode: /);
+  assert.match(shop, /change\(\{ payout_note: /);
+  assert.match(await read('../components/seller/settings/panels.tsx'), /<ProfileCard backTo="\/creators\/account\?s=account" \/>/);
+  assert.match(await read('../components/AppSettings.tsx'), /<ProfileCard backTo=\{`\$\{HREF\}\?s=account`\} \/>\s*<AccountSecurity \/>/);
 });
 
 test('the note shows on statements and a fresh listing draft starts from the Deal defaults', async () => {

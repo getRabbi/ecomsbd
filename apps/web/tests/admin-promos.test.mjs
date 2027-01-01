@@ -114,6 +114,15 @@ test('a typed withdrawal fee goes out, an untouched one is left out', async () =
   assert.equal(charged.values.payout_fee_bps, '2.5');
   assert.deepEqual(priceBody(charged), { body: { ...body, payout_fee_bps: 250 } });
   assert.deepEqual(typed('0', charged), { body: { ...body, payout_fee_bps: 0 } });
+  // The least and the days: sent only when the book has them or somebody changed them.
+  const rule = (path, text, from = form) => priceBody({ ...from, values: { ...from.values, [path]: text } });
+  assert.equal('payout_min_paisa' in priceBody(form).body, false);
+  assert.deepEqual(rule('payout_min_paisa', '1500'), { body: { ...body, payout_min_paisa: 150_000 } });
+  assert.deepEqual(rule('payout_cooldown_days', '0'), { body: { ...body, payout_cooldown_days: 0 } });
+  assert.deepEqual(rule('payout_min_paisa', '0'), { field: 'Least a creator can withdraw' });
+  assert.deepEqual(rule('payout_cooldown_days', '91'), { field: 'Days between two withdrawals' });
+  const ruled = priceForm({ ...body, payout_min_paisa: 100_000, payout_cooldown_days: 7 });
+  assert.deepEqual(priceBody(ruled), { body: { ...body, payout_min_paisa: 100_000, payout_cooldown_days: 7 } });
   assert.deepEqual(priceDiff(body, { ...body, payout_fee_bps: 250 }).map(changeText), [
     { label: 'Withdrawal fee, VAT included (creators)', old: '0 %', new: '2.5 %' },
   ]);
@@ -179,6 +188,6 @@ test('E10: the admin token is not a sign-in a browser saves, and never goes into
   const gate = await read('../components/admin/AdminConsole.tsx');
   assert.match(gate, /<form className="form" method="post" autoComplete="off"/);
   assert.match(gate, /name="ops-access-key"\s+autoComplete="off"\s+data-1p-ignore=""\s+data-lpignore="true"/);
-  // The shop's own sign-in names its email field, so the browser pairs the password with it.
-  assert.match(await read('../app/sign-in/page.tsx'), /type="email"\s+autoComplete=\{mode === 'signUp' \? 'email' : 'username'\}/);
+  // The shop's own login names its email field, so the browser pairs the password with it.
+  assert.match(await read('../components/login/parts.tsx'), /type="email"[\s\S]{0,200}?autoComplete="username"/);
 });

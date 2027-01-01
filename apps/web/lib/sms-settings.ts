@@ -38,7 +38,6 @@ export function canToggle(state: SmsSwitch): boolean {
 }
 
 export const smsSettingsEn = {
-  'nav.sms': 'SMS',
   'ss.subtitle': 'Text messages your shop sends to customers. Each one is off until you turn it on.',
   'ss.cost': 'Costs from your SMS balance.',
   'ss.linkTitle': 'SMS confirm link',
@@ -65,7 +64,6 @@ export const smsSettingsEn = {
 export type SmsSettingsKey = keyof typeof smsSettingsEn;
 
 export const smsSettingsBn: Record<SmsSettingsKey, string> = {
-  'nav.sms': 'SMS',
   'ss.subtitle': 'আপনার শপ থেকে গ্রাহককে যে SMS যায়। আপনি চালু না করা পর্যন্ত প্রতিটি বন্ধ থাকে।',
   'ss.cost': 'আপনার SMS ব্যালেন্স থেকে খরচ হয়।',
   'ss.linkTitle': 'SMS-এ কনফার্ম লিংক',

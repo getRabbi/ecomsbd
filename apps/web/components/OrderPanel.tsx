@@ -47,6 +47,7 @@ import {
 } from '@/lib/states';
 import { OrderCreatorLine } from '@/components/market/OrderCreatorLine';
 import { TopUpLink } from '@/components/fees/TopUp';
+import { usePickup } from '@/components/setup/pickup';
 import { useApi } from '@/lib/useApi';
 import { codeText } from '@/lib/words';
 
@@ -582,6 +583,7 @@ function EditDetails({ order, onSaved }: { order: OrderDetail; onSaved: () => vo
 export function CourierBooking({ order, onBooked, preselect = null }: { order: OrderDetail; onBooked: () => void; preselect?: string | null }) {
   const { t, locale } = useSession();
   const couriers = useApi<BookableCourier[]>('/couriers/bookable');
+  const pickup = usePickup(true);
   const [quotes, setQuotes] = useState<Record<string, Quote | string>>({});
   const [chosen, setChosen] = useState(preselect ?? '');
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -618,6 +620,7 @@ export function CourierBooking({ order, onBooked, preselect = null }: { order: O
     setError(null);
     setErrorCode(null);
     try {
+      if (!(await pickup.ready())) return;
       const result = await api.post<BookingReport>(
         `/couriers/orders/${order.id}/book`,
         {
@@ -726,6 +729,7 @@ export function CourierBooking({ order, onBooked, preselect = null }: { order: O
               <input className="input" maxLength={400} value={note} onChange={(event) => setNote(event.target.value)} />
             </label>
           </div>
+          {pickup.question}
           {error ? <p className="formerror">{error}</p> : null}
           {needsCourierSettings(errorCode) ? <CourierSettingsLink /> : null}
           <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>

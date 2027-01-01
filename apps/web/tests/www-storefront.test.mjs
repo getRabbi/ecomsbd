@@ -80,7 +80,7 @@ test('the app sends /u/{handle} to the static storefront with a 301, media kit e
   );
   for (const rule of storefront) assert.equal(rule.permanent, undefined, 'statusCode, not permanent (308)');
   // The media kit stays on the app: the static shell sends `/@{handle}/media-kit` there.
-  const onApp = redirects.filter((r) => !r.has || r.has.some((h) => h.type === 'host' && h.value === 'app.ecomsbd.com'));
+  const onApp = redirects.filter((r) => !r.has?.some((h) => h.type === 'host') || r.has.some((h) => h.type === 'host' && h.value === 'app.ecomsbd.com'));
   assert.equal(onApp.length, redirects.length, 'every rule is for the app host (or any host)');
   for (const path of ['/u/rimi/media-kit', '/bn/u/rimi/media-kit']) {
     assert.ok(!onApp.some((r) => matches(r.source, path)), path);

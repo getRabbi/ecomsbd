@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/api_error.dart';
 import '../../core/money.dart';
@@ -99,6 +103,107 @@ void showNotDone(BuildContext context, Object error) {
         content: Text('${context.tr('common.notDone')} ${errorText(error)}'),
       ),
     );
+}
+
+/// Opens a web address in its own app or the browser. When nothing on the phone
+/// can, the address is said, so it can be opened elsewhere.
+Future<void> openLink(BuildContext context, String url) async {
+  final uri = Uri.tryParse(url);
+  var opened = false;
+  // The other side sent the address: only a web page, never another app's link.
+  if (uri != null && (uri.isScheme('https') || uri.isScheme('http'))) {
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on Exception catch (_) {
+      // No app for it: said below.
+    }
+  }
+  if (opened || !context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(
+          context.tr('priv.legalOpenError', <String, Object?>{'url': url}),
+        ),
+      ),
+    );
+}
+
+/// Copies a link that is there to be shared.
+Future<void> copyLink(BuildContext context, String url) async {
+  await Clipboard.setData(ClipboardData(text: url));
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(context.tr('np.copied'))));
+}
+
+/// An address to tap, tall enough for a finger. It opens the page, or with
+/// [copy] is copied (and shows the copy icon).
+class LinkText extends StatelessWidget {
+  const LinkText(this.url, {this.copy = false, super.key});
+
+  final String url;
+  final bool copy;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    link: true,
+    child: InkWell(
+      onTap: () =>
+          unawaited(copy ? copyLink(context, url) : openLink(context, url)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Flexible(
+                child: Text(
+                  url,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ),
+              if (copy) ...<Widget>[
+                const SizedBox(width: EcomsbdSpacing.sm),
+                Icon(
+                  Icons.copy,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A label over a link: a long address gets the whole width.
+class HireLink extends StatelessWidget {
+  const HireLink(this.label, this.url, {this.copy = false, super.key});
+
+  final String label;
+  final String url;
+  final bool copy;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 2),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        LinkText(url, copy: copy),
+      ],
+    ),
+  );
 }
 
 /// A label and its value on one line that wraps on a narrow phone.

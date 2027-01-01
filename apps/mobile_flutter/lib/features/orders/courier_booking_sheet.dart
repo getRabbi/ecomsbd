@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../core/money.dart';
+import '../../core/phone_digits.dart';
 import '../../data/analytics/analytics_providers.dart';
 import '../../data/commerce/list_controllers.dart';
 import '../../data/commerce/models.dart';
@@ -15,6 +19,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../auth/login_parts.dart' show Missing;
 import '../settings/courier_accounts_screen.dart';
 import '../shared/data_state.dart';
 import '../shared/inputs.dart';
@@ -90,8 +95,45 @@ class _CourierBookingSheetState extends ConsumerState<CourierBookingSheet> {
   BookingItem? _result;
   ApiError? _error;
 
+  /// Where the courier picks up, asked at the first parcel (D25): opening a
+  /// shop no longer asks for it. Only of somebody who may change the shop.
+  bool _askPickup = false;
+  bool _pickupTried = false;
+  final TextEditingController _pickup = TextEditingController();
+  final TextEditingController _pickupPhone = TextEditingController();
+  final FocusNode _pickupFocus = FocusNode();
+  final FocusNode _pickupPhoneFocus = FocusNode();
+
+  bool get _noPickup => _pickup.text.trim().length < 5;
+  bool get _noPickupPhone => !looksLikeBdMobile(_pickupPhone.text);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_lookUpPickup());
+  }
+
+  Future<void> _lookUpPickup() async {
+    // A sheet pumped alone has no session and so nobody to ask.
+    if (!ref.exists(authControllerProvider)) return;
+    final profile = ref.read(authControllerProvider).profile;
+    if (!(profile?.can('settings.manage') ?? false)) return;
+    try {
+      final shop = await ref.read(authRepositoryProvider).fetchShop();
+      final address = (shop['pickup_address_raw'] as String?)?.trim() ?? '';
+      if (mounted) setState(() => _askPickup = address.isEmpty);
+    } on ApiError {
+      // Not known: the booking goes on as it did, and the courier answers.
+    }
+  }
+
   @override
   void dispose() {
+    for (final box in [_pickup, _pickupPhone]) {
+      box.dispose();
+    }
+    _pickupFocus.dispose();
+    _pickupPhoneFocus.dispose();
     _note.dispose();
     _description.dispose();
     super.dispose();
@@ -112,11 +154,23 @@ class _CourierBookingSheetState extends ConsumerState<CourierBookingSheet> {
     if (courier.requiresDeliveryArea && _area == null) {
       return;
     }
+    if (_askPickup && (_noPickup || _noPickupPhone)) {
+      setState(() => _pickupTried = true);
+      (_noPickup ? _pickupFocus : _pickupPhoneFocus).requestFocus();
+      return;
+    }
     setState(() {
       _stage = _Stage.submitting;
       _error = null;
     });
     try {
+      if (_askPickup) {
+        await ref.read(authRepositoryProvider).updateShop(<String, dynamic>{
+          'pickup_address': _pickup.text.trim(),
+          'pickup_phone': _pickupPhone.text.trim(),
+        });
+        _askPickup = false;
+      }
       final report = await ref
           .read(courierRepositoryProvider)
           .book(
@@ -321,6 +375,39 @@ class _CourierBookingSheetState extends ConsumerState<CourierBookingSheet> {
           controller: _note,
           hint: context.tr('book.noteHint'),
         ),
+        if (_askPickup) ...<Widget>[
+          const SizedBox(height: EcomsbdSpacing.md),
+          Text(
+            context.tr('pickup.title'),
+            key: const Key('pickup-question'),
+            style: EcomsbdType.bodyStrong,
+          ),
+          Text(
+            context.tr('pickup.line'),
+            style: EcomsbdType.caption.copyWith(color: EcomsbdColors.muted),
+          ),
+          const SizedBox(height: EcomsbdSpacing.sm),
+          LabelledField(
+            label: context.tr('pickup.address'),
+            controller: _pickup,
+            focusNode: _pickupFocus,
+            maxLines: 2,
+            onChanged: (_) => setState(() {}),
+          ),
+          if (_pickupTried && _noPickup)
+            Missing(context.tr('pickup.noAddress')),
+          const SizedBox(height: EcomsbdSpacing.sm),
+          LabelledField(
+            label: context.tr('pickup.phone'),
+            controller: _pickupPhone,
+            focusNode: _pickupPhoneFocus,
+            hint: '01XXXXXXXXX',
+            keyboardType: TextInputType.phone,
+            onChanged: (_) => setState(() {}),
+          ),
+          if (_pickupTried && _noPickupPhone)
+            Missing(context.tr('pickup.noPhone')),
+        ],
         if (_error != null) ...<Widget>[
           const SizedBox(height: EcomsbdSpacing.sm),
           Text(

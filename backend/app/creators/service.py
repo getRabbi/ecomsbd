@@ -434,7 +434,16 @@ class CreatorService:
         if old is not None:
             row.handle_changed_at = now
 
-    async def _handle_taken(self, handle: str, tenant_id: uuid.UUID) -> bool:
+    async def handle_state(self, raw: str, tenant_id: uuid.UUID | None) -> str:
+        """``free``, ``format``, ``reserved`` or ``taken``, asked while somebody types.
+        Nothing is held for them: saving checks again."""
+        handle = normalize_handle(raw)
+        problem = handle_problem(handle)
+        if problem is not None:
+            return problem
+        return "taken" if await self._handle_taken(handle, tenant_id) else "free"
+
+    async def _handle_taken(self, handle: str, tenant_id: uuid.UUID | None) -> bool:
         with allow_cross_tenant("creator handle: unique across creators"):
             owner = await self._db.scalar(
                 sa.select(CreatorProfile.tenant_id).where(CreatorProfile.handle == handle)
@@ -559,13 +568,33 @@ class CreatorService:
             return OnboardingStepName.HANDLE
         if len(row.niches or []) < MIN_NICHES:
             return OnboardingStepName.NICHES
-        if not await self.channels(row.tenant_id):
+        if not await self._has_channel(row.tenant_id):
             return OnboardingStepName.CHANNELS
         if not row.audience_districts:
             return OnboardingStepName.DISTRICTS
         if row.terms_accepted_version != CREATOR_TERMS_VERSION:
             return OnboardingStepName.TERMS
         return OnboardingStepName.DONE
+
+    async def _has_channel(self, tenant_id: uuid.UUID) -> bool:
+        """A channel typed in by hand, or an account connected by signing in."""
+        if await self.channels(tenant_id):
+            return True
+        from app.social.models import ChannelStatus, SocialChannel
+
+        found = await self._db.scalar(
+            sa.select(SocialChannel.id)
+            .where(
+                SocialChannel.tenant_id == tenant_id,
+                SocialChannel.status == ChannelStatus.VERIFIED,
+            )
+            .limit(1)
+        )
+        return found is not None
+
+    async def channel_connected(self, tenant_id: uuid.UUID) -> None:
+        """An account was connected: it may have been the last thing missing."""
+        await self._maybe_complete(await self.profile(tenant_id))
 
     async def _maybe_complete(self, row: CreatorProfile) -> None:
         if row.onboarding_completed_at is None and (

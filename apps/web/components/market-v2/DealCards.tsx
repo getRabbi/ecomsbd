@@ -22,9 +22,6 @@ import { categoryText } from '@/lib/words';
 import { Photo } from './Face';
 import { Line, Star, TICK } from './icons';
 
-/** Three deals in a row; the feed page has the rest. */
-const ROW = 3;
-
 export const shopHref = (id: string) => `/studio/brands?shop=${encodeURIComponent(id)}`;
 
 /** What a shop sells, in words: its profile's own category, else the kind it signed up with. */
@@ -54,6 +51,7 @@ export function TakeButton({
   taken = false,
   main = true,
   className = '',
+  label,
   onOpen,
 }: {
   deal: { slug: string; deal_mode?: string };
@@ -61,6 +59,8 @@ export function TakeButton({
   taken?: boolean;
   main?: boolean;
   className?: string;
+  /** Other words for an open deal (Home's list: "Get link", "Apply"). */
+  label?: string;
   onOpen?: () => void;
 }) {
   const { t } = useSession();
@@ -90,29 +90,8 @@ export function TakeButton({
   }
   return (
     <Link className={look} href={takeHref(deal.slug, where)} onClick={onOpen} data-testid="deal-take">
-      {t(!deal.deal_mode || deal.deal_mode === 'OPEN' ? 'mv.take' : 'deal.apply')}
+      {label ?? t(!deal.deal_mode || deal.deal_mode === 'OPEN' ? 'mv.take' : 'deal.apply')}
     </Link>
-  );
-}
-
-/** ★ rating (n) and "Pays on time"; only what is known. */
-function ShopStrip({ shop, paysOnTime }: { shop: DealShop | null | undefined; paysOnTime: boolean }) {
-  const { t, locale } = useSession();
-  const rated = shop?.rating_avg && shop.reviews;
-  if (!rated && !paysOnTime) return null;
-  return (
-    <div className="mv-strip">
-      {rated ? (
-        <span className="mv-row">
-          <Star />
-          <b role="img" aria-label={t('mv.stars', { rating: ratingText(shop.rating_avg ?? '', locale) })}>
-            {ratingText(shop.rating_avg ?? '', locale)}
-          </b>
-          <span>({t('mv.p.fact.reviews', { n: shop.reviews ?? 0 })})</span>
-        </span>
-      ) : null}
-      {paysOnTime ? <b className="mv-goodword">{t('mv.paysOnTime')}</b> : null}
-    </div>
   );
 }
 
@@ -122,92 +101,7 @@ export function useDealReason() {
   return (chip: ReasonChip) => (chip.code === 'NEW' ? t('mv.d.new') : chipText(chip, locale));
 }
 
-function DealCardV2({ item, where, cardRef, onOpen }: { item: DiscoveryItem; where: FeedPosition; cardRef?: Ref<HTMLElement>; onOpen: () => void }) {
-  const { t, locale } = useSession();
-  const reasonOf = useDealReason();
-  const title = useDealTitle()(item);
-  const reason = item.reason_chips[0];
-  return (
-    <article className="mv-card mv-deal" ref={cardRef} data-testid="deal-card">
-      <div className="mv-card__photo">
-        <Photo name={title} url={item.image_urls[0] ?? null} niche={item.category} />
-        <span className="mv-pill mv-deal__shop">{item.seller_name}</span>
-        <span className="mv-card__price mv-deal__pay">
-          <b>{formatPaisa(dealPay(item), { locale })}</b>
-          <span>{t('mv.h.perDelivery')}</span>
-        </span>
-      </div>
-      <div className="mv-card__body">
-        <h3>
-          <Link href={dealHref(item.slug, where)} onClick={onOpen}>
-            {title}
-          </Link>
-        </h3>
-        <ShopStrip shop={item.shop} paysOnTime={item.badges.includes('PAYS_ON_TIME')} />
-        {reason ? (
-          <span className="mv-why">
-            <Line d={TICK} size={17} width={3} />
-            {reasonOf(reason)}
-          </span>
-        ) : null}
-        <div className="mv-card__actions">
-          {item.shop ? (
-            <Link className="mv-btn" href={shopHref(item.shop.id)}>
-              {t('mv.seeShop')}
-            </Link>
-          ) : (
-            <Link className="mv-btn" href={dealHref(item.slug, where)} onClick={onOpen}>
-              {t('mv.seeDeal')}
-            </Link>
-          )}
-          <TakeButton deal={item} where={where} onOpen={onOpen} />
-        </div>
-      </div>
-    </article>
-  );
-}
-
 export interface DealFeed {
   request_id: string;
   items: (DiscoveryItem & { item_kind?: string })[];
-}
-
-/** "Deals that fit you": the first three deals of the creator's own feed. */
-export function DealsForYou({ feed }: { feed: AsyncState<DealFeed> }) {
-  const { t } = useSession();
-  const events = useDiscoveryEvents();
-  const deals = (feed.data?.items ?? []).filter((item) => !item.item_kind || item.item_kind === 'listing' || item.item_kind === 'new_from_followed').slice(0, ROW);
-  if (!feed.data && !feed.error) {
-    return (
-      <section className="mv-panel mv-wait">
-        <LoadingBlock rows={3} columns={3} />
-      </section>
-    );
-  }
-  if (!feed.data || !deals.length) return null;
-  const request = feed.data.request_id;
-  return (
-    <section className="mv-block" data-testid="home-studio-feed">
-      <div className="mv-head">
-        <h2>{t('mv.d.fit')}</h2>
-        <Link href="/studio/opportunities" className="mv-more">
-          {t('mv.d.all')}
-        </Link>
-      </div>
-      <div className="mv-cards mv-cards--side">
-        {deals.map((item) => {
-          const where: FeedPosition = { surface: 'home', request_id: request, position: item.position };
-          return (
-            <DealCardV2
-              key={item.id}
-              item={item}
-              where={where}
-              cardRef={events.watch(item.id, where)}
-              onOpen={() => events.track({ type: 'open', listing_id: item.id, ...where })}
-            />
-          );
-        })}
-      </div>
-    </section>
-  );
 }

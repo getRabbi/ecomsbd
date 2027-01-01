@@ -40,9 +40,10 @@ test('the terms say what the operator asked them to say', () => {
 test('the terms are linked from the site footer, sign-up and the legal pages', async () => {
   const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
   assert.match(await read('../app/ecomsbd/home.tsx'), /termsPath\[locale\]/);
-  const signIn = await read('../app/sign-in/page.tsx');
-  assert.match(signIn, /data-testid="signup-terms"/);
-  assert.match(signIn, /'\/terms\/bn' : '\/terms'/);
+  const signUp = await read('../components/login/SignUp.tsx');
+  assert.match(signUp, /data-testid="signup-terms"/);
+  assert.match(signUp, /LEGAL\.terms\[/);
+  assert.match(await read('../lib/legal-paths.ts'), /terms: \{[^}]*'\/terms'[^}]*'\/terms\/bn'/);
   for (const page of ['../app/privacy-policy/policy.tsx', '../app/account-deletion/deletion.tsx']) {
     assert.match(await read(page), /'\/terms\/bn' : '\/terms'/, page);
   }

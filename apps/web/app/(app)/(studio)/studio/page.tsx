@@ -5,20 +5,20 @@ import '@/lib/network-screen-register';
 import Link from 'next/link';
 import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
 
-import { StrengthMeter, useNetworkAccess } from '@/components/network/Access';
-import { VerificationCard } from '@/components/network/Verification';
-import { StudioOnboarding } from '@/components/market/StudioOnboarding';
-import { DealsForYou, type DealFeed } from '@/components/market-v2/DealCards';
+import { useNetworkAccess } from '@/components/network/Access';
+import type { DealFeed } from '@/components/market-v2/DealCards';
 import { DealDeck } from '@/components/market-v2/DealDeck';
-import { LevelPanel, MoneyPanel, PhotoCard, ProfileViews, ShareAndEarn, WaitingForYou } from '@/components/market-v2/StudioHome';
+import { LevelPanel, MoneyPanel, ProfileViews, ShareAndEarn, WaitingForYou } from '@/components/market-v2/StudioHome';
 import { StudioToday } from '@/components/market-v2/StudioToday';
 import { PaidBriefsCard, StudioActivity } from '@/components/network/StudioHomeBlocks';
+import { AffiliateProducts, PaidCampaigns } from '@/components/studio/HomeOffers';
+import { SetupLine } from '@/components/studio/SetupLine';
 import { WhenNear } from '@/components/WhenNear';
 import { PageHeader } from '@/components/shell';
 import { Card, EmptyState, ErrorState, LoadingBlock, PageSkeleton } from '@/components/ui';
 import { api } from '@/lib/api';
-import type { OpportunityView } from '@/lib/hire-work';
 import type { CreatorProfileView } from '@/lib/market';
+import type { ContractView } from '@/lib/market-deals';
 import { forgetRef, rememberRef } from '@/lib/market-growth';
 import { firstName, hasPublicPage, type DealMatches, type TodayAnswer } from '@/lib/market-v2';
 import { shownShop, workspaceKind } from '@/lib/me';
@@ -37,16 +37,16 @@ import { SHOWN, useApi } from '@/lib/useApi';
  *
  * * From a shop (or no workspace): open the creator workspace this person
  *   already owns, or create one while sign-up is open (`POST /v1/creators`).
- * * In a creator workspace: onboarding until the profile is complete, then
- *   the discovery feed (For you, Trending, New, Following, search; M5.8).
+ * * In a creator workspace: what earns money first.
  *
- * WP "Two personas" (B3): this is the Creator Studio's Home. While support reviews the
- * Studio, the approval checklist. Sign-up always makes a Studio (status REQUESTED until
- * support approves it); a shop's invite link (`?invite=`) is kept across sign-in and sent
- * with it.
+ * WP "Two personas" (B3): this is the Creator Studio's Home. Sign-up always makes a Studio
+ * (status REQUESTED until support approves it); a shop's invite link (`?invite=`) is kept
+ * across sign-in and sent with it.
  *
- * Marketplace V2: Today, the money and what waits, the deals that fit, the five of the day,
- * sharing, the level and who looked; then what was here before.
+ * Studio final (D13-D15): one line about the creator's own account, then paid campaigns,
+ * then products to earn on. The first questions, the photo and the checklist are on Profile
+ * and Settings; the line leads there. Under them the blocks of Marketplace V2: the money and
+ * what waits, Today, the five of the day, sharing, the level and who looked.
  */
 export default function StudioPage() {
   const { t } = useSession();
@@ -61,7 +61,7 @@ export default function StudioPage() {
     <>
       <PageHeader title={t('mkt.studioTitle')} subtitle={t('mkt.studioSubtitle')} />
       <div className="content">
-        <BecomeCreator me={me} onSwitch={(id) => switchShop(id, '/studio')} />
+        <BecomeCreator me={me} onSwitch={switchShop} />
       </div>
     </>
   );
@@ -79,18 +79,20 @@ function CreatorHome() {
   const counts = useApi<CreatorCounts>('/market/creator/counts');
   // Only a creator with a deal or a hire can have a review to write, so nobody else asks.
   const toReview = useApi<{ pending: number }>(counts.data?.contracts || counts.data?.hires ? '/market/reviews/count' : null);
-  const phone = useMediaQuery('(max-width: 899px)');
+  const phone = useMediaQuery('(max-width: 767px)');
   const approved = creatorActs(me);
   const ready = profile.data?.next_step === 'DONE';
   const handle = profile.data?.handle;
   const name = firstName(shownShop(me)?.name ?? '');
   const orders = counts.data?.orders_week ?? 0;
   const matches = today.data?.matches;
+  // Which products they already have a link for; asked only when there can be one.
+  const contracts = useApi<{ items: ContractView[] }>(counts.data?.contracts ? '/market/contracts' : null);
+  const tenant = shownShop(me)?.id;
 
   const blocks = {
     money: near(<MoneyPanel />),
     waiting: <WaitingForYou counts={counts} toReview={toReview.data?.pending} />,
-    deals: ready ? near(<Deals />) : null,
     deck: matches?.items.length ? <DealDeck key={matches.next_at} matches={matches} /> : null,
     share: near(<ShareAndEarn />),
     level: near(<LevelPanel />),
@@ -100,33 +102,39 @@ function CreatorHome() {
 
   return (
     <>
-      <PageHeader
-        title={name ? t(greetingKey(new Date()), { shop: name }) : t('nav.home')}
-        subtitle={orders ? t('mv.st.orders', { n: orders }) : t('net.home.subtitle')}
-        actions={
-          approved && handle && hasPublicPage(profile.data) ? (
-            <a className="btn" href={`${SITE}/@${handle}`} target="_blank" rel="noopener noreferrer" data-testid="studio-as-shop">
-              {t('mv.st.asShop')}
-            </a>
-          ) : undefined
-        }
-      />
+      <div className="sf-hello">
+        <PageHeader
+          title={name ? t(greetingKey(new Date()), { shop: name }) : t('nav.home')}
+          subtitle={orders ? t('mv.st.orders', { n: orders }) : t('net.home.subtitle')}
+          actions={
+            approved && handle && hasPublicPage(profile.data) ? (
+              <a className="btn" href={`${SITE}/@${handle}`} target="_blank" rel="noopener noreferrer" data-testid="studio-as-shop">
+                {t('mv.st.asShop')}
+              </a>
+            ) : undefined
+          }
+        />
+      </div>
       <div className="content stack">
         <div className="mv-page">
-          <VerificationCard hideWhenVerified />
+          {access.data && profile.data && tenant ? <SetupLine access={access.data} basics={!ready} tenantId={tenant} /> : null}
           {profile.error ? <ErrorState error={profile.error} onRetry={profile.reload} /> : null}
-          {profile.data && !ready ? <StudioOnboarding key={profile.data.next_step} profile={profile.data} onChanged={profile.reload} /> : null}
-          {approved && access.data?.strength?.missing.includes('photo') ? <PhotoCard onSaved={access.reload} /> : null}
-          <StudioToday today={today} />
+          {featureOpen(me, 'campaigns') ? <PaidCampaigns /> : null}
+          {ready ? <Products contracts={contracts.data?.items} /> : null}
           {phone ? (
-            (['money', 'waiting', 'deals', 'share', 'deck', 'level', 'views'] as const).map(show)
+            <>
+              {show('money')}
+              {show('waiting')}
+              <StudioToday today={today} />
+              {(['share', 'deck', 'level', 'views'] as const).map(show)}
+            </>
           ) : (
             <>
               <div className="mv-pair">
                 {show('money')}
                 {show('waiting')}
               </div>
-              {show('deals')}
+              <StudioToday today={today} />
               <div className="mv-pair">
                 {show('deck')}
                 <div className="mv-stack">
@@ -140,12 +148,8 @@ function CreatorHome() {
           {/* What the design does not show keeps its place at the end; nothing is lost. */}
           {near(
             <>
-              <div className="grid2">
-                <StudioActivity />
-                <StrengthMeter strength={access.data?.strength} />
-              </div>
+              <StudioActivity />
               <PaidBriefsCard />
-              {featureOpen(me, 'campaigns') ? <MatchedBriefs /> : null}
             </>,
           )}
         </div>
@@ -163,37 +167,8 @@ function Waiting() {
   );
 }
 
-function Deals() {
-  return <DealsForYou feed={useApi<DealFeed>('/discovery/feed', { surface: 'for_you', platform: 'web' })} />;
-}
-
-/** Paid briefs that fit, once campaigns are open. */
-function MatchedBriefs() {
-  const { t } = useSession();
-  const matches = useApi<{ items: OpportunityView[] }>('/opportunities');
-  const top = (matches.data?.items ?? []).filter((item) => item.accepting && !item.answered).slice(0, 3);
-  return (
-    <Card
-      title={t('net.home.matched')}
-      actions={
-        <Link href="/studio/opportunities" className="btn btn--sm">
-          {t('net.home.allOpportunities')}
-        </Link>
-      }
-    >
-      {top.length ? (
-        <ul className="linklist" data-testid="studio-matches">
-          {top.map((item) => (
-            <li key={item.id}>
-              <Link href={`/studio/opportunities/${item.id}`}>{item.brief.title ?? item.id}</Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="card__hint">{t('net.home.noMatches')}</p>
-      )}
-    </Card>
-  );
+function Products({ contracts }: { contracts: ContractView[] | undefined }) {
+  return <AffiliateProducts feed={useApi<DealFeed>('/discovery/feed', { surface: 'for_you', platform: 'web' })} contracts={contracts} />;
 }
 
 function BecomeCreator({
@@ -201,7 +176,7 @@ function BecomeCreator({
   onSwitch,
 }: {
   me: NonNullable<ReturnType<typeof useShop>['me']>;
-  onSwitch: (tenantId: string) => Promise<void>;
+  onSwitch: (tenantId: string, landOn: string) => Promise<void>;
 }) {
   const { t } = useSession();
   const [name, setName] = useState(me.display_name ?? '');
@@ -224,7 +199,7 @@ function BecomeCreator({
       });
       forgetRef(window.localStorage);
       forgetInvite(window.localStorage);
-      await onSwitch(created.tenant_id);
+      await onSwitch(created.tenant_id, '/studio/setup');
     } catch (caught) {
       setError(caught);
     } finally {
@@ -235,7 +210,7 @@ function BecomeCreator({
   if (owned) {
     return (
       <Card title={t('mkt.studio.createTitle')}>
-        <button type="button" className="btn btn--primary" onClick={() => void onSwitch(owned.id)}>
+        <button type="button" className="btn btn--primary" onClick={() => void onSwitch(owned.id, '/studio')}>
           {t('mkt.studio.switch')}
         </button>
       </Card>

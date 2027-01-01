@@ -65,18 +65,18 @@ loop and web of this branch) with EPS's own test page, which has the buttons Suc
 | Token | `expireDate` read as UTC is six hours ahead; read as Bangladesh time, and by the token's own content, it is the moment it was given. Read the careful way it is used once, so every call takes a new token. That worked every time |
 | Address of our server | Calls from a home connection were accepted; nothing had to be registered for the sandbox |
 | Our address | `http://localhost` was accepted as the return address |
+| The live system, one unpaid payment the same day | Page host `pg.eps.com.bd`; calls from our servers accepted without registering an address; the check says `Initialize`, not `Cancel`, for a payment nobody has touched. Both are read as not settled |
 
 ## Open questions (safe handling in brackets)
 
 1. What a `Cancel` or `Fail` can still turn into, and after how long. [Never treated as a refusal. The
    payment stays open and is asked about again until its window ends.]
-2. The checkout host of the live system. [`CHECKOUT_HOSTS` in `eps.py` has `pg.eps.com.bd`, the host of
-   the documents' own example, which fits the sandbox's `sandboxpg`. Another host is refused: no page
-   opens and nobody can pay. The pilot shows it.]
+2. Whether the live checkout host can change. [It was `pg.eps.com.bd` on 2026-12-31. Another host is
+   refused: no page opens and nobody can pay.]
 3. How long a checkout link and an unpaid transaction live. [A saved link is offered for 20 minutes.]
 4. Smallest and largest amount. [EPS's own refusal ends the attempt; no limit is invented.]
-5. Whether live calls must come from a known address. [The start then fails before anything is opened,
-   and the pilot shows it.]
+5. Whether live calls will ever have to come from a known address. [Not on 2026-12-31. The start would
+   fail before anything is opened.]
 6. The currency. No field of the check names it; the test page says BDT. [ecomsbd charges taka only;
    the operator confirms the store is a BDT store before live. An answer that does name another
    currency goes to a person.]

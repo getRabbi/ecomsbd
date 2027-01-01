@@ -1,8 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
-import { Drawer, ErrorState } from '@/components/ui';
+import { SidePanel } from '@/components/studio/SidePanel';
+import { ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { MarketSettings } from '@/lib/market';
 import { useSession } from '@/lib/session';
@@ -13,7 +15,7 @@ import { useShop } from '@/lib/shop';
  * (they used to be a card on `/creators`, which now opens Explore).
  */
 export function JoinTerms({ settings, onJoined, onClose }: { settings: MarketSettings; onJoined: () => void; onClose: () => void }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const { can } = useShop();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -32,20 +34,26 @@ export function JoinTerms({ settings, onJoined, onClose }: { settings: MarketSet
   }
 
   return (
-    <Drawer title={t('mkt.join.title')} onClose={onClose}>
-      <div className="stack" data-testid="join-terms">
-        <p className="card__hint">{t('mkt.join.body')}</p>
+    <SidePanel
+      title={t('mkt.join.title')}
+      back={t('s.post.backTo')}
+      onClose={onClose}
+      foot={
+        can('settings.manage') ? (
+          <button type="button" className="sf-btn sf-btn--main sf-btn--big" disabled={busy} onClick={() => void accept()} data-testid="join-accept">
+            {t('mkt.join.accept')}
+          </button>
+        ) : undefined
+      }
+    >
+      <div className="sl-form" data-testid="join-terms">
+        <p>{t('mkt.join.body')}</p>
+        <Link className="sf-link" href={locale === 'bn' ? '/terms/bn' : '/terms'} target="_blank">
+          {t('s.post.readTerms')}
+        </Link>
         {error ? <ErrorState error={error} /> : null}
-        {can('settings.manage') ? (
-          <div>
-            <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void accept()} data-testid="join-accept">
-              {t('mkt.join.accept')}
-            </button>
-          </div>
-        ) : (
-          <p className="notice">{t('mkt.join.ownerOnly')}</p>
-        )}
+        {can('settings.manage') ? null : <p className="notice">{t('mkt.join.ownerOnly')}</p>}
       </div>
-    </Drawer>
+    </SidePanel>
   );
 }

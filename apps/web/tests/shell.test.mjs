@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { COMING_SOON_PROVIDERS, isComingSoon, isComingSoonFor, PROVIDERS } from '../lib/integrations.ts';
 import { workspaceReady } from '../lib/me.ts';
-import { allowed, isActive, NAV, QUICK_ACTIONS, safeNextPath, sectionOf, visibleNav } from '../lib/nav.ts';
+import { allowed, isActive, NAV, QUICK_ACTIONS, safeNextPath, sectionOf, TOOLS, visibleNav } from '../lib/nav.ts';
 import {
   createPayload,
   initialShopValues,
@@ -36,12 +36,14 @@ test('navigation hides only what the API would refuse, and drops empty groups', 
 });
 
 test('navigation keeps every existing route and no billing destination', () => {
-  const all = hrefs(NAV);
+  const all = [...hrefs(NAV), ...hrefs(TOOLS)];
   for (const route of ['/dashboard', '/orders', '/customers', '/products', '/couriers', '/money', '/reconciliation',
     '/insights', '/returns', '/forecasting', '/procurement', '/campaigns', '/messaging', '/automation', '/network',
-    '/notifications', '/imports', '/integrations', '/order-sources', '/team', '/settings', '/developers']) {
+    '/imports', '/integrations', '/order-sources', '/developers']) {
     assert.ok(all.includes(route), route);
   }
+  // The people of a shop and its settings are one page now; the bell opens the notices.
+  for (const href of ['/creators/account', '/notifications']) assert.ok(!all.includes(href), href);
   for (const paid of ['/plans', '/pricing', '/subscription', '/upgrade']) {
     assert.ok(!all.includes(paid), `${paid} must stay out of free-launch navigation`);
   }

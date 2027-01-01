@@ -36,7 +36,7 @@ function Studio() {
               title={t('ov.none')}
               hint={t('ov.noneHint')}
               action={
-                <Link className="btn" href="/creators/hires">
+                <Link className="btn" href="/creators/work?tab=jobs">
                   {t('ov.goHires')}
                 </Link>
               }

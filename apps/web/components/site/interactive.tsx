@@ -19,14 +19,20 @@ import {
 export function Disclosure({
   className,
   summaryClassName,
+  summaryHere,
   summary,
   label,
+  name,
   children,
 }: {
   className?: string;
   summaryClassName?: string;
+  /** Marks the button while the page is one of the menu's own. */
+  summaryHere?: string;
   summary: ReactNode;
   label?: string;
+  /** Of the menus with one name only one is open at a time, also with the keyboard. */
+  name?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
@@ -36,26 +42,32 @@ export function Disclosure({
       const menu = ref.current;
       if (menu?.open && !menu.contains(event.target as Node)) menu.removeAttribute('open');
     }
+    // On the page, not on the menu: a mouse click does not put the focus into it everywhere.
+    function onKey(event: globalThis.KeyboardEvent) {
+      const menu = ref.current;
+      if (event.key === 'Escape' && menu?.open) {
+        menu.removeAttribute('open');
+        menu.querySelector('summary')?.focus();
+      }
+    }
     document.addEventListener('pointerdown', onPointer);
-    return () => document.removeEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   return (
     <details
       ref={ref}
+      name={name}
       className={className}
       onClick={(event) => {
         if ((event.target as HTMLElement).closest('a')) ref.current?.removeAttribute('open');
       }}
-      onKeyDown={(event) => {
-        const menu = ref.current;
-        if (event.key === 'Escape' && menu?.open) {
-          menu.removeAttribute('open');
-          menu.querySelector('summary')?.focus();
-        }
-      }}
     >
-      <summary className={summaryClassName} aria-label={label}>
+      <summary className={summaryClassName} aria-label={label} data-here={summaryHere}>
         {summary}
       </summary>
       {children}

@@ -363,7 +363,9 @@ void main() {
       );
       expect(
         find.text(
-          _fill(t['plan.perYear']!, <String, String>{'price': '৳4,990'}),
+          _fill(t['plan.perYear']!, <String, String>{
+            'price': locale == AppLocale.bn ? '৳৪,৯৯০' : '৳4,990',
+          }),
         ),
         findsOneWidget,
       );

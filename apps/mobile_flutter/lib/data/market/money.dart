@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
+import 'withdraw.dart';
 
 /// V5 Phase M4 on the phone: weekly statements (DIRECT), fee invoices, the
 /// creator's receive method and disputes (mirrors
@@ -162,6 +163,7 @@ class MoneySummary {
     this.availablePaisa = 0,
     this.payoutFeeBps = 0,
     this.payoutFeePaisa = 0,
+    this.balance,
   });
 
   factory MoneySummary.fromJson(Map<String, dynamic> json) {
@@ -176,6 +178,7 @@ class MoneySummary {
       availablePaisa: _paisa(balance?['available_paisa']),
       payoutFeeBps: _paisa(balance?['payout_fee_bps']),
       payoutFeePaisa: _paisa(balance?['payout_fee_paisa']),
+      balance: balance == null ? null : CreatorBalance.fromJson(balance),
     );
   }
 
@@ -189,6 +192,36 @@ class MoneySummary {
   /// The withdrawal fee today, on the whole available balance.
   final int payoutFeeBps;
   final int payoutFeePaisa;
+
+  /// What the creator may take out, with its state; `null` for a shop.
+  final CreatorBalance? balance;
+
+  /// ecomsbd holds the money, so it can be taken out here. Otherwise the shops pay the
+  /// creator themselves and no screen offers a withdrawal.
+  bool get held => mode == 'ESCROW' && balance != null;
+}
+
+/// Where the creator's money goes: the number itself never comes back, only its dots.
+@immutable
+class ReceiveMethod {
+  const ReceiveMethod({
+    this.set = false,
+    this.kind,
+    this.masked,
+    this.changedAt,
+  });
+
+  factory ReceiveMethod.fromJson(Map<String, dynamic> json) => ReceiveMethod(
+    set: json['set'] as bool? ?? false,
+    kind: json['kind'] as String?,
+    masked: json['masked'] as String?,
+    changedAt: _at(json['changed_at']),
+  );
+
+  final bool set;
+  final String? kind;
+  final String? masked;
+  final DateTime? changedAt;
 }
 
 @immutable
@@ -271,12 +304,35 @@ class MoneyRepository {
     );
   }
 
-  Future<void> setReceiveMethod(String kind, String number) async {
-    await _api.put(
-      '/market/creator/receive-method',
-      body: <String, dynamic>{'kind': kind, 'number': number},
-    );
-  }
+  Future<ReceiveMethod> receiveMethod() async =>
+      ReceiveMethod.fromJson(await _api.get('/market/creator/receive-method'));
+
+  Future<ReceiveMethod> saveReceiveMethod(Map<String, dynamic> body) async =>
+      ReceiveMethod.fromJson(
+        await _api.put('/market/creator/receive-method', body: body),
+      );
+
+  Future<List<RailOperation>> railOperations() async => <RailOperation>[
+    for (final row in _items(await _api.get('/market/rail-operations')))
+      RailOperation.fromJson(row),
+  ];
+
+  /// Takes [amountPaisa] out. [key] is one per intent: the same key again is the same
+  /// request. The API refuses when its fee is not [feePaisa], and sends the new one.
+  Future<RailOperation> withdraw({
+    required int amountPaisa,
+    required int feePaisa,
+    required String key,
+  }) async => RailOperation.fromJson(
+    await _api.post(
+      '/market/payout-requests',
+      body: <String, dynamic>{
+        'amount_paisa': amountPaisa,
+        'request_key': key,
+        'expected_fee_paisa': feePaisa,
+      },
+    ),
+  );
 
   Future<List<Dispute>> disputes() async => <Dispute>[
     for (final row in _items(await _api.get('/market/disputes')))
@@ -309,14 +365,19 @@ final moneySummaryProvider = FutureProvider.autoDispose<MoneySummary>((ref) {
   return ref.watch(moneyRepositoryProvider).summary();
 });
 
+final receiveMethodProvider = FutureProvider.autoDispose<ReceiveMethod>((ref) {
+  return ref.watch(moneyRepositoryProvider).receiveMethod();
+});
+
+final railOperationsProvider = FutureProvider.autoDispose<List<RailOperation>>((
+  ref,
+) {
+  return ref.watch(moneyRepositoryProvider).railOperations();
+});
+
 final statementsProvider = FutureProvider.autoDispose<List<Statement>>((ref) {
   return ref.watch(moneyRepositoryProvider).statements();
 });
-
-final statementDetailProvider = FutureProvider.autoDispose
-    .family<Statement, String>((ref, id) {
-      return ref.watch(moneyRepositoryProvider).statement(id);
-    });
 
 final feeInvoicesProvider = FutureProvider.autoDispose<List<FeeInvoice>>((ref) {
   return ref.watch(moneyRepositoryProvider).feeInvoices();

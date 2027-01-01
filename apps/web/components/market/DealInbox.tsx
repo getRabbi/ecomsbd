@@ -5,10 +5,12 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 import { SponsoredCard, SponsoredOfferForm } from '@/components/market/SponsoredCard';
+import { ChatHead, QuickAnswers } from '@/components/studio/ChatHead';
 import { Card, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
   lastLine,
+  offerExtras,
   percentOffer,
   percentProblem,
   rateLabel,
@@ -21,34 +23,34 @@ import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
+
 /**
- * Deal chat for both personas (V5 §5.3.8, §5.4): threads on the left, the
- * chosen one on the right (`?thread=`). Before a contract the API masks contact
+ * A creator's deal chats (V5 §5.3.8, §5.4): threads on the left, the chosen one on the
+ * right (`?thread=`). A shop's are `seller/messages/SellerMessages.tsx`. Before a contract the API masks contact
  * details on write and says so; offers carry terms the other side accepts,
  * declines or counters; a sponsored post (WP-M6.4, ESCROW) is its own card.
  * Realtime refreshes arrive through the MARKET topic.
  */
-export function DealInbox({ base }: { base: '/studio/inbox' | '/creators/inbox' }) {
+export function DealInbox() {
   const { t, locale } = useSession();
   const router = useRouter();
   const selected = useSearchParams().get('thread');
   const threads = useApi<{ items: ThreadView[] }>('/market/threads');
   const items = threads.data?.items ?? [];
-  const seller = base === '/creators/inbox';
 
   // R2 F4: two panes (threads, conversation); on a phone the list, then the conversation.
   return (
-    <div className="inbox" data-open={selected ? 'true' : 'false'} data-testid="inbox">
+    <div className="inbox" data-open={selected ? 'true' : 'false'} data-app="studio" data-testid="inbox">
       <section className="inbox__list card" aria-label={t('deal.inbox.title')}>
         {threads.error ? <ErrorState error={threads.error} onRetry={threads.reload} /> : null}
         {!threads.data && !threads.error ? <LoadingBlock rows={4} columns={1} /> : null}
         {threads.data && items.length === 0 ? (
           <EmptyState
             title={t('deal.inbox.empty')}
-            hint={t(seller ? 'inbox.emptySeller' : 'inbox.emptyCreator')}
+            hint={t('inbox.emptyCreator')}
             action={
-              <Link className="btn btn--sm" href={seller ? '/creators/explore' : '/studio/opportunities'}>
-                {t(seller ? 'pal.net.find' : 'pal.st.findDeals')}
+              <Link className="btn btn--sm" href="/studio/opportunities">
+                {t('pal.st.findDeals')}
               </Link>
             }
           />
@@ -65,7 +67,7 @@ export function DealInbox({ base }: { base: '/studio/inbox' | '/creators/inbox' 
                   className="inbox__thread"
                   aria-current={thread.id === selected ? 'true' : undefined}
                   data-unread={thread.unread > 0}
-                  onClick={() => router.replace(`${base}?thread=${thread.id}`)}
+                  onClick={() => router.replace(`/studio/inbox?thread=${thread.id}`)}
                   data-testid="inbox-thread"
                 >
                   <span className="inbox__who">
@@ -88,10 +90,10 @@ export function DealInbox({ base }: { base: '/studio/inbox' | '/creators/inbox' 
       <section className="inbox__pane">
         {selected ? (
           <>
-            <Link href={base} className="btn btn--ghost btn--sm inbox__back" data-testid="inbox-back">
+            <Link href="/studio/inbox" className="btn btn--ghost btn--sm inbox__back" data-testid="inbox-back">
               {t('inbox.back')}
             </Link>
-            <Thread key={selected} threadId={selected} onRead={threads.reload} seller={seller} />
+            <Thread key={selected} threadId={selected} onRead={threads.reload} />
           </>
         ) : (
           <Card>
@@ -113,35 +115,7 @@ function shortTime(iso: string, locale: string): string {
   return at.toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-GB', today ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' });
 }
 
-/** The deal or hire a conversation is about, linked to its page in this app. */
-function ContextCard({ thread, seller }: { thread: ThreadView; seller: boolean }) {
-  const { t, locale } = useSession();
-  const title = threadTitle(thread, locale);
-  let href: string | null = null;
-  let kind: StringKey = 'inbox.aboutDeal';
-  if (thread.hire_id) {
-    kind = 'inbox.aboutHire';
-    href = `${seller ? '/creators/hires' : '/studio/hires'}/${thread.hire_id}`;
-  } else if (seller) {
-    href = thread.contract_id ? '/creators/contracts' : '/creators/deals';
-  } else if (thread.listing.slug) {
-    href = `/studio/deals/${thread.listing.slug}`;
-  }
-  return (
-    <div className="inbox__context" data-testid="inbox-context">
-      <span className="menu__caption">{t(kind)}</span>
-      <strong>{title}</strong>
-      {thread.counterpart.name ? <span className="card__hint">{t('hire.w.with', { name: thread.counterpart.name })}</span> : null}
-      {href ? (
-        <Link href={href} className="btn btn--ghost btn--sm">
-          {t('inbox.openContext')}
-        </Link>
-      ) : null}
-    </div>
-  );
-}
-
-function Thread({ threadId, onRead, seller }: { threadId: string; onRead: () => void; seller: boolean }) {
+function Thread({ threadId, onRead }: { threadId: string; onRead: () => void }) {
   const { t, locale } = useSession();
   const page = useApi<MessagesPage>(`/market/threads/${threadId}/messages`);
   const [body, setBody] = useState('');
@@ -207,19 +181,41 @@ function Thread({ threadId, onRead, seller }: { threadId: string; onRead: () => 
   }
 
   const data = page.data;
-  const title = data
-    ? ((locale === 'bn' ? data.thread.listing.title_bn : null) ?? data.thread.listing.title_en ?? data.thread.subject ?? '')
-    : '';
   // A hire is paid work at an agreed price: commission offers belong to deals only.
   const deal = !data?.thread.hire_id;
+  const offerForm = deal ? (
+    <>
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <input
+          className="input"
+          inputMode="decimal"
+          value={rate}
+          placeholder={t('deal.inbox.offer')}
+          aria-label={t('deal.inbox.offer')}
+          aria-invalid={rateWrong ? true : undefined}
+          aria-describedby={rateWrong ? 'offer-rate-problem' : undefined}
+          onChange={(event) => setRate(event.target.value)}
+          style={{ maxWidth: 120 }}
+        />
+        <button type="button" className="btn" disabled={busy || !terms} onClick={() => offer()}>
+          {t('deal.inbox.makeOffer')}
+        </button>
+      </div>
+      <p className="card__hint">{t('deal.inbox.offerHint')}</p>
+      {rateWrong ? (
+        <p className="notice notice--warn" role="alert" id="offer-rate-problem" style={{ marginTop: 8 }}>
+          {rateWrong}
+        </p>
+      ) : null}
+    </>
+  ) : null;
   return (
-    <Card title={title} hint={data?.thread.counterpart.name ?? undefined}>
-      {data ? <ContextCard thread={data.thread} seller={seller} /> : null}
+    <Card>
+      {data ? <ChatHead thread={data.thread} /> : null}
       {page.error ? <ErrorState error={page.error} onRetry={page.reload} /> : null}
       {error ? <ErrorState error={error} /> : null}
       {data?.masking ? <p className="card__hint">{locale === 'bn' ? data.mask_notice.bn : data.mask_notice.en}</p> : null}
-      {data && !data.masking ? <p className="card__hint">{t('deal.inbox.protection')}</p> : null}
-      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+      <ol className="inbox__talk" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
         {(data?.items ?? []).map((message) => (
           <Message key={message.id} message={message} busy={busy} onAct={run} onCounter={() => offer(message.id)} canCounter={terms !== null} />
         ))}
@@ -246,7 +242,8 @@ function Thread({ threadId, onRead, seller }: { threadId: string; onRead: () => 
           ) : null}
         </div>
       ) : null}
-      <form onSubmit={send} style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+      {data ? <QuickAnswers thread={data.thread} onPick={setBody} /> : null}
+      <form className="inbox__write" onSubmit={send} style={{ display: 'flex', gap: 8, marginTop: 12 }}>
         <input
           className="input"
           value={body}
@@ -260,28 +257,12 @@ function Thread({ threadId, onRead, seller }: { threadId: string; onRead: () => 
           {t('deal.inbox.send')}
         </button>
       </form>
-      {deal ? (
-      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-        <input
-          className="input"
-          inputMode="decimal"
-          value={rate}
-          placeholder={t('deal.inbox.offer')}
-          aria-label={t('deal.inbox.offer')}
-          aria-invalid={rateWrong ? true : undefined}
-          aria-describedby={rateWrong ? 'offer-rate-problem' : undefined}
-          onChange={(event) => setRate(event.target.value)}
-          style={{ maxWidth: 120 }}
-        />
-        <button type="button" className="btn" disabled={busy || !terms} onClick={() => offer()}>
-          {t('deal.inbox.makeOffer')}
-        </button>
-      </div>
-      ) : null}
-      {deal && rateWrong ? (
-        <p className="notice notice--warn" role="alert" id="offer-rate-problem" style={{ marginTop: 8 }}>
-          {rateWrong}
-        </p>
+      <p className="sf-soft inbox__safe">{t('ms.safe')}</p>
+      {offerForm ? (
+        <details className="sf-more">
+          <summary>{t('ms.offer')}</summary>
+          {offerForm}
+        </details>
       ) : null}
       {data?.sponsored_offers ? <SponsoredOfferForm threadId={threadId} busy={busy} onAct={run} /> : null}
     </Card>
@@ -310,6 +291,7 @@ function Message({
   if (message.kind === 'OFFER') {
     text = t('deal.inbox.offerLabel', { rate: rateLabel(message.offer_terms, locale) });
   }
+  const extras = message.kind === 'OFFER' ? offerExtras(message.offer_terms, t, locale) : [];
   const open = message.kind === 'OFFER' && message.offer_state === 'OPEN';
   if (message.kind === 'SPONSORED' && message.sponsorship) {
     return (
@@ -319,10 +301,11 @@ function Message({
     );
   }
   return (
-    <li style={{ justifySelf: align, maxWidth: '85%' }}>
+    <li data-side={align} style={{ justifySelf: align, maxWidth: '85%' }}>
       <div className={message.from === 'SYSTEM' ? 'card__hint' : 'chip'} style={{ whiteSpace: 'pre-wrap' }}>
         {text}
       </div>
+      {extras.length ? <p className="card__hint">{extras.join(' · ')}</p> : null}
       {message.attachment_urls.map((url) => (
         // Presigned links to images the parties sent each other.
         // eslint-disable-next-line @next/next/no-img-element

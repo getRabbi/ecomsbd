@@ -188,6 +188,7 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     "hire_orders": T.HIRE,
     # V6 H3: what the creator hands in (both parties).
     "hire_deliverables": T.HIRE,
+    "hire_draft_notes": T.HIRE,
     "overlay_assets": T.HIRE,
     "hire_settlements": T.HIRE,
     # V6 H4: a swarm's slots (both parties).
@@ -244,6 +245,7 @@ SILENT_TABLES: frozenset[str] = frozenset(
         "market_accounts",
         "market_journal_entries",
         "market_recon_runs",
+        "market_payout_desk",
         # V5 Phase M5: discovery tables are system rows (counters, samples,
         # stats, embeddings, neighbours, clusters, models, experiments) or a
         # viewer's own events that change on every save/hide (the client that

@@ -568,6 +568,7 @@ class _InviteCardState extends ConsumerState<_InviteCard> {
   @override
   Widget build(BuildContext context) {
     final invite = widget.invite;
+    final extras = offerExtras(invite.terms, context.tr);
     return GlassCard(
       margin: const EdgeInsets.only(bottom: EcomsbdSpacing.sm),
       child: Column(
@@ -589,6 +590,8 @@ class _InviteCardState extends ConsumerState<_InviteCard> {
             ].join(' · '),
             style: EcomsbdType.caption,
           ),
+          if (extras.isNotEmpty)
+            Text(extras.join(' · '), style: EcomsbdType.caption),
           if (_error != null)
             Text(
               '${context.tr('common.notDone')} $_error',

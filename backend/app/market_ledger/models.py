@@ -235,6 +235,8 @@ class MarketStatement(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     trx_ref: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
     marked_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     marked_by_user_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    #: Object-storage key of the seller's screenshot of the payment (a92001), optional.
+    proof_key: Mapped[str | None] = mapped_column(sa.String(200), nullable=True)
     confirmed_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     #: A user id, ``SYSTEM`` (auto-confirm) or ``SUPPORT``.
     confirmed_by: Mapped[str | None] = mapped_column(sa.String(60), nullable=True)
@@ -283,6 +285,14 @@ class MarketRailOperation(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     __table_args__ = (
         sa.UniqueConstraint("idempotency_key"),
         sa.Index("ix_market_rail_operations_rail_ref", "rail", "provider_ref"),
+        # One TrxID, one withdrawal: a person types it.
+        sa.Index(
+            "uq_market_rail_operations_manual_ref",
+            "provider_ref",
+            unique=True,
+            postgresql_where=sa.text("rail = 'manual'"),
+            sqlite_where=sa.text("rail = 'manual'"),
+        ),
         sa.CheckConstraint("amount_paisa > 0", name="amount_positive"),
     )
 
@@ -302,6 +312,36 @@ class MarketRailOperation(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     redirect_url: Mapped[str | None] = mapped_column(sa.String(500), nullable=True)
     failure_reason: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: Payouts only: where the money goes, as it was at the request (vault-encrypted, see
+    #: ``app.creators.receive``) and its masked label. A later change never moves it.
+    destination_enc: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    destination_masked: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
+    #: Why staff sent it back, in words for the creator.
+    note: Mapped[str | None] = mapped_column(sa.String(300), nullable=True)
+
+
+class PayoutDeskKind(StrEnum):
+    #: Staff stopped new withdrawals, and let them in again.
+    PAUSED = "PAUSED"
+    RESUMED = "RESUMED"
+    #: What the operator's own account holds, typed in by a person.
+    BALANCE = "BALANCE"
+
+
+class MarketPayoutDeskEntry(Base, PrimaryKeyMixin, TimestampMixin):
+    """System table, append-only: what staff set on the withdrawals desk. The newest entry of
+    a kind is what counts (:mod:`app.market_ledger.payout_desk`)."""
+
+    __tablename__ = "market_payout_desk"
+
+    kind: Mapped[str] = mapped_column(sa.String(12), nullable=False)
+    amount_paisa: Mapped[int | None] = mapped_column(Paisa, nullable=True)
+    note: Mapped[str | None] = mapped_column(sa.String(400), nullable=True)
+    created_by: Mapped[str] = mapped_column(sa.String(120), nullable=False)
+
+
+sa.event.listen(MarketPayoutDeskEntry, "before_update", _refuse_change)
+sa.event.listen(MarketPayoutDeskEntry, "before_delete", _refuse_change)
 
 
 class MarketReconRun(Base, PrimaryKeyMixin, TimestampMixin):

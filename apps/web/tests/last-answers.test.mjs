@@ -82,8 +82,8 @@ test('wired in: the write path, uploads, another tab, the session; forms never a
   assert.match(api, /export function forgetBootstrap\(\): void \{\n  hub\.forget\(\);\n  forgetAnswers\(\);/);
   assert.equal(read('lib/session.tsx').match(/answersBelongTo\(/g).length, 2);
   for (const form of [
-    'components/AppSettings.tsx', 'components/listings/ListingWizard.tsx', 'app/(app)/(seller)/creators/settings/page.tsx',
-    'app/(app)/(seller)/creators/shop-profile/page.tsx', 'app/(app)/(studio)/studio/profile/page.tsx', 'app/(app)/(workstation)/couriers/page.tsx',
+    'components/AppSettings.tsx', 'components/listings/ListingWizard.tsx', 'components/seller/settings/SellerSettings.tsx',
+    'components/seller/shop/EditPart.tsx', 'app/(app)/(studio)/studio/profile/page.tsx', 'app/(app)/(workstation)/couriers/page.tsx',
   ]) {
     assert.ok(!/SHOWN|lastAnswer/.test(read(form)), form);
   }

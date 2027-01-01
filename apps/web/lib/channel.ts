@@ -90,6 +90,7 @@ export function channelTab(raw: string | undefined): ChannelTab {
 
 export const PLATFORM_NAMES: Record<string, string> = {
   youtube: 'YouTube',
+  facebook: 'Facebook',
   facebook_page: 'Facebook Page',
   facebook_profile: 'Facebook',
   facebook_group: 'Facebook Group',
@@ -127,6 +128,22 @@ export function formatName(code: string, locale: NetLocale): string {
   return names ? names[locale === 'bn' ? 1 : 0] : code;
 }
 
+/** What the server calls a job without a name of its own (`hires/formats.yaml`), where that differs from ours. */
+const WRITTEN: Record<string, string> = {
+  'Lower-third overlay bar': 'OVERLAY_LOWER_THIRD',
+  'Corner badge or logo': 'OVERLAY_CORNER',
+  'Top banner strip': 'OVERLAY_TOP_BANNER',
+  'Story set (3–5 frames)': 'STORY_SET',
+  'Shout-out in a live': 'LIVE_SHOUTOUT',
+  'Bundle (several formats in one hire)': 'BUNDLE',
+};
+
+/** A job's title: its own name as it was written, or its format's name in the reader's language. */
+export function jobTitle(title: string, locale: string): string {
+  const code = WRITTEN[title] ?? FORMAT_CODES.find((one) => formatName(one, 'en') === title);
+  return code ? formatName(code, locale === 'bn' ? 'bn' : 'en') : title;
+}
+
 const words = {
   en: {
     home: 'Home', videos: 'Videos', rates: 'Rate card', reviews: 'Reviews', shop: 'Shop', about: 'About',
@@ -138,7 +155,7 @@ const words = {
     hire: 'Hire', hirePackage: 'Hire now', mediaKit: 'Media kit', print: 'Print or save as PDF',
     from: 'from {price}', days: '{n} days', revisions: '{n} revisions', rush: 'Rush ({n} days): +{price}',
     noVideos: 'No videos yet.', noRates: 'No public packages. Send a custom offer.', views: 'views',
-    signInRates: 'Packages and availability show to signed-in shops.',
+    signInRates: 'Packages and availability show to logged-in shops.',
     sponsored: 'Sponsored work', brands: 'Brands worked with', styles: 'Style', districts: 'Audience districts',
     languages: 'Languages', featured: 'Featured work', generated: 'Numbers read from the platforms by ecomsbd on {date}.',
     flat: '{price}', cpm: '{rate} per 1,000 verified views, up to {cap}',
@@ -157,7 +174,7 @@ const words = {
     hire: 'হায়ার করুন', hirePackage: 'এখনই হায়ার করুন', mediaKit: 'মিডিয়া কিট', print: 'প্রিন্ট বা PDF সেভ করুন',
     from: '{price} থেকে', days: '{n} দিন', revisions: '{n} বার সংশোধন', rush: 'জরুরি ({n} দিন): +{price}',
     noVideos: 'এখনো কোনো ভিডিও নেই।', noRates: 'পাবলিক প্যাকেজ নেই। নিজের অফার পাঠান।', views: 'ভিউ',
-    signInRates: 'প্যাকেজ আর কবে ফ্রি আছেন, তা সাইন-ইন করা শপ দেখতে পায়।',
+    signInRates: 'প্যাকেজ আর কবে ফ্রি আছেন, তা লগ ইন করা শপ দেখতে পায়।',
     sponsored: 'স্পনসর করা কাজ', brands: 'যেসব ব্র্যান্ডের সাথে কাজ করেছেন', styles: 'স্টাইল', districts: 'দর্শকের জেলা',
     languages: 'ভাষা', featured: 'বাছাই করা কাজ', generated: '{date} তারিখে ecomsbd প্ল্যাটফর্ম থেকে সংখ্যাগুলো নিয়েছে।',
     flat: '{price}', cpm: 'প্রতি ১,০০০ যাচাই করা ভিউ {rate}, সর্বোচ্চ {cap}',

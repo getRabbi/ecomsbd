@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { listingPreviews, listingsBn, listingsEn } from '../lib/listings.ts';
-import { compareFormat, compareFormats, comparePrice, compareRows, hasPublicPage } from '../lib/market-v2.ts';
+import { compareRows, hasPublicPage } from '../lib/market-v2.ts';
 import { isBuyerPreview } from '../lib/order-form.ts';
+import { sellerEn } from '../lib/seller-strings.ts';
 
 // ------------------------------------------------------------------ QA-09 ---
 
@@ -23,31 +25,22 @@ const both = (handle, taka) => card(handle, [flat(`${handle}-reel`, 'SHORT_VIDEO
 
 test('QA-09: a format nobody offers keeps its name and its price row, with no best', () => {
   const cards = [reel('a', 2000), reel('b', 3000)];
-  assert.equal(compareFormat(cards, 'DEDICATED_VIDEO'), 'DEDICATED_VIDEO');
   assert.deepEqual(price(cards, 'DEDICATED_VIDEO'), { key: 'price', values: [null, null], best: [false, false] });
-  assert.deepEqual(cards.map((c) => comparePrice(c, 'DEDICATED_VIDEO').kind), ['NONE', 'NONE']);
 });
 
 test('QA-09: one who offers it is not "best"; two are compared by the price with the fee', () => {
   assert.deepEqual(price([reel('a', 2000), both('b', 5000)], 'DEDICATED_VIDEO'), { key: 'price', values: [null, 550_000], best: [false, false] });
   const two = [both('a', 6000), both('b', 5000)];
   assert.deepEqual(price(two, 'DEDICATED_VIDEO'), { key: 'price', values: [660_000, 550_000], best: [false, true] });
-  assert.deepEqual(comparePrice(two[1], 'DEDICATED_VIDEO'), { kind: 'TOTAL', paisa: 550_000, packageId: 'b-full' });
 });
 
 test('QA-09: ৳0 is a price; a rate by views is neither missing nor a total', () => {
   assert.deepEqual(price([both('a', 0), both('b', 5000)], 'DEDICATED_VIDEO'), { key: 'price', values: [0, 550_000], best: [true, false] });
   const views = card('v', [{ ...flat('v-1', 'DEDICATED_VIDEO', 0), terms: { model: 'CPM', rate_per_1000_paisa: 5000, cap_paisa: 300_000 } }]);
-  const found = comparePrice(views, 'DEDICATED_VIDEO');
-  assert.equal(found.kind, 'RATE');
-  assert.deepEqual([found.price.basis, found.price.paisa, found.packageId], ['VIEWS', 5000, 'v-1']);
-  assert.deepEqual(price([views, both('b', 5000)], 'DEDICATED_VIDEO').best, [false, false]);
-  assert.equal(comparePrice({ handle: 'old', stats: [] }, 'SHORT_VIDEO').kind, 'NONE');
-});
-
-test('QA-09: another format can be chosen: the usual four and what these creators offer, once each', () => {
-  const cards = [reel('a', 1), card('b', [flat('b-g', 'GIVEAWAY', 1)])];
-  assert.deepEqual(compareFormats(cards, 'PHOTO_POST'), ['SHORT_VIDEO', 'DEDICATED_VIDEO', 'STORY_SET', 'LIVE_SELLING', 'GIVEAWAY', 'PHOTO_POST']);
+  assert.deepEqual(price([views, both('b', 5000)], 'DEDICATED_VIDEO'), { key: 'price', values: [null, 550_000], best: [false, false] });
+  // The table says where that price is; "no price" would be wrong.
+  assert.equal(sellerEn['s.find.askPrice'], 'Price on their page');
+  assert.match(readFileSync(new URL('../components/seller/creators/CompareBox.tsx', import.meta.url), 'utf8'), /'s\.find\.askPrice'/);
 });
 
 // ------------------------------------------------------------------ QA-08 ---

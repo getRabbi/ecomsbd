@@ -17,39 +17,52 @@ from __future__ import annotations
 
 import math
 import uuid
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.clock import utc_now
+from app.core.clock import ensure_utc, utc_now
+from app.creator_profiles.proof import proof_view
 from app.creator_profiles.public import lowest_prices
 from app.creators.handles import normalize_handle
 from app.discovery.vectors import fallback_sketch, mean, unit_cosine
 from app.hires.terms import parse_terms, pricing_models
-from app.market.models import ListingStatus, MarketListing, MarketPublicCreator
+from app.market.models import (
+    ListingStatus,
+    MarketListing,
+    MarketPublicCreator,
+    SellerMarketSettings,
+)
+from app.market.visibility import shown_to_shops
 from app.social.port import withheld_from_shops
 
 __all__ = [
     "ADVANCED",
     "SORTS",
     "Filters",
+    "Found",
     "Row",
     "compare",
     "explore",
     "format_prices",
     "load",
     "matches",
+    "niches_of",
     "similar",
+    "typical_views",
 ]
 
 MAX_SCAN = 2000
 #: How much the V5 sketch adds next to the explained parts of "Recommended".
 SKETCH_WEIGHT = 1.5
 DIVERSE_HEAD = 24
+#: "New here": how long ago the profile opened, as the matched feed counts it.
+NEW_DAYS = 14
 #: A creator in no shared niche is similar only from this sketch cosine.
 SIMILAR_FROM = 0.6
 SORTS = (
@@ -98,9 +111,23 @@ class Filters:
     pricing_model: str | None = None
     language: str | None = None
     min_rating: float | None = None
+    #: Seller final: creators this shop works with, follows, or who came in the last weeks.
+    working: bool = False
+    following: bool = False
+    new: bool = False
 
     def advanced(self) -> list[str]:
         return sorted(name for name in ADVANCED if getattr(self, name) is not None)
+
+
+def typical_views(stats: Sequence[dict[str, Any]]) -> int | None:
+    """The best typical views a shop may see: never a platform's numbers kept from shops."""
+    values = [
+        int(s["median_views"])
+        for s in stats
+        if s.get("median_views") and not withheld_from_shops(s.get("platform"))
+    ]
+    return max(values) if values else None
 
 
 @dataclass(slots=True)
@@ -131,8 +158,11 @@ class Row:
     tenant_id: uuid.UUID | None = None
     #: Hiring is on for this creator; without it a shop can only invite.
     hire_open: bool = False
-    #: Finished hires posted on time; the profile shows it from five hires on.
+    #: The share of jobs on time and of orders that arrive (``creator_profiles.proof``).
     on_time_bps: int | None = None
+    on_time_of: str | None = None
+    arrive_bps: int | None = None
+    arrive_of: str | None = None
 
     def on(self, platform: str | None) -> list[dict[str, Any]]:
         return [s for s in self.stats if platform is None or s.get("platform") == platform]
@@ -143,12 +173,7 @@ class Row:
     def median_views(self, platform: str | None) -> int | None:
         """What a shop filters, sorts and compares by: never a platform's numbers that are
         kept from shops (``shop_sees_numbers`` in its manifest)."""
-        values = [
-            int(s["median_views"])
-            for s in self.on(platform)
-            if s.get("median_views") and not withheld_from_shops(s.get("platform"))
-        ]
-        return max(values) if values else None
+        return typical_views(self.on(platform))
 
     def proven(self, platform: str | None) -> bool:
         return any(s.get("source") in _VERIFIED for s in self.on(platform))
@@ -162,9 +187,14 @@ class Row:
 
 
 async def load(
-    db: AsyncSession, *, handles: Sequence[str] | None = None, exclude_test: bool = False
+    db: AsyncSession,
+    *,
+    handles: Sequence[str] | None = None,
+    tenants: Collection[uuid.UUID] | None = None,
+    exclude_test: bool = False,
 ) -> list[Row]:
     """Creators with a channel profile, whether or not they can be hired (``hire_open``).
+    ``handles``, ``tenants``: exactly these; everybody else is a list (:func:`shown_to_shops`).
 
     ``exclude_test``: leave out test workspaces' creators (pilot prep ``is_test``),
     which only a test shop sees: no sample creator reaches a real seller."""
@@ -192,12 +222,17 @@ async def load(
             m.created_at,
             m.badges,
             m.hire_record,
+            m.proof,
         )
         .order_by(m.created_at.desc())
         .limit(MAX_SCAN)
     )
     if handles is not None:
         stmt = stmt.where(m.handle.in_([normalize_handle(h) for h in handles]))
+    elif tenants is not None:
+        stmt = stmt.where(CreatorProfile.tenant_id.in_(tenants))
+    else:
+        stmt = stmt.where(shown_to_shops())
     if exclude_test:
         from app.tenants.models import test_tenant_ids
 
@@ -232,7 +267,7 @@ async def load(
             reviews=r.reviews,
             tenant_id=r.tenant_id,
             hire_open=r.tenant_id in hiring,
-            on_time_bps=(r.hire_record or {}).get("on_time_bps"),
+            **proof_view(r.proof, r.hire_record),
         )
         for r in found
         if r.availability
@@ -325,17 +360,74 @@ def recommend(row: Row, shop_niches: set[str], platform: str | None) -> tuple[fl
     return score + 0.1 * row.level, reasons
 
 
-async def shop_niches(db: AsyncSession, seller_tenant_id: uuid.UUID) -> set[str]:
-    rows = await db.scalars(
-        sa.select(MarketListing.category)
-        .where(
+@dataclass(frozen=True, slots=True)
+class Side:
+    """What a search knows of the shop that asks."""
+
+    #: What its live products are in; with nothing posted yet, what the shop says it sells.
+    niches: set[str]
+    #: Creators it works with now, of whom a profile can be shown.
+    working: set[uuid.UUID]
+    following: set[uuid.UUID]
+
+
+async def shop_side(db: AsyncSession, seller_tenant_id: uuid.UUID) -> Side:
+    """One statement: this runs for every search."""
+    from app.creators.models import CreatorProfile, MarketFollow
+    from app.db.tenancy import allow_cross_tenant
+    from app.market.together import contracts_with, jobs_with
+
+    def rows(tag: str, *, word: Any = None, who: Any = None) -> sa.Select[Any]:
+        no_word, nobody = sa.cast(sa.null(), sa.String(64)), sa.cast(sa.null(), sa.Uuid())
+        return sa.select(
+            sa.literal(tag, sa.String(8)).label("tag"),
+            (no_word if word is None else word).label("word"),
+            (nobody if who is None else who).label("who"),
+        )
+
+    shown = CreatorProfile
+    asked = sa.union(
+        rows("posted", word=MarketListing.category).where(
             MarketListing.tenant_id == seller_tenant_id,
             MarketListing.status == ListingStatus.ACTIVE,
-        )
-        .distinct()
-        .limit(50)
+        ),
+        rows("says", word=SellerMarketSettings.shop_category).where(
+            SellerMarketSettings.tenant_id == seller_tenant_id
+        ),
+        rows("works", who=shown.tenant_id)
+        .join(MarketPublicCreator, MarketPublicCreator.id == shown.id)
+        .where(
+            sa.or_(
+                shown.tenant_id.in_(contracts_with(seller_tenant_id)),
+                shown.tenant_id.in_(jobs_with(seller_tenant_id)),
+            ),
+            MarketPublicCreator.availability.is_not(None),
+        ),
+        rows("follows", who=MarketFollow.followee_tenant_id).where(
+            MarketFollow.tenant_id == seller_tenant_id
+        ),
     )
-    return {str(c) for c in rows.all() if c}
+    with allow_cross_tenant("explore: the shop's own rows and the profiles of its creators"):
+        found: Sequence[Any] = (await db.execute(asked)).all()
+    words = {tag: {str(r.word) for r in found if r.tag == tag and r.word} for tag in _WORDS}
+    return Side(
+        niches=words["posted"] or words["says"],
+        working={r.who for r in found if r.tag == "works"},
+        following={r.who for r in found if r.tag == "follows"},
+    )
+
+
+_WORDS = ("posted", "says")
+
+
+@dataclass(slots=True)
+class Found:
+    #: Who matches, in the order asked for.
+    rows: list[Row]
+    #: Everybody this shop may see, before its filters.
+    everyone: list[Row]
+    #: How many creators it works with.
+    working: int
 
 
 async def explore(
@@ -346,14 +438,26 @@ async def explore(
     *,
     price_format: str | None = None,
     exclude_test: bool = False,
-) -> list[Row]:
+) -> Found:
     """``price_format``: the format "Lowest price" compares; without it, each creator's
     lowest flat price. It orders, it filters nobody out."""
     everyone = await load(db, exclude_test=exclude_test)
-    niches = await shop_niches(db, seller_tenant_id)
+    side = await shop_side(db, seller_tenant_id)
+    niches = side.niches
+    pool = list(everyone)
+    if filters.working:
+        # A creator the shop works with is on its list also without a photo (D7).
+        pool = [r for r in everyone if r.tenant_id in side.working]
+        if missing := side.working - {r.tenant_id for r in pool}:
+            pool += await load(db, tenants=missing, exclude_test=exclude_test)
     # Of everyone, not of the filtered: the same answer then serves every filter.
     await _signals(db, everyone)
-    rows = [r for r in everyone if matches(r, filters)]
+    if filters.following:
+        pool = [r for r in pool if r.tenant_id in side.following]
+    if filters.new:
+        since = utc_now() - timedelta(days=NEW_DAYS)
+        pool = [r for r in pool if ensure_utc(r.created_at) >= since]
+    rows = [r for r in pool if matches(r, filters)]
     shop = mean([fallback_sketch(n) for n in sorted(niches)])
     for row in rows:
         row.score, row.reasons = recommend(row, niches, filters.platform)
@@ -375,7 +479,13 @@ async def explore(
     else:
         rows.sort(key=lambda r: (-r.score, r.handle))
         rows = _diverse(rows)
-    return rows
+    return Found(rows=rows, everyone=everyone, working=len(side.working))
+
+
+def niches_of(rows: Sequence[Row]) -> list[str]:
+    """The niches these creators are in, the most common first."""
+    counted = Counter(niche for row in rows for niche in row.niches)
+    return sorted(counted, key=lambda niche: (-counted[niche], niche))
 
 
 def _price(row: Row, fmt: str | None) -> float:

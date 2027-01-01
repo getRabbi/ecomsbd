@@ -50,7 +50,7 @@ function dealTitle(locale: string, deal?: { title_en?: string | null; title_bn?:
   return (locale === 'bn' ? deal.title_bn : null) ?? deal.title_en ?? '';
 }
 
-function who(counterpart?: { name?: string; handle?: string | null }): string {
+export function who(counterpart?: { name?: string; handle?: string | null }): string {
   if (!counterpart) return '';
   return counterpart.handle ? `${counterpart.name ?? ''} (@${counterpart.handle})` : (counterpart.name ?? '');
 }
@@ -116,7 +116,7 @@ function Reply({ text }: { text: string }) {
 }
 
 /** Reply once or report once, for the reviewed side. */
-function AnswerReview({ review, onChanged }: { review: ReviewView; onChanged: () => void }) {
+export function AnswerReview({ review, onChanged }: { review: ReviewView; onChanged: () => void }) {
   const { t } = useSession();
   const [open, setOpen] = useState<'reply' | 'report' | null>(null);
   const [text, setText] = useState('');
@@ -295,12 +295,13 @@ export function ReviewForm({
 // ----------------------------------------------------------------- reviews ---
 
 /** Deals and hires open for this workspace's review, each with its form. */
-export function PendingReviews({ side, onWritten }: { side: Side; onWritten: () => void }) {
+export function PendingReviews({ side, onWritten, quiet = false }: { side: Side; onWritten: () => void; /** Nothing at all while there is no review to write. */ quiet?: boolean }) {
   const { t, locale } = useSession();
   const pending = useApi<PendingReviewsAnswer>('/market/reviews/pending');
   const [open, setOpen] = useState<string | null>(null);
   if (pending.error) return <ErrorState error={pending.error} onRetry={pending.reload} />;
   if (!pending.data) return null;
+  if (quiet && (!pending.data.enabled || !pendingJobs(pending.data).length)) return null;
   if (!pending.data.enabled) {
     return (
       <Card title={t('trust.reviews.pending')}>

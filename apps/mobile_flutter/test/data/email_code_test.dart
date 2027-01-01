@@ -12,9 +12,10 @@ void main() {
     expect(EmailCode.normalize('1' * 20).length, EmailCode.maxLength);
   });
 
-  test('only a plausible length is sent for checking', () {
-    expect(EmailCode.isComplete('12345'), isFalse);
-    expect(EmailCode.isComplete('123456'), isTrue);
+  test('only the whole code is sent for checking', () {
+    expect(EmailCode.isComplete('123456'), isFalse);
+    expect(EmailCode.isComplete('123456789'), isFalse);
+    expect(EmailCode.isComplete('12345678'), isTrue);
     expect(EmailCode.isComplete('১২৩৪৫৬৭৮'), isTrue);
     expect(EmailCode.isComplete(''), isFalse);
   });

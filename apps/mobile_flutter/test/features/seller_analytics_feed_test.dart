@@ -8,7 +8,6 @@ import 'package:ecomsbd/data/market/market.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/features/creator_studio/discovery_feed.dart';
-import 'package:ecomsbd/features/market_seller/analytics_screen.dart';
 import 'package:ecomsbd/l10n/analytics_strings.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
@@ -21,9 +20,9 @@ import '../data/auth_harness.dart';
 import '../helpers.dart';
 import 'commerce_harness.dart';
 
-/// Analytics + Matching A-4 on the phone: the Analytics screen and the creator feed's
-/// paid-work tab, at 360×800 in English and Bangla. The seller's Creators feed is in
-/// `market_v2_seller_test.dart`.
+/// Analytics + Matching A-4 on the phone: the words, and the creator feed's paid-work tab at
+/// 360×800 in English and Bangla. The seller's numbers are in `seller_final_screens_test.dart`,
+/// the matches in `seller_creators_test.dart`.
 
 AccountProfile _profile(String kind) =>
     AccountProfile.fromJson(<String, dynamic>{
@@ -117,97 +116,6 @@ Future<AuthHarness> _pump(
 String _tr(AppLocale locale, String key) =>
     (locale == AppLocale.bn ? analyticsBn : analyticsEn)[key]!;
 
-Map<String, dynamic> _totals() => <String, dynamic>{
-  'orders': 24,
-  'delivered': 18,
-  'returned': 3,
-  'cancelled': 1,
-  'on_way': 2,
-  'finished': 21,
-  'delivery_rate_bps': 8571,
-  'sales_paisa': 4500000,
-  'commission_paisa': 450000,
-  'commission_paid_paisa': 300000,
-  'commission_due_paisa': 150000,
-  'back_per_taka_x100': 1000,
-  'cost_per_delivered_paisa': 25000,
-};
-
-Map<String, dynamic> _report() => <String, dynamic>{
-  'days': 30,
-  'first_day': '2026-11-16',
-  'last_day': '2026-12-15',
-  'empty': false,
-  'current': _totals(),
-  'previous': _totals(),
-  'changes': <String, dynamic>{
-    'sales_paisa': <String, dynamic>{
-      'pct': 12,
-      'points': null,
-      'new': false,
-      'good': true,
-    },
-    'delivered': <String, dynamic>{
-      'pct': null,
-      'points': null,
-      'new': true,
-      'good': null,
-    },
-  },
-  'other_orders_rate_bps': null,
-  'series': <Map<String, dynamic>>[
-    for (var i = 0; i < 5; i++)
-      <String, dynamic>{
-        'start': '2026-11-${16 + i * 7}',
-        'orders': i + 2,
-        'delivered': i + 1,
-        'returned': 1,
-        'on_way': 0,
-        'sales_paisa': 100000 * (i + 1),
-        'commission_paisa': 10000 * (i + 1),
-      },
-  ],
-  'funnel': <String, dynamic>{'people': 300, 'orders': 24},
-  'creators': <Map<String, dynamic>>[
-    <String, dynamic>{
-      ..._totals(),
-      'creator_tenant_id': 'cr-1',
-      'name': 'Mim Drapes with a fairly long creator name',
-      'platform': 'FACEBOOK',
-      'code': 'MIM10',
-      'posts': 3,
-      'clicks': 120,
-      'chip': 'STAR',
-    },
-  ],
-  'splits': <String, dynamic>{
-    'platform': <Map<String, dynamic>>[
-      <String, dynamic>{
-        'key': 'FACEBOOK',
-        'orders': 20,
-        'delivery_rate_bps': 9000,
-      },
-    ],
-    'method': <Map<String, dynamic>>[],
-    'district': <Map<String, dynamic>>[],
-    'district_note': null,
-  },
-  'heatmap': <String, dynamic>{
-    'cells': <List<int>>[
-      for (var r = 0; r < 5; r++)
-        <int>[for (var c = 0; c < 7; c++) (r + c) % 4],
-    ],
-    'best': <String, dynamic>{'weekday': 5, 'slot': 3},
-  },
-  'insights': <Map<String, dynamic>>[
-    <String, dynamic>{
-      'code': 'TOP_SHARE',
-      'params': <String, dynamic>{'creator': 'Mim Drapes', 'share_pct': 62},
-      'action': <String, dynamic>{'kind': 'INVITE_SIMILAR'},
-    },
-  ],
-};
-
 /// Scroll [finder] into view at 360 px, then tap it.
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
@@ -224,66 +132,6 @@ void main() {
   });
 
   for (final locale in AppLocale.values) {
-    group('seller (${locale.name})', () {
-      testWidgets('Analytics fits 360×800: short answer, KPIs, creator panel', (
-        tester,
-      ) async {
-        final auth = await _pump(
-          tester,
-          const SellerAnalyticsScreen(),
-          locale: locale,
-          routes: (auth) {
-            auth.adapter.onJson('GET', '/market/seller/analytics', _report());
-            auth.adapter.onJson(
-              'GET',
-              '/market/seller/analytics/creators/cr-1',
-              <String, dynamic>{
-                'daily': <Map<String, dynamic>>[
-                  for (var i = 0; i < 30; i++)
-                    <String, dynamic>{
-                      'day': 'd$i',
-                      'orders': i % 3,
-                      'posted': i == 4,
-                    },
-                ],
-                'story': null,
-                'districts': <Map<String, dynamic>>[
-                  <String, dynamic>{'key': 'Dhaka', 'orders': 9},
-                ],
-                'methods': <Map<String, dynamic>>[],
-              },
-            );
-          },
-        );
-        expect(tester.takeException(), isNull);
-        expect(
-          auth.adapter.to('GET', '/market/seller/analytics').single.query,
-          containsPair('days', 30),
-        );
-        expect(
-          find.byKey(const ValueKey<String>('short-answer')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey<String>('kpi-sales_paisa')),
-          findsOneWidget,
-        );
-        expect(find.text(_tr(locale, 'an.change.new')), findsOneWidget);
-        await tester.scrollUntilVisible(
-          find.byKey(const ValueKey<String>('creator-cr-1')),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await _tap(tester, find.byKey(const ValueKey<String>('creator-cr-1')));
-        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
-        expect(tester.takeException(), isNull);
-        expect(
-          find.byKey(const ValueKey<String>('creator-panel')),
-          findsOneWidget,
-        );
-      });
-    });
-
     group('creator (${locale.name})', () {
       testWidgets('Paid work is early access and records interest only', (
         tester,

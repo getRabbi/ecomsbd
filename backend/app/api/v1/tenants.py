@@ -111,6 +111,8 @@ async def get_me(
         hire_available=(market or principal.tenant_kind == "CREATOR")
         and principal.tenant_id is not None
         and await flags.is_enabled(FlagKey.HIRE_ENABLED, tenant_id=principal.tenant_id),
+        market_escrow=principal.tenant_kind == "CREATOR"
+        and await flags.is_enabled(FlagKey.MARKET_ESCROW_ENABLED),
         signup_intent=principal.user.signup_intent,
         last_tenant_id=principal.user.last_tenant_id,
         network_features=features,

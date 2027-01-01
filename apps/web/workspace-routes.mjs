@@ -12,8 +12,9 @@ import { join } from 'node:path';
  * the same paths to `app.ecomsbd.com`.
  */
 export function workspaceRoutes(root = process.cwd()) {
+  // A folder may stand in two groups (the Studio, and its first steps without the menu).
   return [
-    ...topFolders(join(root, 'app', '(app)')),
+    ...new Set(topFolders(join(root, 'app', '(app)'))),
     'sign-in',
     'reset-password',
     // WP-S4: the public site's role-based sign-up link.

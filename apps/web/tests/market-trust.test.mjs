@@ -80,7 +80,7 @@ test('the level page is a Studio section and the level-up notice opens it', () =
   assert.ok(STUDIO_SECTIONS.includes('level'));
   const routes = readFileSync(new URL('../lib/notifications.ts', import.meta.url), 'utf8');
   assert.match(routes, /market_studio_level: '\/studio\/level'/);
-  for (const page of ['../app/(app)/(studio)/studio/reviews/page.tsx', '../app/(app)/(seller)/creators/reviews/page.tsx']) {
+  for (const page of ['../app/(app)/(studio)/studio/reviews/page.tsx', '../components/seller/shop/Reviews.tsx']) {
     const source = readFileSync(new URL(page, import.meta.url), 'utf8');
     assert.match(source, /PendingReviews/, page);
   }
@@ -121,7 +121,7 @@ test('stars are read out as words and big enough to tap; tags never show their c
   assert.ok(!source.includes('/5`'), 'no "4/5" labels');
   // Marketplace V2: both profiles have one block, with the same rules.
   assert.match(view('components/market-v2/ShopProfile.tsx'), /<ReviewBlock key=/);
-  assert.match(view('app/(app)/(seller)/creators/profile/page.tsx'), /<ReviewBlock key=/);
+  assert.match(view('components/seller/creators/CreatorProfile.tsx'), /<ReviewBlock key=/);
   const block = view('components/market-v2/ReviewBlock.tsx');
   assert.match(block, /role="img" aria-label=\{t\('mv\.stars'/);
   assert.ok(!block.includes('/5`') && !/>\{tag\}</.test(block));

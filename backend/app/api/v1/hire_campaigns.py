@@ -669,7 +669,26 @@ async def opportunities(principal: CreatorViewer, bids: Bids) -> dict[str, Any]:
 
 @creator_router.get("/bids/mine", summary="My applications and bids")
 async def my_bids(principal: CreatorViewer, bids: Bids) -> dict[str, Any]:
-    return {"items": [await _bid_view(bids, row) for row in await bids.bids()]}
+    rows = await bids.bids()
+    with allow_cross_tenant("my bids: what each campaign is called"):
+        briefs = dict(
+            (
+                await bids.db.execute(
+                    sa.select(HireCampaign.id, HireCampaign.brief).where(
+                        HireCampaign.id.in_({row.campaign_id for row in rows})
+                    )
+                )
+            )
+            .tuples()
+            .all()
+        )
+    return {
+        "items": [
+            await _bid_view(bids, row)
+            | {"title": str((briefs.get(row.campaign_id) or {}).get("title") or "")}
+            for row in rows
+        ]
+    }
 
 
 @creator_router.get("/{campaign_id}", summary="A campaign's brief", dependencies=[CampaignsOn])

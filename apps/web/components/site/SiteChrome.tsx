@@ -3,11 +3,14 @@ import { preload } from 'react-dom';
 
 import { sitePageCode, type SiteConfig } from '@/lib/site-config';
 import { siteCopy, type SiteLocale } from '@/lib/site-copy';
+import { priceFacts } from '@/lib/site-price';
+import { renderedAt } from '@/lib/site-static';
 
 import { SiteBeacon } from './beacon';
 import { Footer } from './Footer';
 import { Header } from './Header';
-import { Motion } from './Motion';
+import { MEMBER_BOOT, Motion } from './Motion';
+import { PriceProvider } from './prices';
 import s from './site.module.css';
 import './fonts.css';
 
@@ -18,8 +21,6 @@ import './fonts.css';
  * `path` is the page's English path, so the switch lands on the same page in
  * the other language.
  */
-
-export { CREATOR_SIGNUP, SELLER_SIGNUP } from './links';
 
 /**
  * The hero's faces, Latin and Bengali (WP-S2): the headline weight and the
@@ -33,7 +34,7 @@ function preloadFonts(locale: SiteLocale) {
           '/fonts/noto-sans-bengali-700.v1.woff2',
           '/fonts/noto-sans-bengali-400.v1.woff2',
           '/fonts/reddit-sans-400.v1.woff2',
-          // S4: the Bangla headline's spaces and punctuation are Reddit Sans 800;
+          // S4: the Bangla headline's spaces and punctuation are Reddit Sans too;
           // without it the h1 painted again at ~1.5 s (LCP 3.2 s on mobile).
           '/fonts/reddit-sans-800.v1.woff2',
         ]
@@ -54,13 +55,18 @@ export function SiteShell({
 }) {
   preloadFonts(locale);
   return (
-    <div className={s.site} lang={locale} data-site="">
+    <div className={s.site} lang={locale} data-site="" suppressHydrationWarning>
+      <script dangerouslySetInnerHTML={{ __html: MEMBER_BOOT }} />
       <a className={s.skip} href="#main">
         {siteCopy[locale].common.skip}
       </a>
-      <Header locale={locale} config={config} path={path} />
-      <main id="main">{children}</main>
-      <Footer locale={locale} config={config} path={path} />
+      <Header locale={locale} path={path} />
+      <main id="main">
+        <PriceProvider locale={locale} facts={priceFacts(config)} at={renderedAt()}>
+          {children}
+        </PriceProvider>
+      </main>
+      <Footer locale={locale} config={config} />
       <SiteBeacon page={sitePageCode(path)} locale={locale} />
       <Motion />
     </div>

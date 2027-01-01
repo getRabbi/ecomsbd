@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
+import '../../core/api/api_error.dart';
 import 'commission.dart';
 
 /// V5 Creator Marketplace, Phase M1: the seller's deals and the creator's
@@ -199,18 +200,6 @@ class MarketCategory {
   final String nameBn;
 
   String name({required bool bangla}) => bangla ? nameBn : nameEn;
-}
-
-/// A category or niche by its name; words a shop typed itself stay as typed.
-String categoryText(
-  String value,
-  List<MarketCategory> categories, {
-  required bool bangla,
-}) {
-  for (final category in categories) {
-    if (category.slug == value) return category.name(bangla: bangla);
-  }
-  return value;
 }
 
 // -------------------------------------------------------------- creator ---
@@ -451,6 +440,20 @@ class MarketRepository {
   Future<CreatorProfile> profile() async =>
       CreatorProfile.fromJson(await _api.get('/market/creator/profile'));
 
+  /// Whether a name can be had: `free`, `taken`, `reserved` or `format`;
+  /// `unknown` when it could not be asked. Saving asks again.
+  Future<String> handleState(String handle) async {
+    try {
+      final json = await _api.get(
+        '/creators/handle',
+        query: <String, dynamic>{'name': handle},
+      );
+      return json['state'] as String? ?? 'unknown';
+    } on ApiError {
+      return 'unknown';
+    }
+  }
+
   Future<List<MarketCategory>> niches() async {
     final json = await _api.get('/market/creator/onboarding');
     return <MarketCategory>[
@@ -503,18 +506,6 @@ class MarketRepository {
 
 final marketRepositoryProvider = Provider<MarketRepository>((ref) {
   return MarketRepository(ref.watch(apiClientProvider));
-});
-
-final marketSettingsProvider = FutureProvider.autoDispose<MarketSettings>((
-  ref,
-) {
-  return ref.watch(marketRepositoryProvider).settings();
-});
-
-final marketListingsProvider = FutureProvider.autoDispose<List<MarketListing>>((
-  ref,
-) {
-  return ref.watch(marketRepositoryProvider).listings();
 });
 
 final marketCategoriesProvider =

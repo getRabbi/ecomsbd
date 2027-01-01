@@ -27,8 +27,7 @@ test('Q-7: every Studio and Seller page is on the menu or says where it belongs'
   assert.ok(all.length > 25, `found ${all.length} pages`);
   for (const { path, file } of all) {
     const text = src(file);
-    const tabbed = text.includes('<DealTabs'); // Deals' own tabs lead back to Deals.
-    assert.ok(menu.has(path) || parentOf(path) || tabbed || text.includes('redirect('), `${path}: no way back`);
+    assert.ok(menu.has(path) || parentOf(path) || text.includes('redirect('), `${path}: no way back`);
   }
 });
 
@@ -37,12 +36,12 @@ test('Q-7: a parent exists, and the menu highlights it or its own parent', () =>
   for (const path of ['/studio/level', '/studio/channels', '/studio/rate-card', '/studio/disputes', '/studio/deals', '/studio/hires/1', '/studio/reviews', '/creators/hires/1']) {
     const parent = parentOf(path);
     assert.ok(parent, path);
-    assert.equal(activeHref(navPath(path), menu), activeHref(navPath(parent.href), menu), path);
+    assert.equal(activeHref(navPath(path), menu), activeHref(navPath(parent.href.split('?')[0]), menu), path);
     assert.ok(named(parent.label), parent.label);
   }
   assert.equal(parentOf('/studio/level/').href, '/studio/profile');
   assert.equal(parentOf('/studio/deals/a-slug').href, '/studio/opportunities');
-  for (const path of ['/studio', '/studio/profile', '/home', '/creators/deals', '/orders', '/dashboard']) assert.equal(parentOf(path), null, path);
+  for (const path of ['/studio', '/studio/profile', '/home', '/creators/work', '/orders', '/dashboard']) assert.equal(parentOf(path), null, path);
 });
 
 test('Q-7: each tab of a Studio section is a page that shows those tabs', () => {
@@ -86,11 +85,9 @@ test('Q-7: the money steps open on real money, never on a fixed step', () => {
   assert.match(block, /\/studio\/earnings\?step=\$\{step\.key\}/);
 });
 
-test('Q-7: Seller Home asks for its picks at once and for the light Workstation figures', () => {
-  const home = src('app/(app)/(seller)/home/page.tsx');
-  // Marketplace V2: the matches come with Today, the creators with the matched feed.
-  assert.match(home, /known && browse \? '\/market\/today' : null/);
-  assert.match(home, /marketView \? feedPath\('home'\) : null/);
-  assert.match(src('components/market-v2/SellerHome.tsx'), /'\/analytics\/today'/);
-  assert.match(home, /me\?\.workstation_used === true && can\('money\.view'\) \? near\(<WorkstationToday \/>\)/);
+test('Q-7: Seller Home asks for its first screen at once and for the light Workstation figures', () => {
+  const home = src('components/seller/home/SellerHome.tsx');
+  assert.match(home, /asks \? '\/market\/seller-home' : null/);
+  assert.match(home, /'\/analytics\/today'/);
+  assert.match(home, /me\?\.workstation_used === true && can\('money\.view'\) \? \(\s*<WhenNear/);
 });

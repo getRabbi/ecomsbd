@@ -4,7 +4,7 @@ Brief: `docs/build/CREATOR_INTRO_PAYOUT_FEE_PROMPT.md` (a local file on the oper
 
 ## Now
 
-**W5, steps 1 and 2 are done (2026-12-29): main had not moved, the suites and the local walk passed. Next: step 3, the release. It waits for the operator's yes in chat.** All phases run on without a stop between them (operator, 2026-12-29); W5 still asks for a yes before production.
+**Released 2026-12-29 (W5, steps 1 to 4): main `0a313d4`, database `a84001`. The switch `creator_intro_enabled` is off and `payout_fee_bps` is 0. Next: step 5, the switch for one test creator and a real phone video. It waits for the operator's yes in chat.** All phases run on without a stop between them (operator, 2026-12-29); W5 still asks for a yes before production.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ Brief: `docs/build/CREATOR_INTRO_PAYOUT_FEE_PROMPT.md` (a local file on the oper
 | W2 | Intro video, web and phone | done | "intro+fee: W2 intro video on web and phone" |
 | W3 | Withdrawal fee, backend | done | "intro+fee: W3 withdrawal fee backend" |
 | W4 | Withdrawal fee, screens and words | done | "intro+fee: W4 withdrawal fee on the screens" |
-| W5 | Full suites, walk, release (the only merge) | suites and walk done, release waits for a yes | |
+| W5 | Full suites, walk, release (the only merge) | released; the switch waits for a yes | PR #219, main `0a313d4` |
 
 **Migrations:** the head on main is `a82001` (`20261231_0100_a82001_market_today.py`). No open PR adds one (checked #207, #211, #213, #217, #218). W1 chains from `a82001`, W3 from W1's. Look again in W5.
 
@@ -124,7 +124,8 @@ The brief's V1-V9 and M1-M9 are final. Working decisions, made where the brief l
 ## Operator actions
 
 - [x] Say in chat whether the brief may be committed to this public repo: yes, after W5 (W-D4).
-- [ ] Say yes in chat in W5: first the release, then the intro switch.
+- [x] Say yes in chat in W5 to the release (2026-12-29).
+- [ ] Say yes in chat to the intro switch: first one test creator, then everyone.
 - [ ] Update the Play Console "Data safety" form (photos and videos) before the next Android build. The phone part reaches people only with that build.
 - [ ] Have a lawyer read the changed fee sentence in the Terms.
 - [ ] On the day the fee begins, run one build of the public site, so its search descriptions name the rate too.
@@ -138,3 +139,4 @@ The brief's V1-V9 and M1-M9 are final. Working decisions, made where the brief l
 - 2026-12-29 · W3 · Migration a84001 (two columns, default 0). `payout_fee_bps` in the price book, left out of a stored body at 0. A repeated request is answered before the balance is read; the rail, the recon and "sent to you" use the net; a failed withdrawal gives all of it back. Creators alone get the notice. Tests: `test_market_money.py`, `test_pricing.py`, site, plans, notifications, migrations and perf files passed (7 skipped: PostgreSQL only); migration up, down, up on SQLite.
 - 2026-12-29 · W4 · Web: the balance card with its confirm step, the list of withdrawals, the admin field (a typed top-level number was dropped before: fixed), every sentence of the word table, terms and the creator terms draft marked for legal review. Phone: fee and "You receive" under the balance, the same words. Tests: web `npm test` 661, phone 110 in the seven touched files, tsc, eslint and the analyzer clean.
 - 2026-12-29 · W5 steps 1 and 2 · Main is still `250cfe5`, so there was nothing to merge; no open PR has a migration. Suites: backend on SQLite and PostgreSQL, Flutter and web in CI; the web app and the public site were built here. Walk on a local stack (EN and BN, 1440 and 360): a 64-second file is refused; upload, replace, watch, three reports hide it, staff keep it, staff remove it, the next one waits, the creator removes it. Withdrawals of ৳500.20 on the fake rail: at 0 all of it is sent in one click; at 2.5 % the fee is ৳12.51 and ৳487.69 is sent; a fee that changed while the page was open took nothing until the new sums were confirmed; the ledger balances. The site built with a fee names the rate everywhere. Fixed on the way: room around the withdrawal buttons. Seen and left: after a new price book is published, each API process may use the old one for up to a minute; the creator pays what the page showed. Pictures: `docs/design/intro-payout-fee/`.
+- 2026-12-29 · W5 steps 3 and 4 · **Released on the operator's yes, 09:30 to 09:42 UTC.** Order: backup (read back completely), migrations `a83001` and `a84001` by hand (the running build stayed ready, `ahead`), web `56a6db17` (rollback `a66ce3fa`), merge of PR #219 as main `0a313d4` (API and worker; rollback build `null-memory-7866`), public site `04c1cf97` (rollback `e721e5c5`). Checks: health 200 through the whole rollout and `at_head`; 74 of 74 addresses; no published price book holds `payout_fee_bps`; the switch has no row; the public settings only gained `payout_fee_bps` = 0; the fees, earn, terms and privacy pages answer as before. Watch of 10 minutes: 74 of 74 answers good, no error line of the API or the worker. Not checked on production: anything behind a sign-in, a real phone video (step 5).

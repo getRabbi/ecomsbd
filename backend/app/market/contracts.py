@@ -83,7 +83,14 @@ from app.market.links import (
 from app.market.listing_extras import is_requirement_rule, requirement_checks, unmet
 from app.market.masking import masked_note
 from app.market.models import ListingStatus, MarketListing, MarketListingTerms
-from app.market.terms import TermsAssessment, TermsChange, TermsV1, assess, check_bounds
+from app.market.terms import (
+    TermsAssessment,
+    TermsChange,
+    TermsV1,
+    assess,
+    check_bounds,
+    with_commission_of,
+)
 from app.promotions.engine import Deal, Promotions
 
 __all__ = [
@@ -868,6 +875,7 @@ class ContractService:
         await self.require_not_self(seller_tenant_id, creator_tenant_id)
         await self._require_no_contract(listing.id, creator_tenant_id)
         terms: TermsV1 | None = None
+        own = await self.listing_terms(listing)
         if terms_raw:
             try:
                 terms = TermsV1.model_validate(terms_raw)
@@ -877,6 +885,9 @@ class ContractService:
                     details={"field": "terms", "reason": "shape"},
                     message_bn="ডিলের শর্ত সঠিক নয়",
                 ) from exc
+            # As an offer in chat: the shop's private commission on the deal's other terms.
+            if own is not None:
+                terms = with_commission_of(own, terms)
             problems = check_bounds(
                 terms, price_paisa=listing.display_price_paisa, settings=self._settings
             )
@@ -886,7 +897,7 @@ class ContractService:
                     details={"field": "terms", "reason": problems[0], "problems": problems},
                     message_bn="ডিলের শর্ত মার্কেটপ্লেসের সীমার বাইরে",
                 )
-        elif await self.listing_terms(listing) is None:
+        elif own is None:
             raise _conflict(ErrorCode.MARKET_LISTING_NOT_ACTIVE, "no_terms")
         pending = await self._db.scalar(
             sa.select(MarketInvite.id).where(

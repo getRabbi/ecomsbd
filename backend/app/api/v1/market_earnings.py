@@ -1,6 +1,7 @@
 """Attribution and commission routes (V5 §7, Phase M3).
 
-* ``creator_router`` (CREATOR): the earnings summary, the creator-safe list of
+* ``creator_router`` (CREATOR): the earnings summary, the dashboard (chart, links and one
+  list of what happened: :mod:`app.commissions.dashboard`), the creator-safe list of
   attributed orders, claims.
 * ``seller_router`` (SELLER, ``market_enabled``): tag a creator on an order
   (``market.tag``), decide claims, the attribution line on an order, the shop's
@@ -25,6 +26,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import DbSession, Principal, SettingsDep, get_tenant_principal
 from app.api.v1.market import market_access
+from app.api.v1.market_deals import _listing_cards, _seller_names
 from app.attribution.codes import normalize_code
 from app.attribution.models import (
     AttributionStatus,
@@ -32,6 +34,7 @@ from app.attribution.models import (
     MarketOrderAttribution,
 )
 from app.attribution.service import AttributionService, active_codes, customer_discount_paisa
+from app.commissions import dashboard
 from app.commissions.models import (
     RELEASED_STATES,
     CommissionState,
@@ -45,6 +48,7 @@ from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 from app.hires.models import Hire, HireMilestone, MilestoneKind, MilestoneState
 from app.hires.tracking import hire_codes
+from app.market.contracts import ContractService
 from app.market.deal_models import MarketContract
 from app.market.models import MarketListing
 from app.market.terms import TermsV1
@@ -268,6 +272,85 @@ async def _money_side(db: DbSession, settings: SettingsDep, creator: uuid.UUID) 
         "settlement_mode": "ESCROW",
         "balance": await EscrowService(db, settings).creator_view(creator),
     }
+
+
+Period = Annotated[dashboard.Range, Query(alias="range")]
+
+
+def _named(card: dict[str, Any] | None) -> dict[str, Any]:
+    """A listing's title and picture, as a line of the dashboard shows them."""
+    images = (card or {}).get("image_urls") or []
+    return {
+        "title_en": (card or {}).get("title_en"),
+        "title_bn": (card or {}).get("title_bn"),
+        "image_url": images[0] if images else None,
+    }
+
+
+@creator_router.get("/earnings/series", summary="Earned per day, week or month")
+async def earnings_series(
+    principal: Viewer,
+    db: DbSession,
+    settings: SettingsDep,
+    period: Period = dashboard.Range.MONTH,
+) -> dict[str, Any]:
+    view = await dashboard.series(db, principal.require_tenant(), period)
+    cards = await _listing_cards(db, settings, {row["listing_id"] for row in view["top_links"]})
+    for row in view["top_links"]:
+        row |= _named(cards.get(row["listing_id"]))
+    return view
+
+
+@creator_router.get("/earnings/links", summary="What each of your links brought")
+async def earnings_links(
+    principal: Viewer,
+    db: DbSession,
+    settings: SettingsDep,
+    period: Period = dashboard.Range.MONTH,
+) -> dict[str, Any]:
+    view = await dashboard.links(db, settings, principal.require_tenant(), period)
+    items = view["items"]
+    ids = [row["contract_id"] for row in items]
+    contracts = ContractService(db, settings)
+    links, codes = await contracts.links_of(ids), await contracts.promo_codes_of(ids)
+    cards = await _listing_cards(db, settings, {row["listing_id"] for row in items})
+    shops = await _seller_names(db, {row["seller_tenant_id"] for row in items})
+    for row in items:
+        live = next((x for x in links.get(row["contract_id"], []) if x.disabled_at is None), None)
+        code = codes.get(row["contract_id"])
+        row |= {
+            **_named(cards.get(row["listing_id"])),
+            "seller_name": shops.get(row.pop("seller_tenant_id"), ""),
+            "path": f"/go/{live.code}" if live is not None else None,
+            "code": code.code if code is not None and code.disabled_at is None else None,
+        }
+    return view
+
+
+@creator_router.get("/earnings/activity", summary="Everything that moved your money, newest first")
+async def earnings_activity(
+    principal: Viewer,
+    db: DbSession,
+    settings: SettingsDep,
+    cursor: str | None = Query(default=None, max_length=80),
+) -> dict[str, Any]:
+    view = await dashboard.activity(db, principal.require_tenant(), cursor)
+    items = view["items"]
+    cards = await _listing_cards(
+        db, settings, {row["listing_id"] for row in items if row.get("listing_id")}
+    )
+    shops = await _seller_names(
+        db, {row["seller_tenant_id"] for row in items if row.get("seller_tenant_id")}
+    )
+    for row in items:
+        if row["kind"] in (dashboard.ActivityKind.COMMISSION, dashboard.ActivityKind.RETURNED):
+            row["state"] = _BUCKET[CommissionState(row["state"])]
+        title = row.pop("title", None)
+        name = _named(cards.get(row.pop("listing_id", None)))
+        if title:
+            name |= {"title_en": title, "title_bn": title}
+        row |= {**name, "seller_name": shops.get(row.pop("seller_tenant_id", None))}
+    return view
 
 
 @creator_router.get("/attributions", summary="Orders that count for you (no customer details)")

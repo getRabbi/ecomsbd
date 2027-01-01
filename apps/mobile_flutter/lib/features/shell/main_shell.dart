@@ -8,7 +8,10 @@ import '../../data/analytics/analytics_providers.dart';
 import '../../data/auth/auth_models.dart';
 import '../../data/chat_orders/chat_orders.dart';
 import '../../data/commerce/list_controllers.dart';
+import '../../data/market/market_v2_api.dart' show sellerCountsProvider;
+import '../../data/network/features.dart' show shopAccess;
 import '../../data/notifications/push_registration.dart';
+import '../../data/seller/home.dart' show tabCounts;
 import '../../design/components/navigation.dart';
 import '../../design/components/pills.dart';
 import '../../design/components/surfaces.dart';
@@ -17,24 +20,32 @@ import '../../l10n/app_strings.dart';
 import '../creator_studio/studio_tab.dart';
 import '../home/home_screen.dart';
 import '../inbox/inbox_screen.dart';
-import '../market_seller/creators_tab.dart';
-import '../market_seller/seller_deals_screens.dart';
+import '../hire/hire_page.dart' show HirePage;
+import '../market_deals/deal_inbox.dart' show DealInboxList;
+import '../market_v2/mv_ui.dart' show MvSide, MvSideScope;
 import '../menu/more_screen.dart';
-import '../menu/network_more_screen.dart';
 import '../money/money_screen.dart';
-import '../network/seller_phone_home.dart';
 import '../notifications/notification_centre_screen.dart';
 import '../orders/orders_screen.dart';
 import '../search/search_screen.dart';
+import '../seller/chats_screen.dart';
+import '../seller/creators_tab.dart';
+import '../seller/home_tab.dart';
+import '../seller/orders_tab.dart';
+import '../seller/payments_tab.dart';
+import '../seller/seller_bars.dart';
+import '../seller/seller_go.dart';
+import '../seller/seller_ui.dart';
+import '../seller/work_tab.dart';
 import '../shared/responsive.dart';
 import '../splash/splash_screen.dart';
 import 'shell_tabs.dart';
 
 /// The signed-in shell (network-first P7).
 ///
-/// A shop lands in the creator network: Home · Creators · Deals · Messages ·
-/// More. Its Workstation (orders, COD, stock) is its own area, opened from
-/// the top bar or More, with the business tabs Home · Orders · Inbox · Money ·
+/// A shop lands in the creator network: Home · Creators · Work · Orders ·
+/// Payments. Its Workstation (orders, COD, stock) is its own area, opened from
+/// the shop page, with the business tabs Home · Orders · Inbox · Money ·
 /// More and "← Network" to come back (D2). A creator workspace has its Studio
 /// tabs. Until the profile is known the splash stays up, so a creator never
 /// sees a shop's tabs for a frame.
@@ -125,8 +136,18 @@ class MainShellState extends ConsumerState<MainShell> {
   void _openWorkstation([ShellTab tab = MainDestination.home]) =>
       _enter(ShellArea.workstation, tab);
 
-  void _openNetwork([ShellTab tab = MainDestination.home]) =>
+  void _openNetwork([ShellTab tab = SellerDestination.home]) =>
       _enter(ShellArea.network, tab);
+
+  /// A tab of the shop, on one of its parts (`payments:bills`).
+  void _openSeller(
+    SellerDestination tab,
+    StateProvider<String?> part,
+    List<String> name,
+  ) {
+    if (name.length > 1) ref.read(part.notifier).state = name[1];
+    _openNetwork(tab);
+  }
 
   void _openSearch() {
     Navigator.of(
@@ -140,6 +161,34 @@ class MainShellState extends ConsumerState<MainShell> {
   /// e.g. `orders:confirmed` for orders waiting for a courier booking.
   void _navigateByName(String name) {
     final parts = name.split(':');
+    if (_isShop) {
+      switch (parts.first) {
+        case 'home':
+          return _area == ShellArea.workstation
+              ? _select(MainDestination.home)
+              : _openNetwork();
+        case 'network':
+          return _openNetwork();
+        case 'creators':
+          return _openNetwork(SellerDestination.creators);
+        case 'work' || 'deals':
+          return _openSeller(SellerDestination.work, workPartProvider, parts);
+        case 'sellerOrders':
+          return _openSeller(
+            SellerDestination.orders,
+            orderStepProvider,
+            parts,
+          );
+        case 'payments':
+          return _openSeller(
+            SellerDestination.payments,
+            payPartProvider,
+            parts,
+          );
+        case 'messages':
+          return unawaited(openSeller<void>(context, const ChatsScreen()));
+      }
+    }
     switch (parts.first) {
       case 'orders':
         if (parts.length > 1) {
@@ -163,14 +212,6 @@ class MainShellState extends ConsumerState<MainShell> {
         );
       case 'workstation':
         _openWorkstation();
-      case 'network':
-        _openNetwork();
-      case 'creators':
-        _openNetwork(MarketDestination.creators);
-      case 'deals':
-        _openNetwork(MarketDestination.deals);
-      case 'messages':
-        _openNetwork(MarketDestination.messages);
       case 'opportunities':
         _select(MarketDestination.opportunities);
       case 'work':
@@ -207,13 +248,11 @@ class MainShellState extends ConsumerState<MainShell> {
       };
     }
     return switch (tab) {
-      MainDestination.home => SellerPhoneHome(onNavigate: _navigateByName),
-      MarketDestination.creators => const CreatorsTab(),
-      MarketDestination.deals => const CreatorsTab(
-        section: CreatorsSection.deals,
-      ),
-      MarketDestination.messages => const SellerMessagesTab(),
-      MainDestination.more => NetworkMoreScreen(onNavigate: _navigateByName),
+      SellerDestination.home => SellerHomeTab(onNavigate: _navigateByName),
+      SellerDestination.creators => const SellerCreatorsTab(),
+      SellerDestination.work => SellerWorkTab(onNavigate: _navigateByName),
+      SellerDestination.orders => SellerOrdersTab(onNavigate: _navigateByName),
+      SellerDestination.payments => const SellerPaymentsTab(),
       _ => const SizedBox.shrink(),
     };
   }
@@ -225,6 +264,7 @@ class MainShellState extends ConsumerState<MainShell> {
     // workspace this is.
     if (profile == null) return const SplashScreen();
     final shop = profile.activeTenant?.kind != WorkspaceKind.creator;
+    readsAsShop = shop;
     final tabs = shellTabsFor(profile, area: shop ? _area : ShellArea.network);
     // A workspace switch can take the current tab away: land on the first.
     if (!tabs.contains(_current)) {
@@ -233,11 +273,43 @@ class MainShellState extends ConsumerState<MainShell> {
     _opened.add(_current);
     final current = _current;
     final workstation = shop && _area == ShellArea.workstation;
+    // A page above the shell asked for one of its tabs.
+    ref.listen(shellGoProvider, (_, name) {
+      if (name == null) return;
+      ref.read(shellGoProvider.notifier).state = null;
+      _navigateByName(name);
+    });
+    final body = IndexedStack(
+      index: tabs.indexOf(current),
+      children: <Widget>[
+        for (final tab in tabs)
+          KeyedSubtree(
+            key: ValueKey<String>('${_area.name}-$tab'),
+            child: _tabBody(tab, shop: shop),
+          ),
+      ],
+    );
+    if (shop && !workstation) return _sellerShell(context, profile, body);
 
     final List<Widget> actions;
     if (!shop) {
-      actions = const <Widget>[];
-    } else if (workstation) {
+      actions = <Widget>[
+        GlassIconButton(
+          key: const ValueKey<String>('studio-chats'),
+          icon: Icons.forum_outlined,
+          tooltip: context.tr('net.messages'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) => HirePage(
+                title: context.tr('net.messages'),
+                children: const <Widget>[DealInboxList()],
+              ),
+            ),
+          ),
+        ),
+        _notifications(context),
+      ];
+    } else {
       actions = <Widget>[
         GlassIconButton(
           icon: Icons.add_rounded,
@@ -248,18 +320,6 @@ class MainShellState extends ConsumerState<MainShell> {
           icon: Icons.search_rounded,
           tooltip: context.tr('nav.searchTooltip'),
           onPressed: _openSearch,
-        ),
-        _notifications(context),
-      ];
-    } else {
-      actions = <Widget>[
-        GlassIconButton(
-          key: const ValueKey<String>('open-workstation'),
-          icon: Icons.storefront_rounded,
-          tooltip: context.tr(
-            profile.workstationUsed ? 'np.workstation' : 'np.setUpWorkstation',
-          ),
-          onPressed: _openWorkstation,
         ),
         _notifications(context),
       ];
@@ -288,16 +348,35 @@ class MainShellState extends ConsumerState<MainShell> {
         destinations: tabs,
         onSelected: _select,
       ),
-      child: ContentWidthLimit(
-        child: IndexedStack(
-          index: tabs.indexOf(current),
-          children: <Widget>[
-            for (final tab in tabs)
-              KeyedSubtree(
-                key: ValueKey<String>('${_area.name}-$tab'),
-                child: _tabBody(tab, shop: shop),
-              ),
-          ],
+      child: ContentWidthLimit(child: body),
+    );
+  }
+
+  /// The shop's own frame: what waits is counted on the tabs and on Messages.
+  Widget _sellerShell(
+    BuildContext context,
+    AccountProfile profile,
+    Widget body,
+  ) {
+    final counts = shopAccess(profile).deals
+        ? ref.watch(sellerCountsProvider).valueOrNull
+        : null;
+    return MvSideScope(
+      side: MvSide.seller,
+      child: Scaffold(
+        backgroundColor: slGround,
+        appBar: SellerTopBar(
+          title: _current.labelIn(context),
+          bell: _notifications(context),
+          messages: tabCounts(counts).messages,
+          onMessages: () => _navigateByName('messages'),
+          onShop: () => openShop(context),
+        ),
+        body: ContentWidthLimit(child: body),
+        bottomNavigationBar: SellerBottomBar(
+          current: _current,
+          counts: counts,
+          onSelected: _select,
         ),
       ),
     );

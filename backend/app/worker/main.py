@@ -49,7 +49,7 @@ from app.couriers.jobs import (
 )
 from app.couriers.live_verification import record_courier_live_verifications
 from app.creator_profiles.growth import creator_growth_nightly
-from app.creator_profiles.jobs import portfolio_sync
+from app.creator_profiles.jobs import portfolio_sync, social_sync
 from app.credits.jobs import ad_bonus_monthly
 from app.db.session import dispose_engine, get_engine
 from app.db.tenancy import install_tenancy_guards
@@ -80,8 +80,10 @@ from app.market.today import market_today_cleanup
 from app.market.video import market_video_cleanup
 from app.market_ledger.escrow import market_ledger_recon
 from app.market_ledger.fees import market_fee_invoices_monthly
+from app.market_ledger.payout_desk import market_payout_watch
 from app.market_ledger.service import market_ledger_invariants
 from app.market_ledger.statements import market_statements_daily, market_statements_weekly
+from app.market_ledger.withdraw_again import market_withdraw_again
 from app.messaging.campaign_jobs import run_campaigns
 from app.messaging.jobs import dispatch_messages
 from app.metrics.jobs import metrics_integrity, metrics_retention, metrics_snapshot
@@ -148,6 +150,10 @@ def _redis_settings() -> RedisSettings:
 
 #: The daily smart-alert scan over every shop (launch run 13 D2 follow-up).
 SCAN_ALERTS_TIMEOUT_S = 1800
+
+#: The nightly projection rebuild walks every live deal and creator page one by one, a few
+#: seconds each with the database an ocean away: near the 120 s default with 32 rows.
+PROJECTION_SYNC_TIMEOUT_S = 1200
 
 
 class WorkerSettings:
@@ -288,7 +294,7 @@ class WorkerSettings:
         # halfway is a bug to look at rather than a thing to retry forever.
         cron(sweep_stuck_imports, minute={23}),
         # V5 WP-M1.4: public market projections rebuilt from source, 02:15 Dhaka.
-        cron(market_projection_sync, hour={20}, minute=15),
+        cron(market_projection_sync, hour={20}, minute=15, timeout=PROJECTION_SYNC_TIMEOUT_S),
         # V5 WP-M2.3: /go clicks older than 90 days, 04:45 Dhaka (spec §8).
         cron(market_retention_prune, hour={22}, minute=45),
         # Listing videos uploaded and never confirmed for a day, 04:55 Dhaka.
@@ -311,6 +317,10 @@ class WorkerSettings:
         cron(market_ledger_invariants, hour={22}, minute=30),
         # V5 WP-M4.3: rail statement vs ledger (ESCROW only), 06:00 Dhaka.
         cron(market_ledger_recon, hour={0}, minute=0),
+        # Withdrawals sent by hand: one that waits over a day, an account too low. Hourly.
+        cron(market_payout_watch, minute={13}),
+        # "You can withdraw again": 10:05, 14:05 and 18:05 Dhaka, once per paid withdrawal.
+        cron(market_withdraw_again, hour={4, 8, 12}, minute=5),
         # V5 WP-M4.4: disputes past their 72 h response window go to mediation.
         cron(market_disputes_sla, minute={53}),
         # V5 WP-M6.4: sponsored offers past 14 days, posts past due, posts the
@@ -352,6 +362,8 @@ class WorkerSettings:
         cron(social_token_refresh, minute={41}, timeout=300),
         # V6: recent items and stats of proven channels: 01:30 Dhaka.
         cron(portfolio_sync, hour={19}, minute=30, timeout=1200),
+        # Connected accounts: followers, likes and the newest posts: hourly, off the night's run.
+        cron(social_sync, minute={13}, timeout=1200),
         # V6: API readings of published posts (live checks run in hires_sla): every 30 minutes.
         cron(metrics_snapshot, minute={11, 41}, timeout=600),
         # TikTok: the numbers of followed videos, for the screens only: every 5 minutes.

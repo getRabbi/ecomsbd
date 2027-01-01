@@ -18,14 +18,17 @@ test('P2 #1: the flow cards move in without dimming their text', () => {
 });
 
 test('P2 #3: Deals and My deals show a placeholder, not a blank area, while loading', () => {
-  assert.match(read('app/(app)/(seller)/creators/deals/page.tsx'), /listings\.loading \? \(\s*<Card>\s*<LoadingBlock/);
-  assert.match(read('app/(app)/(studio)/studio/deals/page.tsx'), /contracts\.loading \? \(\s*<Card>\s*<LoadingBlock/);
+  assert.match(read('components/seller/work/Products.tsx'), /if \(!listings\.data\) return <Holding height/);
+  // My deals are a tab of My work now: a place of the same height until the list answers.
+  const work = read('components/studio/WorkPage.tsx');
+  assert.match(work, /answers\.some\(waits\)\) return <Holding/);
+  assert.match(work, /<Tab answers=\{\[contracts\]\}/);
 });
 
-test('P2 #4: a creator profile without a handle keeps its heading and a way on', () => {
-  const page = read('app/(app)/(seller)/creators/profile/page.tsx');
-  const empty = page.slice(page.indexOf('if (!handle) {'), page.indexOf('const creator = answer.data;'));
-  assert.match(empty, /<PageHeader title=\{t\('nav\.exploreCreators'\)\} \/>/);
+test('P2 #4: a creator page without a handle keeps its heading and a way on', () => {
+  const page = read('components/seller/creators/CreatorProfile.tsx');
+  const empty = page.slice(page.indexOf('if (!handle)'), page.indexOf('if (!handle)') + 700);
+  assert.match(empty, /<PageHeader/);
   assert.match(empty, /href="\/creators\/explore"/);
 });
 

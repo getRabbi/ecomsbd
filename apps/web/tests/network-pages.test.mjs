@@ -2,21 +2,19 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import { DUE_STATES, HISTORY_STATES, PAY_METHODS, paidLine, paidRef } from '../lib/market-money.ts';
+import { PAY_METHODS, paidLine, paidRef } from '../lib/market-money.ts';
 
 /** Round 2 F4: the Network pages that did not work yet (D6–D10, SPEC.md). */
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
-test('Payments: Due now · History · Fees · Disputes; due is what the shop still pays', async () => {
-  const page = await read('../app/(app)/(seller)/creators/money/page.tsx');
-  for (const key of ['due', 'history', 'fees', 'disputes']) assert.match(page, new RegExp(`key: '${key}', label: 'pay\\.tab\\.${key}'`));
-  assert.match(page, /states=\{DUE_STATES\}[\s\S]*expanded/);
-  assert.match(page, /states=\{HISTORY_STATES\}/);
-  assert.match(page, /<FeeInvoicesCard \/>/);
-  assert.match(page, /<DisputesView/);
-  assert.deepEqual([...DUE_STATES], ['OPEN', 'OVERDUE']);
-  assert.deepEqual([...HISTORY_STATES], ['PAID_MARKED', 'SETTLED', 'DISPUTED']);
+test('Payments: to pay, all payments, EcomsBD bills; "not received" stands in the page', async () => {
+  const page = await read('../components/seller/money/SellerMoney.tsx');
+  assert.match(page, /'\/market\/seller-payments'/);
+  assert.match(page, /<PaidAll /);
+  assert.match(page, /<Bills fee=/);
+  assert.match(page, /<Disputes/);
+  assert.match(page, /data-testid="payments-cod-line"/);
 });
 
 test('"Mark as paid" asks how and the reference, and both fit the 40-character TrxID', async () => {
@@ -30,59 +28,57 @@ test('"Mark as paid" asks how and the reference, and both fit the 40-character T
   assert.equal(paidLine('Cash'), 'Cash');
   assert.equal(paidLine('8N7A2X'), 'TrxID: 8N7A2X');
   assert.equal(paidLine('BKASH8N7A2X'), 'TrxID: BKASH8N7A2X');
-  const views = await read('../components/market/MoneyViews.tsx');
-  assert.match(views, /data-testid="statement-pay-method"/);
-  assert.match(views, /disabled=\{busy \|\| !method\}/);
-  assert.match(views, /trx_ref: paidRef\(method, trx\)/);
+  const form = await read('../components/seller/money/PayForm.tsx');
+  assert.match(form, /data-testid="pay-method"/);
+  assert.match(form, /onSend\(paidRef\(method, /);
+  assert.match(await read('../components/seller/money/PayPanel.tsx'), /mark-paid`[^\n]+\{ trx_ref: reference \}/);
   const api = await read('../../../backend/app/api/v1/market_money.py');
   assert.match(api, /trx_ref: str \| None = Field\(default=None, max_length=40\)/);
 });
 
-test('Messages: one two-pane inbox for Network and Studio, with the deal or hire context', async () => {
-  const inbox = await read('../components/market/DealInbox.tsx');
-  assert.match(inbox, /className="inbox" data-open=/);
-  assert.match(inbox, /className="inbox__list card"/);
-  assert.match(inbox, /className="inbox__pane"/);
-  assert.match(inbox, /data-testid="inbox-context"/);
-  assert.match(inbox, /`\$\{seller \? '\/creators\/hires' : '\/studio\/hires'\}\/\$\{thread\.hire_id\}`/);
-  assert.match(inbox, /data-unread=\{thread\.unread > 0\}/);
-  assert.match(inbox, /const deal = !data\?\.thread\.hire_id;/);
-  assert.match(inbox, /t\(seller \? 'inbox\.emptySeller' : 'inbox\.emptyCreator'\)/);
-  for (const page of ['../app/(app)/(seller)/creators/inbox/page.tsx', '../app/(app)/(studio)/studio/inbox/page.tsx']) {
-    assert.match(await read(page), /<DealInbox base=/);
-  }
+test('Messages: the list and the talk side by side; on a phone one of them', async () => {
+  const studio = await read('../components/market/DealInbox.tsx');
+  assert.match(studio, /className="inbox" data-open=/);
+  assert.match(studio, /className="inbox__list card"/);
+  assert.match(studio, /className="inbox__pane"/);
+  assert.match(studio, /<ChatHead thread=/);
+  assert.match(studio, /data-unread=\{thread\.unread > 0\}/);
+  assert.match(studio, /const deal = !data\?\.thread\.hire_id;/);
+  assert.match(await read('../app/(app)/(studio)/studio/inbox/page.tsx'), /<DealInbox \/>/);
   const css = await read('../app/globals.css');
   assert.match(css, /\.inbox\[data-open='true'\] \.inbox__list,\n  \.inbox\[data-open='false'\] \.inbox__pane \{\n    display: none;/);
+  // The shop's own: what the two work on stands above the talk.
+  assert.match(await read('../app/(app)/(seller)/creators/inbox/page.tsx'), /<SellerMessages \/>/);
+  const seller = await read('../components/seller/messages/SellerMessages.tsx');
+  assert.match(seller, /sl-chats" data-open=/);
+  assert.match(seller, /data-testid="chat-work"/);
+  assert.match(seller, /`\/creators\/hires\/\$\{job\.id\}`/);
+  assert.match(seller, /data && !data\.thread\.hire_id \?/);
 });
 
-test('Campaigns and Hires: useful empty states and a way to start; Payments has its own gate copy', async () => {
-  const hires = await read('../components/hire/HireList.tsx');
-  assert.match(hires, /hires\.emptySeller/);
-  assert.match(hires, /href="\/creators\/campaigns\/new"/);
-  assert.match(await read('../app/(app)/(seller)/creators/hires/page.tsx'), /data-testid="hires-find"/);
-  assert.match(await read('../app/(app)/(seller)/creators/campaigns/page.tsx'), /campaigns\.emptyHint/);
+test('Jobs: useful empty states and a way to start; Payments has its own gate copy', async () => {
+  assert.match(await read('../components/seller/work/Jobs.tsx'), /<Nothing title=/);
   const layout = await read('../app/(app)/(seller)/creators/layout.tsx');
-  assert.match(layout, /path\.startsWith\('\/creators\/money'\) \|\| path\.startsWith\('\/creators\/disputes'\)\) return \{ screen: 'payments'/);
-  assert.match(layout, /path\.startsWith\('\/creators\/settings'\)/);
+  assert.match(layout, /path\.startsWith\('\/creators\/money'\)\) return 'payments'/);
   assert.match(await read('../components/network/Access.tsx'), /payments: \{ page: 'nav\.payments'/);
 });
 
-test('Deals header: "Add an order with a creator code" + "Post a deal"; the link opens the form', async () => {
-  const deals = await read('../app/(app)/(seller)/creators/deals/page.tsx');
-  assert.match(deals, /href="\/creators\/deals\?tab=orders&add=1" data-testid="deals-add-order"/);
-  const orders = await read('../components/network/CreatorOrders.tsx');
-  assert.match(orders, /useSearchParams\(\)\?\.get\('add'\) === '1'/);
-  assert.match(orders, /router\.replace\('\/creators\/deals\?tab=orders'/);
+test('Orders: "Add an order" opens the form', async () => {
+  const orders = await read('../components/seller/orders/SellerOrders.tsx');
+  assert.match(orders, /data-testid="orders-add"/);
+  assert.match(await read('../components/seller/orders/Panels.tsx'), /creator_code: form\.code\.trim\(\)/);
 });
 
-test('Shop profile suggests the network categories; the Studio Brands page shows the profile', async () => {
+test('The shop page offers the network categories; the Studio Brands page shows the profile', async () => {
   const profile = await read('../app/(app)/(seller)/creators/shop-profile/page.tsx');
-  assert.match(profile, /<option key=\{item\.slug\} value=\{item\.slug\}>/);
-  assert.match(profile, /useApi<[^>]+>\('\/market\/categories'\)/);
+  const part = await read('../components/seller/shop/EditPart.tsx');
+  assert.match(part, /<option key=\{item\.slug\} value=\{item\.slug\}>/);
+  assert.match(part, /useApi<[^>]+>\('\/market\/categories'\)/);
   const brands = await read('../app/(app)/(studio)/studio/brands/page.tsx');
   assert.match(brands, /brand\.logo_url/);
   assert.match(brands, /<ShopProfile shop=/);
   // Marketplace V2: the shop looks at the same page, from its own read.
-  assert.match(profile, /useApi<ShopPage>\('\/network\/my-shop'\)/);
+  assert.match(profile, /useApi<PublicShop>\('\/network\/my-shop'\)/);
+  assert.match(await read('../components/seller/shop/ShopPage.tsx'), /<ShopProfile shop=\{shop\.data\} preview card \/>/);
   assert.match(profile, /<ShopProfile shop=\{shop\.data\} preview \/>/);
 });

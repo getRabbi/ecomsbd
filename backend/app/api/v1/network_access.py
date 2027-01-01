@@ -53,7 +53,7 @@ from app.db.tenancy import allow_cross_tenant
 from app.market.deal_models import Party
 from app.market.images import image_urls
 from app.market.models import MarketPublicCreator
-from app.market.visibility import test_creator_ids
+from app.market.visibility import shown_to_shops, test_creator_ids
 from app.network.service import (
     INVITE_PANEL_BELOW,
     browse_open,
@@ -94,14 +94,22 @@ def _can_view(principal: Principal) -> bool:
     return principal.can(Permission.MARKET_VIEW) or principal.can(Permission.HIRE_MANAGE)
 
 
-async def seller_browse(
-    principal: Annotated[Principal, Depends(get_tenant_principal)], db: DbSession
+async def shop_member(
+    principal: Annotated[Principal, Depends(get_tenant_principal)],
 ) -> Principal:
-    """A shop member who may view the network; no approval needed."""
+    """A shop member who may view the network. Enough for the shop's own page, which stays
+    readable while browsing creators is turned off."""
     if principal.tenant_kind not in (None, str(TenantKind.SELLER)):
         raise ForbiddenError(code=ErrorCode.MARKET_WRONG_WORKSPACE)
     if not _can_view(principal):
         raise ForbiddenError("Your role does not allow market.view")
+    return principal
+
+
+async def seller_browse(
+    principal: Annotated[Principal, Depends(shop_member)], db: DbSession
+) -> Principal:
+    """The same, while browsing is open; no approval needed."""
     if not await browse_open(db):
         raise ForbiddenError(code=ErrorCode.HIRE_DISABLED)
     return principal
@@ -126,7 +134,7 @@ async def network_viewer(
     reporting what it showed (``POST /hire/events``) needs none either."""
     if principal.tenant_kind == str(TenantKind.CREATOR):
         return await creator_browse(principal, db)
-    return await seller_browse(principal, db)
+    return await seller_browse(await shop_member(principal), db)
 
 
 SellerBrowse = Annotated[Principal, Depends(seller_browse)]
@@ -285,6 +293,16 @@ async def creator_profile(
     answer["videos"] = list(row.videos or [])
     # From the first review, for signed-in shops; the public page waits for 5.
     answer |= {"rating_avg": rating_avg, "reviews": reviews}
+    # Seller final: what their work measured, and what they and this shop did together.
+    from app.creator_profiles.proof import proof_view
+    from app.market.together import open_job, results
+
+    answer |= proof_view(row.proof, row.hire_record)
+    who = await _whose(db, row)
+    shop = principal.require_tenant()
+    mine = await results(db, shop, [who]) if who is not None else {}
+    answer["with_you"] = mine.get(who) if who is not None else None
+    answer["job"] = await open_job(db, shop, who) if who is not None else None
     # A test creator's page stays closed to the public site. Only a signed-in test shop gets
     # this far with one, and its screen must not offer a link that opens nothing (QA-11).
     answer["public_page"] = not (
@@ -355,21 +373,26 @@ async def _reviews_limit(principal: Principal) -> None:
         raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
 
 
+async def _whose(db: DbSession, row: MarketPublicCreator) -> uuid.UUID | None:
+    from app.creators.models import CreatorProfile
+
+    with allow_cross_tenant("network: whose public creator row this is"):
+        found: uuid.UUID | None = await db.scalar(
+            sa.select(CreatorProfile.tenant_id).where(CreatorProfile.id == row.id)
+        )
+    return found
+
+
 @router.get("/creators/{handle}/reviews", summary="What shops say about a creator")
 async def creator_reviews(
     handle: str, principal: SellerBrowse, db: DbSession, cursor: Cursor = None
 ) -> dict[str, Any]:
-    from app.creators.models import CreatorProfile
-
     await _reviews_limit(principal)
     stmt = await _public_rows(db, principal)
     row = await db.scalar(stmt.where(MarketPublicCreator.handle == normalize_handle(handle)))
     if row is None:
         raise NotFoundError("Creator not found")
-    with allow_cross_tenant("network: whose public creator row this is"):
-        tenant_id = await db.scalar(
-            sa.select(CreatorProfile.tenant_id).where(CreatorProfile.id == row.id)
-        )
+    tenant_id = await _whose(db, row)
     if tenant_id is None:
         raise NotFoundError("Creator not found")
     return await _reviews_page(db, principal, Party.CREATOR, tenant_id, cursor)
@@ -377,7 +400,7 @@ async def creator_reviews(
 
 @router.get("/founding", summary="Founding creators and the approved count")
 async def founding(principal: SellerBrowse, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
-    stmt = with_numbers(await _public_rows(db, principal))
+    stmt = with_numbers((await _public_rows(db, principal)).where(shown_to_shops()))
     with allow_cross_tenant("network: public creator rows and their review numbers"):
         rows = (await db.execute(stmt.order_by(MarketPublicCreator.created_at).limit(200))).all()
     shown = [r for r in rows if r[0].availability]
@@ -532,7 +555,9 @@ async def brand(
 
 
 @router.get("/my-shop", summary="My shop as creators see it (shops)")
-async def my_shop(principal: SellerBrowse, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+async def my_shop(
+    principal: Annotated[Principal, Depends(shop_member)], db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
     """The same answer as a creator's, for the caller's own shop only and before it is
     verified too."""
     tenant = await db.get(Tenant, principal.require_tenant())

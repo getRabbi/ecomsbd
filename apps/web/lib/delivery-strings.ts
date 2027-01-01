@@ -1,6 +1,5 @@
 /** Shop delivery rules settings copy (V4 WP0.4). Same meaning as the phone's `dr.*` strings. */
 export const deliveryEn = {
-  'nav.deliveryRules': 'Delivery rules',
   'dr.subtitle': 'Delivery charges, COD and call defaults for your shop.',
   'dr.notEnabled': 'Delivery rules are not turned on for your shop yet.',
   'dr.defaultsNote': 'You have not saved delivery rules yet. These are the defaults.',
@@ -31,7 +30,6 @@ export const deliveryEn = {
 } as const;
 
 export const deliveryBn: Record<keyof typeof deliveryEn, string> = {
-  'nav.deliveryRules': 'ডেলিভারি নিয়ম',
   'dr.subtitle': 'আপনার শপের ডেলিভারি চার্জ, COD ও কলের ডিফল্ট।',
   'dr.notEnabled': 'আপনার শপে ডেলিভারি নিয়ম এখনো চালু হয়নি।',
   'dr.defaultsNote': 'আপনি এখনো ডেলিভারি নিয়ম সেভ করেননি। এগুলো ডিফল্ট মান।',

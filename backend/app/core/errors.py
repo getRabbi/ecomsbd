@@ -197,6 +197,10 @@ class ErrorCode(StrEnum):
     MARKET_KYC_REQUIRED = "MARKET_KYC_REQUIRED"
     #: WP-M4.3/M4.5: set where you receive money first.
     MARKET_RECEIVE_METHOD_REQUIRED = "MARKET_RECEIVE_METHOD_REQUIRED"
+    #: The last withdrawal was less than N days ago (``details.next_payout_at``).
+    MARKET_PAYOUT_COOLDOWN = "MARKET_PAYOUT_COOLDOWN"
+    #: The payout method was changed lately (``details.ready_at``).
+    MARKET_PAYOUT_METHOD_WAIT = "MARKET_PAYOUT_METHOD_WAIT"
     #: WP-M4.4: 3 disputes opened in 30 days without a support override.
     MARKET_DISPUTE_LIMIT = "MARKET_DISPUTE_LIMIT"
     #: WP-M6.1: a contract can be reviewed once it ended, or 14 days after its
@@ -289,25 +293,25 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
     ),
     ErrorCode.UNAUTHENTICATED: (
         401,
-        "আবার লগইন করুন।",
+        "আবার লগ ইন করুন।",
         "Authentication is required.",
         False,
     ),
     ErrorCode.INVALID_TOKEN: (
         401,
-        "সেশনটি আর ব্যবহারযোগ্য নয়। আবার লগইন করুন।",
+        "সেশনটি আর ব্যবহারযোগ্য নয়। আবার লগ ইন করুন।",
         "The provided token is not valid.",
         False,
     ),
     ErrorCode.TOKEN_EXPIRED: (
         401,
-        "সেশনের সময় শেষ হয়েছে। আবার লগইন করুন।",
+        "সেশনের সময় শেষ হয়েছে। আবার লগ ইন করুন।",
         "The token has expired.",
         False,
     ),
     ErrorCode.SESSION_REVOKED: (
         401,
-        "এই ডিভাইসের সেশন বাতিল করা হয়েছে। আবার লগইন করুন।",
+        "এই ডিভাইসের সেশন বাতিল করা হয়েছে। আবার লগ ইন করুন।",
         "This session has been revoked.",
         False,
     ),
@@ -332,7 +336,7 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
     ErrorCode.EMAIL_ALREADY_REGISTERED: (
         409,
         "এই ইমেইলে ইতিমধ্যে একটি অ্যাকাউন্ট আছে।",
-        "An account already exists for this email. Sign in instead.",
+        "An account already exists for this email. Log in instead.",
         False,
     ),
     ErrorCode.EMAIL_NOT_VERIFIED: (
@@ -343,8 +347,8 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
     ),
     ErrorCode.IDENTITY_LINK_REFUSED: (
         409,
-        "এই সাইন-ইন পদ্ধতি অন্য অ্যাকাউন্টের সাথে যুক্ত।",
-        "That sign-in method belongs to a different account.",
+        "এই লগ ইন পদ্ধতি অন্য অ্যাকাউন্টের সাথে যুক্ত।",
+        "That login method belongs to a different account.",
         False,
     ),
     ErrorCode.OTP_EXPIRED: (
@@ -670,6 +674,18 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
         409,
         "আগে টাকা নেওয়ার নম্বর বা অ্যাকাউন্ট দিন।",
         "Add where you receive money first.",
+        False,
+    ),
+    ErrorCode.MARKET_PAYOUT_COOLDOWN: (
+        409,
+        "শেষবার টাকা তোলার পর এখনো নির্দিষ্ট দিন পার হয়নি।",
+        "It is too soon after your last withdrawal.",
+        False,
+    ),
+    ErrorCode.MARKET_PAYOUT_METHOD_WAIT: (
+        409,
+        "নতুন নম্বর বা অ্যাকাউন্ট এখনো ব্যবহার করা যাবে না। একটু পরে চেষ্টা করুন।",
+        "Your new number or account cannot be used yet. Try again later.",
         False,
     ),
     ErrorCode.MARKET_DISPUTE_LIMIT: (

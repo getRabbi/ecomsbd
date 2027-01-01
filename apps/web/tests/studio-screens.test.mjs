@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { profileCompleteness, PROFILE_ITEMS } from '../lib/shop-profile.ts';
-import { currentStep, pipeline } from '../lib/studio-home.ts';
+import { currentStep, hasMoney, homeSteps, pipeline } from '../lib/studio-home.ts';
 
 const src = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
@@ -40,25 +39,31 @@ test('money paid straight for hires is paid money too', () => {
   assert.equal(currentStep(only), 'paid');
 });
 
-test('P5: shop profile completeness names what is missing', () => {
-  assert.equal(profileCompleteness(null).percent, 0);
-  const half = profileCompleteness({ joined: true, terms_version: '1', public_page_enabled: false, public_slug: null, public_name: 'Sita', about_bn: 'শাড়ি', shop_category: 'Fashion', city: 'Dhaka' });
-  assert.equal(half.percent, 50);
-  assert.deepEqual(half.missing, ['logo', 'cover', 'facebook', 'website']);
-  assert.equal(PROFILE_ITEMS.length, 8);
+test("with escrow Home shows the balance, not the orders' sums", () => {
+  const now = new Date('2026-12-24T00:00:00Z');
+  const base = { open_clawbacks_paisa: 0, months: [], next_releases: [], buckets: { due: { count: 3, amount_paisa: 9000 }, on_hold: { count: 1, amount_paisa: 700 } } };
+  const balance = { available_paisa: 376_420, paid_total_paisa: 550_100 };
+  const held = homeSteps({ ...base, settlement_mode: 'ESCROW', balance }, now);
+  assert.deepEqual(held.map((s) => [s.key, s.amount_paisa, s.held ?? false]), [['way', 0, false], ['hold', 700, false], ['due', 376_420, true], ['paid', 550_100, true]]);
+  assert.equal(currentStep(held), 'due');
+  // Nothing to withdraw: the money on hold leads, and an empty balance has no box.
+  const empty = homeSteps({ ...base, settlement_mode: 'ESCROW', balance: { available_paisa: 0 } }, now);
+  assert.equal(currentStep(empty), 'hold');
+  assert.deepEqual(empty.filter(hasMoney).map((s) => s.key), ['hold']);
+  // A shop that pays straight: the balance is not looked at.
+  assert.deepEqual(homeSteps({ ...base, settlement_mode: 'DIRECT', balance }, now), pipeline({ ...base, settlement_mode: 'DIRECT' }, now));
 });
 
-test('P5: Shop profile has its own page; deal defaults moved to Settings', () => {
-  assert.match(src('lib/nav.ts'), /href: '\/creators\/shop-profile', labelKey: 'nav\.shopProfile'/);
-  const page = src('app/(app)/(seller)/creators/shop-profile/page.tsx');
-  assert.match(page, /\/market\/settings\/images\/\$\{kind\}/);
-  assert.match(page, /profileCompleteness/);
-  assert.match(src('components/AppSettings.tsx'), /href="\/creators\/settings"/);
+test('P5: the shop page has its own page; each line saves only its own fields', () => {
+  assert.match(src('lib/nav.ts'), /href: '\/creators\/shop-profile', labelKey: 'nav\.shopPage'/);
+  const part = src('components/seller/shop/EditPart.tsx');
+  assert.match(part, /\/market\/settings\/images\/\$\{kind\}/);
+  assert.match(part, /api\.patch<MarketSettings>\('\/market\/settings', draft\)/);
 });
 
 test('D11/M1: Opportunities is the feed; briefs only while open, else early access in Paid work', () => {
   const page = src('app/(app)/(studio)/studio/opportunities/page.tsx');
-  assert.match(page, /<StudioFeed paidWork=\{briefs \? <Briefs \/> : <PaidWorkCard state="EARLY_ACCESS"/);
+  assert.match(page, /<Feed paidWork=\{briefs \? <Briefs \/> : <PaidWorkCard state="EARLY_ACCESS"/);
   const feed = src('components/market/StudioFeed.tsx');
   assert.match(feed, /\['for_you', 'following', 'new', 'paid_work', 'saved'\]/);
   assert.match(feed, /\/market\/paid-work\/interest/);

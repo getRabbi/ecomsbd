@@ -1,5 +1,8 @@
 'use client';
 
+import '@/lib/studio-final-register';
+import '@/lib/studio-work-register';
+import '@/components/studio/studio.css';
 import { Suspense } from 'react';
 
 import { DealInbox } from '@/components/market/DealInbox';
@@ -11,10 +14,10 @@ export default function StudioInboxPage() {
   const { t } = useSession();
   return (
     <>
-      <PageHeader title={t('deal.inbox.title')} subtitle={t('mkt.studioSubtitle')} />
-      <div className="content">
+      <PageHeader title={t('nav.messages')} />
+      <div className="content sf-page">
         <Suspense fallback={null}>
-          <DealInbox base="/studio/inbox" />
+          <DealInbox />
         </Suspense>
       </div>
     </>

@@ -33,6 +33,7 @@ from app.commissions.estimate import per_delivered_paisa
 from app.core.clock import DHAKA, utc_now
 from app.core.config import Settings
 from app.core.errors import ErrorCode, ForbiddenError
+from app.creator_profiles.proof import proof_view
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 from app.market.ai import MarketAi
@@ -58,7 +59,12 @@ from app.market.images import image_urls
 from app.market.listing_extras import is_requirement_rule, unmet
 from app.market.listings import ListingService
 from app.market.masking import NOTICE_BN, NOTICE_EN, masked_note
-from app.market.models import MarketListing, MarketPublicListing, SellerMarketSettings
+from app.market.models import (
+    MarketListing,
+    MarketPublicCreator,
+    MarketPublicListing,
+    SellerMarketSettings,
+)
 from app.market.samples import SampleService
 from app.market.sponsor_models import MarketSponsorship
 from app.market.sponsorships import SponsorshipService
@@ -134,14 +140,38 @@ async def _seller_names(db: DbSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, s
     return {tenant_id: public.get(tenant_id) or names.get(tenant_id) or "" for tenant_id in ids}
 
 
-async def _creator_cards(db: DbSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, dict[str, Any]]:
+async def _creator_cards(
+    db: DbSession, ids: set[uuid.UUID], settings: Settings | None = None
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """``settings``: also what a shop reads before it says yes (seller final): the photo, the
+    biggest channel with its numbers, and the share of orders that arrive."""
     if not ids:
         return {}
+    public = MarketPublicCreator
     with allow_cross_tenant("market deals: a creator's public card"):
-        rows = (
-            await db.scalars(sa.select(CreatorProfile).where(CreatorProfile.tenant_id.in_(ids)))
+        found = (
+            await db.execute(
+                sa.select(CreatorProfile, public.channel_stats, public.proof, public.hire_record)
+                .outerjoin(public, public.id == CreatorProfile.id)
+                .where(CreatorProfile.tenant_id.in_(ids))
+            )
         ).all()
         numbers = await card_numbers(db, Party.CREATOR, ids)
+    rows = [row[0] for row in found]
+    more: dict[uuid.UUID, dict[str, Any]] = {}
+    if settings is not None:
+        for row, stats, proof, record in found:
+            photo = await image_urls(settings, [row.avatar_key] if row.avatar_key else [])
+            lead = max(stats or [{}], key=lambda stat: stat.get("followers") or 0)
+            shown = proof_view(proof, record)
+            more[row.tenant_id] = {
+                "avatar_url": photo[0] if photo else None,
+                "platform": lead.get("platform"),
+                "followers": lead.get("followers"),
+                "median_views": lead.get("median_views"),
+                "arrive_bps": shown["arrive_bps"],
+                "arrive_of": shown["arrive_of"],
+            }
     return {
         row.tenant_id: {
             "name": row.display_name,
@@ -150,19 +180,20 @@ async def _creator_cards(db: DbSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, 
             "niches": list(row.niches or []),
             "audience_districts": list(row.audience_districts or []),
             **numbers.get(row.tenant_id, NO_NUMBERS),
+            **more.get(row.tenant_id, {}),
         }
         for row in rows
     }
 
 
 async def _counterparts(
-    db: DbSession, side: Party, rows: list[Any]
+    db: DbSession, side: Party, rows: list[Any], settings: Settings | None = None
 ) -> dict[uuid.UUID, dict[str, Any]]:
     """For each row, the other party's card keyed by its tenant id."""
     if side is Party.CREATOR:
         names = await _seller_names(db, {row.seller_tenant_id for row in rows})
         return {tenant_id: {"name": name} for tenant_id, name in names.items()}
-    return await _creator_cards(db, {row.creator_tenant_id for row in rows})
+    return await _creator_cards(db, {row.creator_tenant_id for row in rows}, settings)
 
 
 def _other(side: Party, row: Any) -> uuid.UUID:
@@ -229,7 +260,7 @@ async def _contract_views(
     detail: bool = False,
 ) -> list[dict[str, Any]]:
     listings = await _listing_cards(db, settings, {c.listing_id for c in contracts})
-    others = await _counterparts(db, side, contracts)
+    others = await _counterparts(db, side, contracts, settings)
     ids = [c.id for c in contracts]
     clicks = await _click_counts(db, ids)
     all_links = await service.links_of(ids)
@@ -619,18 +650,34 @@ async def _application_views(
     service: ContractService | None = None,
 ) -> list[dict[str, Any]]:
     listings = await _listing_cards(db, settings, {row.listing_id for row in rows})
-    others = await _counterparts(db, side, rows)
+    others = await _counterparts(db, side, rows, settings)
     matches = (
         await _requirement_matches(db, service, rows)
         if side is Party.SELLER and service is not None
         else {}
     )
+    pays: dict[uuid.UUID, int] = {}
+    if side is Party.SELLER and rows:
+        mine = (
+            await db.scalars(
+                sa.select(MarketListing).where(
+                    MarketListing.id.in_({row.listing_id for row in rows})
+                )
+            )
+        ).all()
+        terms = await ListingService(db, settings).terms_of(mine)
+        pays = {
+            listing.id: per_delivered_paisa(terms[listing.id], listing.display_price_paisa)
+            for listing in mine
+            if listing.id in terms
+        }
     return [
         {
             "id": row.id,
             "listing": listings.get(row.listing_id, {}),
             "counterpart": others.get(_other(side, row), {}),
             "requirements": matches.get(row.id),
+            "per_delivered_paisa": pays.get(row.listing_id),
             "note": masked_note(row.note, 500),
             "state": row.state,
             "rule": row.rule,
@@ -648,7 +695,7 @@ async def _invite_views(
 ) -> list[dict[str, Any]]:
     """``terms``: the invite's own, else what accepting it gives now (the deal's terms)."""
     listings = await _listing_cards(db, settings, {row.listing_id for row in rows})
-    others = await _counterparts(db, side, rows)
+    others = await _counterparts(db, side, rows, settings)
     waiting = [r for r in rows if r.state == InviteState.PENDING]
     own_terms = {r.listing_id for r in waiting if not r.terms}
     current: dict[uuid.UUID, TermsV1] = {}
@@ -754,6 +801,7 @@ async def decline_application(
 class InvitePayload(BaseModel):
     listing_id: uuid.UUID
     handle: str = Field(min_length=3, max_length=30)
+    #: A private commission; as in an offer, only that is taken from it.
     terms: dict[str, Any] | None = None
     note: str | None = Field(default=None, max_length=500)
 
@@ -1181,7 +1229,7 @@ async def _sample_views(
     db: DbSession, settings: Settings, side: Party, rows: list[MarketSampleRequest]
 ) -> list[dict[str, Any]]:
     listings = await _listing_cards(db, settings, {row.listing_id for row in rows})
-    others = await _counterparts(db, side, rows)
+    others = await _counterparts(db, side, rows, settings)
     numbers: dict[uuid.UUID, str] = {}
     order_ids = [row.order_id for row in rows if row.order_id is not None]
     if side is Party.SELLER and order_ids:
@@ -1400,7 +1448,7 @@ async def _thread_views(
 
     listings = await _listing_cards(db, settings, {r.listing_id for r in rows if r.listing_id})
     titles = await subjects(db, [r for r in rows if r.listing_id is None])
-    others = await _counterparts(db, side, rows)
+    others = await _counterparts(db, side, rows, settings)
     last = await threads.last_messages([row.id for row in rows])
     views = []
     for row in rows:
@@ -1575,6 +1623,8 @@ async def send_attachment(
 
 
 class OfferPayload(BaseModel):
+    #: ``TermsV1``. Only the commission (``basis`` and its rate or amount) is taken from
+    #: it; the answer's ``offer_terms`` is the whole deal, on the listing's other terms.
     terms: dict[str, Any]
 
 

@@ -7,3 +7,8 @@ export function toBnDigits(text: string): string {
 export function inDigits(value: string | number, locale: string): string {
   return locale === 'bn' ? toBnDigits(String(value)) : String(value);
 }
+
+/** The other way: what a person typed in Bangla digits, in plain ones. */
+export function plainDigits(text: string): string {
+  return text.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+}

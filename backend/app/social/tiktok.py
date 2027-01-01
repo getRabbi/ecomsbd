@@ -37,7 +37,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.cache import RateLimiter
 from app.common.feature_flags import FeatureFlagService, FlagKey
-from app.common.outbox import OutboxTopic, enqueue
 from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.logging import get_logger
@@ -455,6 +454,7 @@ async def open_accounts(
 def apply_profile(channel: SocialChannel, stats: ChannelStats, now: datetime) -> None:
     """What the account says about itself now. A field the creator no longer allows goes."""
     channel.title = (stats.title or "")[:200] or None
+    channel.view_count = stats.view_count
     channel.handle = (stats.handle or "")[:100] or None
     channel.bio = (stats.description or "")[:300] or None
     picture = stats.thumbnail_url
@@ -491,47 +491,12 @@ async def revoke_at_tiktok(row: SocialConnection, settings: Settings) -> bool:
 
 async def disconnect(db: AsyncSession, settings: Settings, row: SocialConnection) -> bool:
     """Revoke at TikTok, then delete the account, its videos and their readings."""
-    from app.creator_profiles.models import PortfolioItem
-    from app.metrics.models import VideoReading
+    from app.social.leaving import forget_account
 
     revoked = await revoke_at_tiktok(row, settings)
-    tenant_id = row.tenant_id
-    channels = (
-        await db.scalars(
-            sa.select(SocialChannel.id).where(
-                SocialChannel.tenant_id == tenant_id,
-                SocialChannel.platform == PLATFORM,
-                SocialChannel.channel_id == row.external_account_id,
-            )
-        )
-    ).all()
-    items = sa.select(PortfolioItem.id).where(
-        PortfolioItem.tenant_id == tenant_id,
-        PortfolioItem.platform == PLATFORM,
-        PortfolioItem.channel_row_id.in_(channels),
+    await forget_account(
+        db, tenant_id=row.tenant_id, platform=PLATFORM, account_id=row.external_account_id
     )
-    await db.execute(
-        sa.delete(VideoReading).where(
-            VideoReading.tenant_id == tenant_id, VideoReading.item_id.in_(items)
-        )
-    )
-    for model, ids in (
-        (PortfolioItem, items),
-        (SocialChannel, channels),
-        (SocialConnection, [row.id]),
-    ):
-        await db.execute(
-            sa.delete(model)
-            .where(model.tenant_id == tenant_id, model.id.in_(ids))
-            .execution_options(synchronize_session=False)
-        )
-    await enqueue(
-        db,
-        OutboxTopic.MARKET_PUBLIC_PROFILE_CHANGED,
-        {"kind": "CREATOR", "tenant_id": str(tenant_id)},
-        tenant_id=tenant_id,
-    )
-    await db.flush()
     log.info("tiktok: account disconnected", extra={"revoked_at_tiktok": revoked})
     return revoked
 

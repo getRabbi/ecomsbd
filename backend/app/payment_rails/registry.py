@@ -2,7 +2,9 @@
 
 ``none`` (the default) answers ``None``: ESCROW stays off and DIRECT is used,
 whatever the flag says. ``fake`` is local/test only (config refuses it when
-deployed). A real partner: ``BLOCKED: PAYMENT_PARTNER_CONTRACT_REQUIRED``.
+deployed). ``manual``: staff send each withdrawal by hand; in production only with
+``MARKET_PAYOUT_LEGAL_OK=true``. A real partner:
+``BLOCKED: PAYMENT_PARTNER_CONTRACT_REQUIRED``.
 """
 
 from __future__ import annotations
@@ -30,4 +32,8 @@ def rail_for(settings: Settings) -> PaymentRail | None:
         from app.payment_rails.fake import FakeRail
 
         return FakeRail()
+    if settings.payment_rail == "manual" and settings.manual_payouts_allowed:
+        from app.payment_rails.manual import ManualRail
+
+        return ManualRail()
     return None

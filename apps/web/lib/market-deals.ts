@@ -8,6 +8,7 @@
  * seller's public name). No customer and no payout detail ever reaches here.
  */
 
+import type { CommissionTerms } from './commission.ts';
 import { inDigits } from './digits.ts';
 import type { StringKey } from './i18n';
 import type { Terms } from './market';
@@ -36,6 +37,14 @@ export interface Counterpart {
   audience_districts?: string[];
   rating_avg?: string | null;
   reviews?: number;
+  /** For a shop that decides (seller app final): the photo and the biggest channel, measured. */
+  avatar_url?: string | null;
+  platform?: string | null;
+  followers?: number | null;
+  median_views?: number | null;
+  arrive_bps?: number | null;
+  /** A rounded count: "40+". */
+  arrive_of?: string | null;
 }
 
 export interface LinkView {
@@ -104,6 +113,7 @@ export interface InviteView {
   state: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | 'EXPIRED';
   expires_at: string;
   contract_id: string | null;
+  created_at?: string;
 }
 
 export interface SampleView {
@@ -306,6 +316,29 @@ export function rateLabel(terms: Terms | null | undefined, locale: 'en' | 'bn' =
   return `${inDigits(writeHundredths(terms.rate_bps ?? 0), locale)}%`;
 }
 
+/**
+ * What an offer or an invite brings besides its commission: the listing's own terms,
+ * which the API puts into it. They are on the card before anyone accepts.
+ */
+export function offerExtras(
+  terms: Terms | null | undefined,
+  t: (key: StringKey, vars?: Record<string, string | number>) => string,
+  locale: 'en' | 'bn' = 'en',
+): string[] {
+  if (!terms) return [];
+  const own = terms as CommissionTerms;
+  const pct = (bps: number) => inDigits(writeHundredths(bps), locale);
+  const money = (paisa: number) => formatPaisa(paisa, { locale });
+  return [
+    ...(own.basis === 'FIXED' ? [] : (own.tiers ?? [])).map((tier) =>
+      t('deal.inbox.with.tier', { rate: pct(tier.rate_bps), n: inDigits(String(tier.min_delivered_in_month), locale) }),
+    ),
+    ...(own.customer_discount_bps ? [t('deal.inbox.with.discount', { rate: pct(own.customer_discount_bps) })] : []),
+    ...(own.cap_paisa_per_order != null ? [t('deal.inbox.with.cap', { amount: money(own.cap_paisa_per_order) })] : []),
+    ...(own.new_customer_bonus_paisa ? [t('deal.inbox.with.bonus', { amount: money(own.new_customer_bonus_paisa) })] : []),
+  ];
+}
+
 /** An invite's line: the shop, the rate, and what one delivered order pays. */
 export function inviteLine(
   invite: Pick<InviteView, 'counterpart' | 'terms' | 'per_delivered_paisa'>,
@@ -401,6 +434,8 @@ export interface EarningsSummary {
   /** Received straight from shops for hires, less what was given back. */
   hires_paid?: { count: number; amount_paisa: number };
   settlement_mode: string;
+  /** ESCROW only: what ecomsbd holds for the creator. */
+  balance?: { available_paisa: number; paid_total_paisa?: number };
 }
 
 export interface CommissionLine {
@@ -551,28 +586,11 @@ export const dealsEn = {
   'deal.posts': 'Posts',
   'deal.postAdd': 'Add post link',
   'deal.postPlatform': 'Platform',
-  'deal.invites': 'Invites',
-  'deal.applications': 'Applications',
   'deal.withdraw': 'Withdraw',
-  'deal.approve': 'Approve',
-  'deal.decline': 'Decline',
   'deal.seller.title': 'Creators on your deals',
   'deal.seller.contracts': 'Contracts',
-  'deal.seller.contractsEmpty': 'No creator has started a deal yet.',
   'deal.seller.requests': 'Applications, invites and samples',
-  'deal.seller.applicationsEmpty': 'No applications waiting.',
-  'deal.seller.inviteTitle': 'Invite a creator',
-  'deal.seller.inviteHandle': 'Creator handle (without @)',
   'deal.seller.inviteDeal': 'Deal',
-  'deal.seller.inviteRate': 'Private commission % (optional)',
-  'deal.seller.inviteNote': 'Note (optional)',
-  'deal.seller.inviteSend': 'Send invite',
-  'deal.seller.invitesEmpty': 'No invites sent.',
-  'deal.seller.samples': 'Sample requests',
-  'deal.seller.samplesEmpty': 'No sample requests.',
-  'deal.seller.sampleOrder': 'Order {number} created (free sample).',
-  'deal.seller.sendSample': 'Send sample',
-  'deal.seller.inbox': 'Creator inbox',
   'deal.seller.overview': 'Contracts, applications and chat',
   'deal.inbox.title': 'Inbox',
   'deal.inbox.empty': 'No conversations yet.',
@@ -583,6 +601,11 @@ export const dealsEn = {
   'deal.inbox.offer': 'Offer %',
   'deal.inbox.makeOffer': 'Make offer',
   'deal.inbox.offerLabel': 'Offer: {rate} per delivered order',
+  'deal.inbox.offerHint': 'Only the commission changes. The other terms stay as on the deal.',
+  'deal.inbox.with.tier': '{rate}% after {n} delivered in a month',
+  'deal.inbox.with.discount': 'buyers get {rate}% off with the code',
+  'deal.inbox.with.cap': 'at most {amount} an order',
+  'deal.inbox.with.bonus': '{amount} more for a new customer',
   'deal.inbox.acceptOffer': 'Accept',
   'deal.inbox.declineOffer': 'Decline',
   'deal.inbox.counter': 'Counter',
@@ -633,33 +656,15 @@ export const dealsEn = {
   'deal.sponsor.action.cancel': 'Give up',
   'deal.sponsor.action.approve': 'Approve and pay',
   'deal.sponsor.action.changes': 'Ask for changes',
-  'deal.inbox.protection': 'Keep deals and payments on ecomsbd: holds, disputes and verified stats only work here.',
   'deal.badge.seeding': 'Creator sample',
-  'deal.settings.whatsapp': 'WhatsApp number for orders from creator links',
-  'deal.settings.whatsappSet': 'WhatsApp number for orders (saved; type a new one to change it)',
-  'deal.settings.messenger': 'Facebook page username for Messenger orders',
   'oc.creatorCode': 'Creator code',
   'oc.creatorFound': 'Counts for {name}',
   'oc.creatorUnknown': 'No live creator code like that',
   'orders.viaCreator': 'Via creator',
-  'earn.subtitle': 'What you earned, what is on hold until returns are safe, and what was paid.',
-  'earn.bucket.tracked': 'Tracked',
-  'earn.bucket.pending': 'Pending',
-  'earn.bucket.on_hold': 'On hold',
-  'earn.bucket.due': 'Due from seller',
-  'earn.bucket.paid': 'Paid',
-  'earn.bucketHint.tracked': 'Orders that count for you, not shipped yet',
-  'earn.bucketHint.pending': 'On the way to the customer',
-  'earn.bucketHint.on_hold': 'Delivered; released after the return hold',
-  'earn.bucketHint.due': 'The seller pays you on the weekly statement',
-  'earn.bucketHint.paid': 'Settled',
-  'earn.estimate': 'estimate',
   'earn.count': '{n} {n|order|orders}',
   'earn.hires': '{n} {n|hire|hires}',
   'earn.clawbacks': '{amount} from returned sales comes off your next money.',
-  'earn.nextReleases': 'Next releases',
   'earn.releaseIn': 'released in {n} {n|day|days}',
-  'earn.monthly': 'Delivered earnings by month',
   'earn.orders': 'Orders that count for you',
   'earn.ordersEmpty': 'No orders yet. Share your link and code.',
   'earn.why': 'Why?',
@@ -688,8 +693,6 @@ export const dealsEn = {
   'earn.claim.number': "Seller's order number",
   'earn.claim.note': 'A note (optional)',
   'earn.claim.send': 'Send claim',
-  'earn.claims.title': 'Claims from creators',
-  'earn.claims.empty': 'No claims waiting.',
   'earn.ex.line': '{delivered} of {of} delivered: {base}',
   'earn.ex.rate': '{rate} of {base}',
   'earn.ex.fixed': '{per} × {units} delivered',
@@ -779,28 +782,11 @@ export const dealsBn: Record<DealsKey, string> = {
   'deal.posts': 'পোস্ট',
   'deal.postAdd': 'পোস্টের লিংক যোগ করুন',
   'deal.postPlatform': 'প্ল্যাটফর্ম',
-  'deal.invites': 'আমন্ত্রণ',
-  'deal.applications': 'আবেদন',
   'deal.withdraw': 'ফিরিয়ে নিন',
-  'deal.approve': 'অনুমোদন',
-  'deal.decline': 'বাতিল',
   'deal.seller.title': 'আপনার ডিলের ক্রিয়েটর',
   'deal.seller.contracts': 'চুক্তি',
-  'deal.seller.contractsEmpty': 'এখনো কোনো ক্রিয়েটর ডিল শুরু করেননি।',
   'deal.seller.requests': 'আবেদন, আমন্ত্রণ ও স্যাম্পল',
-  'deal.seller.applicationsEmpty': 'কোনো আবেদন অপেক্ষায় নেই।',
-  'deal.seller.inviteTitle': 'ক্রিয়েটরকে আমন্ত্রণ',
-  'deal.seller.inviteHandle': 'ক্রিয়েটরের হ্যান্ডেল (@ ছাড়া)',
   'deal.seller.inviteDeal': 'ডিল',
-  'deal.seller.inviteRate': 'বিশেষ কমিশন % (ঐচ্ছিক)',
-  'deal.seller.inviteNote': 'নোট (ঐচ্ছিক)',
-  'deal.seller.inviteSend': 'আমন্ত্রণ পাঠান',
-  'deal.seller.invitesEmpty': 'কোনো আমন্ত্রণ পাঠানো হয়নি।',
-  'deal.seller.samples': 'স্যাম্পল অনুরোধ',
-  'deal.seller.samplesEmpty': 'কোনো স্যাম্পল অনুরোধ নেই।',
-  'deal.seller.sampleOrder': 'অর্ডার {number} তৈরি হয়েছে (ফ্রি স্যাম্পল)।',
-  'deal.seller.sendSample': 'স্যাম্পল পাঠান',
-  'deal.seller.inbox': 'ক্রিয়েটর ইনবক্স',
   'deal.seller.overview': 'চুক্তি, আবেদন ও চ্যাট',
   'deal.inbox.title': 'ইনবক্স',
   'deal.inbox.empty': 'এখনো কোনো কথোপকথন নেই।',
@@ -811,6 +797,11 @@ export const dealsBn: Record<DealsKey, string> = {
   'deal.inbox.offer': 'অফার %',
   'deal.inbox.makeOffer': 'অফার দিন',
   'deal.inbox.offerLabel': 'অফার: প্রতি ডেলিভারি হওয়া অর্ডারে {rate}',
+  'deal.inbox.offerHint': 'শুধু কমিশন বদলায়। বাকি শর্ত ডিলে যেমন আছে তেমনই থাকে।',
+  'deal.inbox.with.tier': 'মাসে {n}টি ডেলিভারির পর {rate}%',
+  'deal.inbox.with.discount': 'কোডে ক্রেতার ছাড় {rate}%',
+  'deal.inbox.with.cap': 'অর্ডারপ্রতি সর্বোচ্চ {amount}',
+  'deal.inbox.with.bonus': 'নতুন ক্রেতা হলে আরও {amount}',
   'deal.inbox.acceptOffer': 'গ্রহণ',
   'deal.inbox.declineOffer': 'না',
   'deal.inbox.counter': 'পাল্টা অফার',
@@ -861,33 +852,15 @@ export const dealsBn: Record<DealsKey, string> = {
   'deal.sponsor.action.cancel': 'বাদ দিন',
   'deal.sponsor.action.approve': 'অনুমোদন ও পেমেন্ট',
   'deal.sponsor.action.changes': 'পরিবর্তন চান',
-  'deal.inbox.protection': 'ডিল ও পেমেন্ট ecomsbd-তেই রাখুন: হোল্ড, বিরোধ নিষ্পত্তি ও যাচাই করা পরিসংখ্যান শুধু এখানেই কাজ করে।',
   'deal.badge.seeding': 'ক্রিয়েটর স্যাম্পল',
-  'deal.settings.whatsapp': 'ক্রিয়েটর লিংক থেকে অর্ডারের হোয়াটসঅ্যাপ নম্বর',
-  'deal.settings.whatsappSet': 'অর্ডারের হোয়াটসঅ্যাপ নম্বর (সংরক্ষিত; বদলাতে নতুন নম্বর লিখুন)',
-  'deal.settings.messenger': 'মেসেঞ্জার অর্ডারের জন্য ফেসবুক পেজের ইউজারনেম',
   'oc.creatorCode': 'ক্রিয়েটর কোড',
   'oc.creatorFound': '{name}-এর নামে যাবে',
   'oc.creatorUnknown': 'এমন কোনো চালু ক্রিয়েটর কোড নেই',
   'orders.viaCreator': 'ক্রিয়েটরের মাধ্যমে',
-  'earn.subtitle': 'কত আয় হলো, রিটার্ন সুরক্ষার জন্য কত হোল্ডে আছে, আর কত পেলেন।',
-  'earn.bucket.tracked': 'ট্র্যাক হচ্ছে',
-  'earn.bucket.pending': 'পথে',
-  'earn.bucket.on_hold': 'হোল্ডে',
-  'earn.bucket.due': 'বিক্রেতার কাছে পাওনা',
-  'earn.bucket.paid': 'পরিশোধিত',
-  'earn.bucketHint.tracked': 'আপনার নামে অর্ডার, এখনো পাঠানো হয়নি',
-  'earn.bucketHint.pending': 'গ্রাহকের কাছে যাচ্ছে',
-  'earn.bucketHint.on_hold': 'ডেলিভারি হয়েছে; রিটার্ন হোল্ডের পর release',
-  'earn.bucketHint.due': 'সাপ্তাহিক স্টেটমেন্টে বিক্রেতা পরিশোধ করবেন',
-  'earn.bucketHint.paid': 'পরিশোধ হয়েছে',
-  'earn.estimate': 'আনুমানিক',
   'earn.count': '{n}টি অর্ডার',
   'earn.hires': '{n}টি হায়ার',
   'earn.clawbacks': 'ফেরত আসা বিক্রির {amount} আপনার পরের টাকা থেকে কাটা হবে।',
-  'earn.nextReleases': 'পরের release',
   'earn.releaseIn': '{n} দিন পর release',
-  'earn.monthly': 'মাসভিত্তিক ডেলিভারি আয়',
   'earn.orders': 'আপনার নামে অর্ডার',
   'earn.ordersEmpty': 'এখনো কোনো অর্ডার নেই। লিংক ও কোড শেয়ার করুন।',
   'earn.why': 'কেন?',
@@ -916,8 +889,6 @@ export const dealsBn: Record<DealsKey, string> = {
   'earn.claim.number': 'বিক্রেতার অর্ডার নম্বর',
   'earn.claim.note': 'নোট (ঐচ্ছিক)',
   'earn.claim.send': 'দাবি পাঠান',
-  'earn.claims.title': 'ক্রিয়েটরদের দাবি',
-  'earn.claims.empty': 'কোনো দাবি অপেক্ষায় নেই।',
   'earn.ex.line': '{of}টির মধ্যে {delivered}টি ডেলিভারি: {base}',
   'earn.ex.rate': '{base}-এর {rate}',
   'earn.ex.fixed': '{per} × {units}টি ডেলিভারি',

@@ -57,7 +57,7 @@ const SCREENS: ReadonlySet<string> = new Set([
   '/market/saved',
   '/market/seller/analytics',
   '/market/seller/counts',
-  '/market/seller/overview',
+  '/market/seller-home',
   '/market/statements',
   '/market/threads',
   '/market/today',

@@ -17,12 +17,14 @@ from app.billing.models import BillingPaymentSubmission, ManualPaymentState
 from app.billing.online_models import OnlinePayment, OnlinePaymentState
 from app.billing.online_staff import WAITING as ONLINE_WAITING
 from app.common.cache import RateLimiter
-from app.core.clock import utc_now
+from app.core.clock import business_date, utc_now
 from app.core.config import get_settings
 from app.core.context import use_context
 from app.core.logging import get_logger
 from app.db.session import session_scope, system_session
 from app.hires.models import Hire, HireEvent, HireState
+from app.market_ledger.models import MarketRailOperation
+from app.market_ledger.payout_desk import WAITING as WITHDRAWALS_WAITING
 from app.notifications.models import NotificationKind, Severity
 from app.notifications.templates import render
 from app.notifications.transport import EmailMessage
@@ -39,6 +41,9 @@ _DECIDES = {
     "ONLINE_STRANDED": AdminPermission.BILLING_GRANT,
     "VERIFICATION": AdminPermission.PILOT_MANAGE,
     "HIRE_HELD": AdminPermission.MARKET_MODERATE,
+    "WITHDRAWAL": AdminPermission.PAYOUT_SEND,
+    "WITHDRAWAL_LATE": AdminPermission.PAYOUT_SEND,
+    "PAYOUT_FUNDS": AdminPermission.PAYOUT_SEND,
 }
 #: How a payment was made, in the staff's words. A new method shows its own name.
 METHODS = {"BKASH": "bKash", "NAGAD": "Nagad", "EPS": "Online payment (EPS)"}
@@ -83,6 +88,23 @@ async def alert_staff(kind: str, subject_id: uuid.UUID) -> str:
             waiting = await db.scalar(
                 sa.select(sa.func.count()).select_from(OnlinePayment).where(*ONLINE_WAITING)
             )
+        elif kind in ("WITHDRAWAL", "WITHDRAWAL_LATE"):
+            payout = await db.get(MarketRailOperation, subject_id)
+            if payout is None or payout.completed_at is not None:
+                return "GONE"
+            shop = await db.get(Tenant, payout.tenant_id)
+            send = (payout.amount_paisa - payout.fee_paisa) / 100
+            what = f"৳{send:,.2f} · {payout.destination_masked}"
+            if kind == "WITHDRAWAL_LATE":
+                asked = business_date()
+            waiting = await db.scalar(
+                sa.select(sa.func.count())
+                .select_from(MarketRailOperation)
+                .where(*WITHDRAWALS_WAITING)
+            )
+        elif kind == "PAYOUT_FUNDS":
+            shop, asked, waiting = None, business_date(), 1
+            what = "The account that pays creators holds less than all their balances together"
         elif kind == "HIRE_HELD":
             hire = await db.get(Hire, subject_id)
             if hire is None or hire.state not in _HELD_IN:
@@ -171,6 +193,18 @@ async def _email(kind: str, name: str, what: str, waiting: int, addresses: list[
         subject = f"Online payment to look at: {name}"
         first = f"An online payment of {name} needs a person: {what}."
         queue = f"Online payments waiting: {waiting}."
+    elif kind == "WITHDRAWAL":
+        subject = f"Withdrawal to send: {name}"
+        first = f"{name} asked for a withdrawal: {what}."
+        queue = f"Withdrawals waiting: {waiting}."
+    elif kind == "WITHDRAWAL_LATE":
+        subject = f"A withdrawal waits for more than a day: {name}"
+        first = f"The oldest one is of {name}: {what}."
+        queue = f"Withdrawals waiting: {waiting}."
+    elif kind == "PAYOUT_FUNDS":
+        subject = "The account for withdrawals is too low"
+        first = f"{what}."
+        queue = "Top it up, or write down its balance again if that is old."
     elif kind == "HIRE_HELD":
         subject = f"A hire's payment waits: {name}"
         first = f"A hire of {name} does not settle by itself: {what}. Decide it as a dispute."

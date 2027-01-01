@@ -18,8 +18,8 @@ import styles from './network.module.css';
  * (`shells.tsx`) show the same page.
  */
 
-export function hireHref(handle: string, packageId?: string): string {
-  const query = new URLSearchParams({ handle, ...(packageId ? { package: packageId } : {}) });
+export function hireHref(handle: string, locale: NetLocale, packageId?: string): string {
+  const query = new URLSearchParams({ handle, ...(packageId ? { package: packageId } : {}), lang: locale });
   return `${APP}/creators/hire?${query.toString()}`;
 }
 
@@ -180,7 +180,7 @@ export function PackageList({
               {word('rush', locale, { n: count(p.extras.rush_days, locale), price: money(p.extras.rush_paisa, locale) })}
             </p>
           ) : null}
-          {hire ? <a className={styles.button} href={hireHref(handle, p.id)}>{word('hirePackage', locale)}</a> : null}
+          {hire ? <a className={styles.button} href={hireHref(handle, locale, p.id)}>{word('hirePackage', locale)}</a> : null}
         </article>
       ))}
     </div>
@@ -212,7 +212,7 @@ export function HireBar({ handle, channel, locale }: { handle: string; channel: 
         <span className={styles.badge}>{word('from', locale, { price: money(channel.rate_from_paisa, locale) })}</span>
       ) : null}
       {channel.availability?.status !== 'CLOSED' ? (
-        <a className={styles.button} href={hireHref(handle)}>{word('hire', locale)}</a>
+        <a className={styles.button} href={hireHref(handle, locale)}>{word('hire', locale)}</a>
       ) : null}
       {channel.media_kit ? (
         <Link prefetch={false} className={styles.ghost} href={localPath(`/@${handle}/media-kit`, locale)}>{word('mediaKit', locale)}</Link>

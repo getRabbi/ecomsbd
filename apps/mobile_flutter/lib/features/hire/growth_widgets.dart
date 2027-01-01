@@ -13,7 +13,6 @@ import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import 'hire_page.dart';
-import 'hire_seen.dart';
 
 /// V6 WP-H4 on the phone: badges, swarm join and slots, Spotlight, niche
 /// leaderboards and the result card (spec §5).
@@ -231,73 +230,6 @@ class _SwarmSlotsCardState extends ConsumerState<SwarmSlotsCard> {
               '#${slot['position']} @${slot['handle'] ?? '—'}',
               context.tr('hire.g.slotState.${slot['state']}'),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// This week's rising creators (Explore): a new order every Dhaka week.
-class SpotlightRail extends ConsumerStatefulWidget {
-  const SpotlightRail({super.key});
-
-  @override
-  ConsumerState<SpotlightRail> createState() => _SpotlightRailState();
-}
-
-class _SpotlightRailState extends ConsumerState<SpotlightRail> {
-  List<Json> _items = const <Json>[];
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
-  }
-
-  Future<void> _load() async {
-    try {
-      final page = await ref.read(hireGrowthRepositoryProvider).spotlight();
-      if (mounted) {
-        setState(
-          () => _items = (page['items'] as List<dynamic>? ?? const <dynamic>[])
-              .cast<Json>(),
-        );
-      }
-    } on Object catch (_) {
-      // No rail when it cannot load; Explore works without it.
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_items.isEmpty) return const SizedBox.shrink();
-    return GlassCard(
-      key: const ValueKey<String>('spotlight'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(
-            context.tr('hire.g.spotlight'),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          Text(
-            context.tr('hire.g.spotlightHint'),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          Wrap(
-            spacing: EcomsbdSpacing.xs,
-            runSpacing: EcomsbdSpacing.xs,
-            children: <Widget>[
-              for (final c in _items)
-                HireSeen(
-                  surface: 'spotlight',
-                  id: c['handle'] as String,
-                  child: Chip(
-                    label: Text('${c['display_name']} @${c['handle']}'),
-                  ),
-                ),
-            ],
-          ),
         ],
       ),
     );

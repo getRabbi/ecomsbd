@@ -5,7 +5,6 @@ export const crmEn = {
   "crm.reveal": "Reveal phone",
   "crm.revealReason": "Why do you need the phone number?",
   "crm.blockReason": "Reason for blocking",
-  "notif.cat.CRM": "Customer follow-ups",
   "crm.NO_ORDERS": "No orders yet",
   "crm.SMALL_SAMPLE": "Too few completed orders for a reliable risk result",
   "crm.STRONG_DELIVERY_RATE": "Most completed orders were delivered",
@@ -107,7 +106,7 @@ export const crmEn = {
   "crm.returned": "Returned / RTO parcels",
   "crm.success": "Delivery success",
   "crm.search": "Name, phone or last four digits",
-  "crm.reset": "Clear filters"
+  "crm.reset": "Clear filters",
 } as const;
 export const crmBn: Record<keyof typeof crmEn, string> = {
   "crm.ORDER_PARTIAL_DELIVERED": "পার্সেল আংশিক ডেলিভারি হয়েছে",
@@ -116,7 +115,6 @@ export const crmBn: Record<keyof typeof crmEn, string> = {
   "crm.reveal": "ফোন নম্বর দেখুন",
   "crm.revealReason": "ফোন নম্বর কেন দরকার?",
   "crm.blockReason": "ব্লক করার কারণ",
-  "notif.cat.CRM": "কাস্টমারের ফলো-আপ",
   "crm.NO_ORDERS": "এখনো অর্ডার নেই",
   "crm.SMALL_SAMPLE": "নির্ভরযোগ্য ফলের জন্য সম্পন্ন অর্ডার কম",
   "crm.STRONG_DELIVERY_RATE": "বেশির ভাগ সম্পন্ন অর্ডার ডেলিভারি হয়েছে",
@@ -218,5 +216,5 @@ export const crmBn: Record<keyof typeof crmEn, string> = {
   "crm.returned": "ফেরত / RTO পার্সেল",
   "crm.success": "সফল ডেলিভারি",
   "crm.search": "নাম, ফোন বা শেষ চার সংখ্যা",
-  "crm.reset": "ফিল্টার মুছুন"
+  "crm.reset": "ফিল্টার মুছুন",
 };

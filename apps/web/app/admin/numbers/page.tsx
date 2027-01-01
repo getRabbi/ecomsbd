@@ -79,7 +79,7 @@ export default function NumbersPage() {
               columns={[
                 { head: 'Platform', cell: (row) => <strong>{row.name}</strong> },
                 { head: 'State', cell: (row) => <Chip tone={row.available ? 'good' : 'neutral'}>{row.available ? 'Works' : row.configured ? 'Flag is off' : 'No key yet'}</Chip> },
-                { head: 'Creator signs in there', cell: (row) => (row.needs_connection ? 'yes' : 'no') },
+                { head: 'Creator logs in there', cell: (row) => (row.needs_connection ? 'yes' : 'no') },
                 {
                   head: 'Used today',
                   wide: true,

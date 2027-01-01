@@ -108,6 +108,24 @@ export function bestPlan(plans: Plan[], dealsPaisa: number): Plan | null {
 }
 
 /** From which monthly deal value (paisa, rounded up) `dearer` costs less than `cheaper`. */
+/** D19: the cheapest plan at this monthly sum, and why: what it saves against Free, and where the
+ *  next dearer plan starts to cost less. */
+export function planAdvice(plans: Plan[], dealsPaisa: number): { best: Plan; saves: { paisa: number; than: Plan } | null; next: { plan: Plan; from: number } | null } | null {
+  const list = choosable(plans);
+  const best = bestPlan(list, dealsPaisa);
+  if (!best) return null;
+  const free = list[0]!;
+  const saved = planMonth(free, dealsPaisa) - planMonth(best, dealsPaisa);
+  const dearer = list[list.indexOf(best) + 1];
+  const from = dearer ? breakEven(best, dearer) : null;
+  return {
+    best,
+    saves: saved > 0 ? { paisa: saved, than: free } : null,
+    // In whole taka, rounded up: at that sum it is cheaper, never a taka early.
+    next: dearer && from !== null ? { plan: dearer, from: Math.ceil(from / 100) * 100 } : null,
+  };
+}
+
 export function breakEven(cheaper: Plan, dearer: Plan): number | null {
   const saved = cheaper.seller_fee_bps - dearer.seller_fee_bps;
   if (saved <= 0) return null;
@@ -204,43 +222,26 @@ export function paidTime(
 export const planName = (plan: Pick<Plan, 'name_en' | 'name_bn'>, locale: PlanLocale): string => (locale === 'bn' ? plan.name_bn : plan.name_en);
 
 /** Where every "Top up" goes: the pack list on the workstation page. */
-export const TOP_UP_HREF = '/workstation#top-up';
-export const PLANS_HREF = '/workstation#plans';
+export const PLAN_PAGE = '/creators/plan';
+export const TOP_UP_HREF = '/creators/plan#top-up';
+export const PLANS_HREF = '/creators/plan#plans';
 
 export const plansCopy = {
   en: {
     plansTitle: 'Plans',
-    plansIntro: 'The workstation is free for everyone. Plans only lower your ad fee and add SMS and calls.',
-    current: 'Your plan',
     monthly: 'Monthly',
     yearly: 'Yearly',
-    perMonth: '{price} a month',
-    perYear: '{price} a year',
     freePrice: 'Free',
-    fee: '{rate} fee on creator deals',
+    fee: '{rate} fee on what creators earn',
     sms: '{n} SMS a month',
     calls: '{n} automatic calls a month',
-    ai: '{n} AI order readings a month',
-    soon: 'Soon',
-    callsSoon: 'Automatic calls are not open for your shop yet.',
-    aiSoon: 'AI order reading is not open for your shop yet.',
-    priority: 'Priority support',
-    upgrade: 'Upgrade',
     payOff: "Payments open soon — we're adding our bKash/Nagad number",
-    change: 'Change to this',
-    renew: 'Renew',
-    keepTrial: 'Pay to keep it',
-    yours: 'Your plan',
     ends: 'Paid to {date}',
     trialEnds: 'Free trial to {date}',
     grace: 'Pay by {date} to keep it',
     noRenew: 'A web plan does not renew by itself: nothing to cancel. It ends on {date}, then you are on Free.',
-    trial: 'Try {name} free for {days} days',
     trialPhone: 'Verify your phone to start the free trial (once per person).',
-    trialUsed: 'The free trial was already used.',
-    trialStarted: 'Your free trial has started.',
     webOnly: 'Subscribe on web',
-    webOnlyHint: 'Plans are not sold in this app yet. Open ecomsbd.com on a computer or phone browser.',
     payTitle: 'Pay for {name}, {period}',
     changeDays: 'You have {left} days of {from} left. By price they become {days} days of {name}. With this payment you are paid to about {date}.',
     renewDays: 'You have {left} days of {name} left, and they all stay. With this payment you are paid to {date}.',
@@ -248,15 +249,11 @@ export const plansCopy = {
     trialPaid: 'The free trial ends when your payment is confirmed, and your paid time starts then: to about {date}.',
     sendTo: 'Send {amount} to',
     paid: 'Thank you. We check the TrxID, then your plan starts.',
-    calcTitle: 'Which plan is cheapest for you?',
     calcLabel: 'Creator deals a month (৳)',
-    calcExample: 'An example: you have no deal in the last 30 days.',
     calcSample: 'An example: ৳10,000 of creator deals in a month.',
-    calcYours: 'Your last 30 days.',
     calcBest: 'Cheapest',
     calcMonth: '{price} + {fee} fee = {total} a month',
-    breakEven: '{name} pays for itself from {amount} of deals a month.',
-    creditTitle: 'SMS and calls left',
+    breakEven: '{name} pays for itself when you pay creators {amount} a month.',
     source: { plan: 'Plan', ad_bonus: 'Ad bonus', grants: 'Given', bought: 'Bought' } as Record<CreditSource, string>,
     left: '{n} left',
     daysLeft: 'about {n} days left',
@@ -264,43 +261,24 @@ export const plansCopy = {
     low: 'Running low',
     empty: 'None left',
     topUp: 'Top up',
-    saveLine: 'On {name} this deal’s fee would be {fee} (save {save}).',
+    saveLine: 'On {name} the fee here would be {fee} (save {save}).',
     banner: 'From {date} the Free fee is {free} — {name} keeps it at {rate}.',
-    campaignOut: 'Out of SMS — top up to continue',
   },
   bn: {
     plansTitle: 'প্ল্যান',
-    plansIntro: 'ওয়ার্কস্টেশন সবার জন্য ফ্রি। প্ল্যান শুধু আপনার বিজ্ঞাপন ফি কমায় আর এসএমএস ও কল যোগ করে।',
-    current: 'আপনার প্ল্যান',
     monthly: 'মাসিক',
     yearly: 'বাৎসরিক',
-    perMonth: 'মাসে {price}',
-    perYear: 'বছরে {price}',
     freePrice: 'ফ্রি',
-    fee: 'ক্রিয়েটর ডিলে {rate} ফি',
+    fee: 'ক্রিয়েটরের আয়ের ওপর {rate} ফি',
     sms: 'মাসে {n}টি এসএমএস',
     calls: 'মাসে {n}টি অটোমেটিক কল',
-    ai: 'মাসে {n}টি এআই অর্ডার পড়া',
-    soon: 'শিগগির',
-    callsSoon: 'অটোমেটিক কল আপনার শপে এখনো চালু হয়নি।',
-    aiSoon: 'এআই অর্ডার পড়া আপনার শপে এখনো চালু হয়নি।',
-    priority: 'অগ্রাধিকার সাপোর্ট',
-    upgrade: 'আপগ্রেড',
     payOff: 'পেমেন্ট শিগগির চালু হবে — আমরা আমাদের বিকাশ/নগদ নম্বর যোগ করছি',
-    change: 'এটিতে বদলান',
-    renew: 'নবায়ন করুন',
-    keepTrial: 'পেমেন্ট করে চালু রাখুন',
-    yours: 'আপনার প্ল্যান',
     ends: '{date} পর্যন্ত পরিশোধিত',
     trialEnds: '{date} পর্যন্ত ফ্রি ট্রায়াল',
     grace: 'রাখতে {date}-এর মধ্যে পরিশোধ করুন',
     noRenew: 'ওয়েবের প্ল্যান নিজে থেকে নবায়ন হয় না: বাতিলের কিছু নেই। {date}-এ শেষ হবে, তারপর আপনি ফ্রি-তে থাকবেন।',
-    trial: '{days} দিন ফ্রি-তে {name} ব্যবহার করুন',
     trialPhone: 'ফ্রি ট্রায়াল শুরু করতে ফোন যাচাই করুন (প্রতি জনে একবার)।',
-    trialUsed: 'ফ্রি ট্রায়াল আগেই ব্যবহার করা হয়েছে।',
-    trialStarted: 'আপনার ফ্রি ট্রায়াল শুরু হয়েছে।',
     webOnly: 'ওয়েবে সাবস্ক্রাইব করুন',
-    webOnlyHint: 'এই অ্যাপে এখনো প্ল্যান বিক্রি হয় না। কম্পিউটার বা ফোনের ব্রাউজারে ecomsbd.com খুলুন।',
     payTitle: '{name}-এর জন্য পরিশোধ, {period}',
     changeDays: 'আপনার {from} প্ল্যানের {left} দিন বাকি আছে। দামের হিসাবে তা {name} প্ল্যানের {days} দিন হবে। এই পেমেন্টের পর মেয়াদ থাকবে প্রায় {date} পর্যন্ত।',
     renewDays: 'আপনার {name} প্ল্যানের {left} দিন বাকি আছে, সবগুলোই থাকবে। এই পেমেন্টের পর মেয়াদ থাকবে {date} পর্যন্ত।',
@@ -308,15 +286,11 @@ export const plansCopy = {
     trialPaid: 'পেমেন্ট নিশ্চিত হলে ফ্রি ট্রায়াল শেষ হবে, আর তখন থেকেই পেমেন্টের মেয়াদ শুরু: প্রায় {date} পর্যন্ত।',
     sendTo: '{amount} পাঠান এই নম্বরে',
     paid: 'ধন্যবাদ। আমরা TrxID যাচাই করব, তারপর আপনার প্ল্যান শুরু হবে।',
-    calcTitle: 'আপনার জন্য কোন প্ল্যান সবচেয়ে সস্তা?',
     calcLabel: 'মাসে ক্রিয়েটর ডিল (৳)',
-    calcExample: 'একটি উদাহরণ: গত ৩০ দিনে আপনার কোনো ডিল নেই।',
     calcSample: 'একটি উদাহরণ: মাসে ৳১০,০০০-এর ক্রিয়েটর ডিল।',
-    calcYours: 'আপনার গত ৩০ দিন।',
     calcBest: 'সবচেয়ে সস্তা',
     calcMonth: '{price} + {fee} ফি = মাসে {total}',
-    breakEven: 'মাসে {amount} ডিল থেকে {name} নিজের খরচ তুলে নেয়।',
-    creditTitle: 'এসএমএস ও কল বাকি',
+    breakEven: 'মাসে ক্রিয়েটরদের {amount} দিলে {name} নিজের খরচ তুলে নেয়।',
     source: { plan: 'প্ল্যান', ad_bonus: 'বিজ্ঞাপন বোনাস', grants: 'দেওয়া', bought: 'কেনা' } as Record<CreditSource, string>,
     left: '{n}টি বাকি',
     daysLeft: 'প্রায় {n} দিন চলবে',
@@ -324,9 +298,8 @@ export const plansCopy = {
     low: 'কমে আসছে',
     empty: 'শেষ',
     topUp: 'টপ আপ',
-    saveLine: '{name}-এ এই ডিলের ফি হতো {fee} ({save} সাশ্রয়)।',
+    saveLine: '{name}-এ এখানে ফি হতো {fee} ({save} সাশ্রয়)।',
     banner: '{date} থেকে ফ্রি প্ল্যানের ফি {free} — {name}-এ থাকে {rate}।',
-    campaignOut: 'এসএমএস শেষ — চালিয়ে যেতে টপ আপ করুন',
   },
 };
 

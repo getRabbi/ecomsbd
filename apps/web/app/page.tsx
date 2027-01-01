@@ -25,7 +25,7 @@ export default function IndexPage() {
 
 function IndexRedirect() {
   const router = useRouter();
-  const { session, loading, t } = useSession();
+  const { session, loading, locale } = useSession();
 
   useEffect(() => {
     if (loading) {
@@ -38,7 +38,7 @@ function IndexRedirect() {
 
   return (
     <div className="authpage">
-      <LogoLoader label={t('common.loading')} screen />
+      <LogoLoader label={locale === 'bn' ? 'লোড হচ্ছে' : 'Loading'} screen />
     </div>
   );
 }

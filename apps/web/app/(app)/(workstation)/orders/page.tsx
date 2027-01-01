@@ -1,11 +1,13 @@
 'use client';
 
+import '@/lib/seller-register';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 
 import { BookingOutcome, OrderPanel } from '@/components/OrderPanel';
 import { OrderComposer } from '@/components/OrderComposer';
 import { PasteDetect } from '@/components/PasteDetect';
+import { usePickup } from '@/components/setup/pickup';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
 import { ApiError, api, type Page } from '@/lib/api';
@@ -27,6 +29,7 @@ import type { OrderSummary } from '@/lib/types';
 import { useSearchParamState } from '@/lib/url-state';
 import { featureOpen } from '@/lib/features';
 import { useApi, useDebounced } from '@/lib/useApi';
+import { DESK_STEPS } from '@/lib/workstation';
 
 const PAGE_SIZE = 50;
 
@@ -61,6 +64,8 @@ export default function OrdersPage() {
   const market = featureOpen(me, 'deals');
   const [viaCreator, setViaCreator] = useState(params.get('via') === 'creator');
   const customerId = params.get('customer');
+  // One step of the Workstation's day (D21): the list behind a number on the first screen.
+  const [desk, setDesk] = useState(DESK_STEPS.find((step) => step === params.get('desk')) ?? null);
   const debouncedSearch = useDebounced(search);
 
   const [cursors, setCursors] = useState<string[]>([]);
@@ -83,17 +88,19 @@ export default function OrdersPage() {
       limit: PAGE_SIZE,
       cursor,
       status: status || undefined,
+      desk: desk ?? undefined,
       search: debouncedSearch.trim() || undefined,
       customer_id: customerId || undefined,
       via_creator: market && viaCreator ? true : undefined,
     }),
-    [cursor, status, debouncedSearch, customerId, market, viaCreator],
+    [cursor, status, desk, debouncedSearch, customerId, market, viaCreator],
   );
 
   const { data, loading, refreshing, error, reload } = useApi<Page<OrderSummary>>('/orders', query);
   const couriers = useApi<BookableCourier[]>(selected.size > 0 && can('order.book') ? '/couriers/bookable' : null);
   const bookableCouriers = (couriers.data ?? []).filter((row) => row.bookable);
   const provider = bulkCourier || bookableCouriers[0]?.provider || '';
+  const pickup = usePickup(bookableCouriers.length > 0);
 
   const rows = data?.items ?? [];
 
@@ -124,6 +131,7 @@ export default function OrdersPage() {
     setNotice(null);
     setReport(null);
     try {
+      if (!(await pickup.ready())) return;
       const result = await api.post<BookingReport>(
         '/couriers/orders/book-bulk',
         { order_ids: bookableSelected.map((row) => row.id) },
@@ -246,6 +254,21 @@ export default function OrdersPage() {
               </button>
             ) : null}
 
+            {desk ? (
+              <button
+                type="button"
+                className="btn btn--sm btn--primary"
+                aria-label={t('s.desk.showAll')}
+                onClick={() => {
+                  setDesk(null);
+                  resetPaging();
+                }}
+                data-testid="orders-desk"
+              >
+                {t(`s.desk.only.${desk}`)} ×
+              </button>
+            ) : null}
+
             {customerId ? (
               <button type="button" className="btn btn--sm" onClick={() => router.replace('/orders')}>
                 {t('orders.oneCustomer')} ×
@@ -327,6 +350,7 @@ export default function OrdersPage() {
               </button>
             </div>
           ) : null}
+          {selected.size > 0 ? pickup.question : null}
 
           {error && rows.length === 0 ? (
             <ErrorState error={error} onRetry={reload} />
@@ -335,15 +359,17 @@ export default function OrdersPage() {
               <table className="table">
                 <thead>
                   <tr>
-                    <th style={{ width: 36 }}>
-                      <input
-                        type="checkbox"
-                        checked={allOnPageSelected}
-                        onChange={(event) => setSelected(event.target.checked ? new Set(pageIds) : new Set())}
-                        // Says what it means: this page, not the whole shop.
-                        aria-label={`${t('common.selected')} — ${rows.length}`}
-                        disabled={rows.length === 0}
-                      />
+                    <th style={{ width: 36 }} data-label={t('common.pickAll')}>
+                      <label className="table__tick">
+                        <input
+                          type="checkbox"
+                          checked={allOnPageSelected}
+                          onChange={(event) => setSelected(event.target.checked ? new Set(pageIds) : new Set())}
+                          // Says what it means: this page, not the whole shop.
+                          aria-label={t('common.pickAll')}
+                          disabled={rows.length === 0}
+                        />
+                      </label>
                     </th>
                     <th>{t('orders.order')}</th>
                     <th>{t('orders.customer')}</th>
@@ -376,7 +402,9 @@ export default function OrdersPage() {
                           onClick={() => setOpenOrderId(order.id)}
                         >
                           <td onClick={(event) => event.stopPropagation()}>
-                            <input type="checkbox" checked={isSelected} onChange={() => toggle(order.id)} aria-label={order.order_number} />
+                            <label className="table__tick">
+                              <input type="checkbox" checked={isSelected} onChange={() => toggle(order.id)} aria-label={order.order_number} />
+                            </label>
                           </td>
                           <td>
                             <div className="table__primary">{order.order_number}</div>

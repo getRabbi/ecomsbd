@@ -225,7 +225,7 @@ function About({ data, reload }: { data: Detail; reload: () => void }) {
                   <ReasonAction
                     key={row.user_status}
                     label={row.user_status === 'SUSPENDED' ? 'Unblock person' : 'Block person'}
-                    warn={row.user_status === 'SUSPENDED' ? 'They can sign in again.' : 'They are signed out and cannot open any shop or Studio. The others in this shop work on.'}
+                    warn={row.user_status === 'SUSPENDED' ? 'They can log in again.' : 'They are logged out and cannot open any shop or Studio. The others in this shop work on.'}
                     testId="user-block"
                     run={async (reason) => {
                       await admin.call(`/users/${row.user_id}/${row.user_status === 'SUSPENDED' ? 'unblock' : 'block'}`, { method: 'POST', body: { reason } });

@@ -476,13 +476,3 @@ final similarDealsProvider = FutureProvider.autoDispose
 final followsProvider = FutureProvider.autoDispose<List<FollowedSeller>>((ref) {
   return ref.watch(discoveryRepositoryProvider).follows();
 });
-
-final recommendedCreatorsProvider = FutureProvider.autoDispose
-    .family<List<RecommendedCreator>, String>((ref, listingId) {
-      return ref.watch(discoveryRepositoryProvider).recommended(listingId);
-    });
-
-final lookalikeCreatorsProvider =
-    FutureProvider.autoDispose<List<RecommendedCreator>>((ref) {
-      return ref.watch(discoveryRepositoryProvider).lookalike();
-    });

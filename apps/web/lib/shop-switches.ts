@@ -87,7 +87,6 @@ export function parseWarningKey(code: string): SwitchStringKey | null {
 }
 
 export const shopSwitchesEn = {
-  'nav.features': 'Features',
   'sw.subtitle':
     'Each feature is off until you turn it on. Nothing calls a customer, sends an SMS or spends anything for your shop before that.',
   'sw.readOnly': 'Only the shop owner or a manager can change these.',
@@ -130,7 +129,6 @@ export const shopSwitchesEn = {
 export type SwitchStringKey = keyof typeof shopSwitchesEn;
 
 export const shopSwitchesBn: Record<SwitchStringKey, string> = {
-  'nav.features': 'ফিচার',
   'sw.subtitle':
     'আপনি চালু না করা পর্যন্ত প্রতিটি ফিচার বন্ধ থাকে। তার আগে আপনার শপের জন্য কোনো কল, SMS বা খরচ হয় না।',
   'sw.readOnly': 'শুধু শপের মালিক বা ম্যানেজার এগুলো বদলাতে পারেন।',

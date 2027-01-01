@@ -110,6 +110,11 @@ function ActiveCard({ version: { body, ...version } }: { version: PricingVersion
           ['Creator fee', percent(body.creator_fee_bps), 'on hires'],
           ['Withdrawal fee', percent(body.payout_fee_bps ?? 0), 'only when a creator withdraws'],
           [
+            'Least withdrawal',
+            body.payout_min_paisa === undefined ? 'server setting' : taka(body.payout_min_paisa),
+            body.payout_cooldown_days === undefined ? 'days between two: server setting' : body.payout_cooldown_days === 0 ? 'as often as they like' : `one in ${body.payout_cooldown_days} days`,
+          ],
+          [
             'SMS and calls',
             body.benefits.metered ? `${body.benefits.sms_segments} and ${body.benefits.auto_calls}` : 'not counted',
             body.benefits.metered ? 'free a month' : 'only the daily caps',

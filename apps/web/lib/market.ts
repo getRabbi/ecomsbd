@@ -29,7 +29,6 @@ export const marketEn = {
   'nav.studioEarnings': 'Earnings',
   'nav.studioInbox': 'Inbox',
   'nav.studioProfile': 'Profile',
-  'mkt.creatorsSubtitle': 'Creators promote your products and earn only on delivered orders.',
   'mkt.soonTitle': 'Coming soon',
   'mkt.studioTitle': 'Creator Studio',
   'mkt.studioSubtitle': 'Take deals, share your link and earn on every delivered order.',
@@ -41,19 +40,12 @@ export const marketEn = {
   'mkt.overview.deals': 'Your deals',
   'mkt.overview.newDeal': 'Create a deal',
   'mkt.overview.settings': 'Network settings',
-  'mkt.deals.title': 'Deals for creators',
-  'mkt.deals.empty': 'Create your first deal — it takes 2 minutes.',
-  'mkt.deals.perDelivered': '{amount} / delivered order',
   'mkt.status.DRAFT': 'Draft',
   'mkt.status.PENDING_REVIEW': 'In review',
   'mkt.status.ACTIVE': 'Live',
   'mkt.status.PAUSED': 'Paused',
   'mkt.status.ENDED': 'Ended',
   'mkt.status.REJECTED': 'Rejected',
-  'mkt.action.pause': 'Pause',
-  'mkt.action.resume': 'Resume',
-  'mkt.action.end': 'End',
-  'mkt.action.edit': 'Edit',
   'mkt.wizard.title': 'New deal',
   'mkt.wizard.step1': '1. Product',
   'mkt.wizard.step2': '2. Commission',
@@ -83,33 +75,19 @@ export const marketEn = {
   'mkt.wizard.published': 'Your deal is live on ecomsbd Network.',
   'mkt.wizard.held': 'Your deal is waiting for review. We will tell you when it is live.',
   'mkt.wizard.kit': 'Content kit preview',
-  'mkt.settings.title': 'Network settings',
-  'mkt.settings.publicPage': 'Public seller page',
-  'mkt.settings.publicSlug': 'Page address (ecomsbd.com/shop/…)',
-  'mkt.settings.publicName': 'Name shown on deals',
-  'mkt.settings.enabled': 'Show my public page',
   'mkt.settings.save': 'Save',
   'mkt.saved': 'Saved.',
   'mkt.studio.createTitle': 'Become a creator',
   'mkt.studio.createBody': 'Create your creator workspace to take deals and earn on delivered orders. Your shop stays as it is.',
   'mkt.studio.createName': 'Your creator name',
   'mkt.studio.create': 'Create creator workspace',
-  'mkt.studio.closed': 'Creator sign-up opens soon.',
+  'mkt.studio.closed': 'Creator accounts open soon.',
   'mkt.studio.switch': 'Open my creator workspace',
-  'mkt.onb.title': 'Set up your creator profile',
-  'mkt.onb.handle': 'Choose your handle',
   'mkt.profile.private': 'This is a test profile. It has no public page, so its link cannot be shared.',
-  'mkt.onb.handleHint': '3–24 letters, numbers, _ or . — your page will be ecomsbd.com/@handle',
-  'mkt.onb.niches': 'Pick at least 3 niches',
-  'mkt.onb.channel': 'Add a channel you post on',
   'mkt.onb.platform': 'Platform',
   'mkt.onb.url': 'Link',
   'mkt.onb.followers': 'Followers (your own count; support verifies it later)',
   'mkt.onb.districts': 'Where is your audience?',
-  'mkt.onb.terms': 'Accept the creator terms: commission is earned only on delivered orders, released after a short hold for returns.',
-  'mkt.onb.accept': 'Accept and finish',
-  'mkt.onb.next': 'Next',
-  'mkt.onb.done': 'Your profile is ready. Deals for you will appear here.',
   'mkt.profile.title': 'Profile',
   'mkt.profile.handle': 'Handle',
   'mkt.profile.handleHint': '3–24 letters, numbers, _ or . — you can change it once in 30 days. Your old page address keeps working for 90 days.',
@@ -138,7 +116,6 @@ export const marketBn: Record<MarketKey, string> = {
   'nav.studioEarnings': 'আয়',
   'nav.studioInbox': 'ইনবক্স',
   'nav.studioProfile': 'প্রোফাইল',
-  'mkt.creatorsSubtitle': 'ক্রিয়েটররা আপনার পণ্য প্রচার করেন, আর কমিশন পান শুধু ডেলিভারি হওয়া অর্ডারে।',
   'mkt.soonTitle': 'শিগগিরই আসছে',
   'mkt.studioTitle': 'ক্রিয়েটর স্টুডিও',
   'mkt.studioSubtitle': 'ডিল নিন, লিংক শেয়ার করুন, প্রতিটি ডেলিভারি হওয়া অর্ডারে আয় করুন।',
@@ -150,19 +127,12 @@ export const marketBn: Record<MarketKey, string> = {
   'mkt.overview.deals': 'আপনার ডিল',
   'mkt.overview.newDeal': 'নতুন ডিল তৈরি করুন',
   'mkt.overview.settings': 'নেটওয়ার্ক সেটিংস',
-  'mkt.deals.title': 'ক্রিয়েটরদের জন্য ডিল',
-  'mkt.deals.empty': 'প্রথম ডিল তৈরি করুন — ২ মিনিট লাগবে।',
-  'mkt.deals.perDelivered': '{amount} / ডেলিভারি হওয়া অর্ডার',
   'mkt.status.DRAFT': 'খসড়া',
   'mkt.status.PENDING_REVIEW': 'রিভিউতে',
   'mkt.status.ACTIVE': 'চালু',
   'mkt.status.PAUSED': 'থামানো',
   'mkt.status.ENDED': 'শেষ',
   'mkt.status.REJECTED': 'বাতিল',
-  'mkt.action.pause': 'থামান',
-  'mkt.action.resume': 'আবার চালু করুন',
-  'mkt.action.end': 'শেষ করুন',
-  'mkt.action.edit': 'এডিট',
   'mkt.wizard.title': 'নতুন ডিল',
   'mkt.wizard.step1': '১. পণ্য',
   'mkt.wizard.step2': '২. কমিশন',
@@ -192,33 +162,19 @@ export const marketBn: Record<MarketKey, string> = {
   'mkt.wizard.published': 'আপনার ডিল ecomsbd Network-এ চালু হয়েছে।',
   'mkt.wizard.held': 'আপনার ডিল রিভিউয়ের অপেক্ষায়। চালু হলে জানিয়ে দেব।',
   'mkt.wizard.kit': 'কনটেন্ট কিটের প্রিভিউ',
-  'mkt.settings.title': 'নেটওয়ার্ক সেটিংস',
-  'mkt.settings.publicPage': 'পাবলিক সেলার পেজ',
-  'mkt.settings.publicSlug': 'পেজের ঠিকানা (ecomsbd.com/shop/…)',
-  'mkt.settings.publicName': 'ডিলে যে নাম দেখাবে',
-  'mkt.settings.enabled': 'আমার পাবলিক পেজ দেখান',
   'mkt.settings.save': 'সেভ করুন',
   'mkt.saved': 'সেভ হয়েছে।',
   'mkt.studio.createTitle': 'ক্রিয়েটর হোন',
   'mkt.studio.createBody': 'ডিল নিতে আর ডেলিভারি হওয়া অর্ডারে আয় করতে ক্রিয়েটর ওয়ার্কস্পেস তৈরি করুন। আপনার শপ যেমন আছে তেমনই থাকবে।',
   'mkt.studio.createName': 'আপনার ক্রিয়েটর নাম',
   'mkt.studio.create': 'ক্রিয়েটর ওয়ার্কস্পেস তৈরি করুন',
-  'mkt.studio.closed': 'ক্রিয়েটর সাইন-আপ শিগগিরই চালু হবে।',
+  'mkt.studio.closed': 'ক্রিয়েটর অ্যাকাউন্ট শিগগিরই চালু হবে।',
   'mkt.studio.switch': 'আমার ক্রিয়েটর ওয়ার্কস্পেস খুলুন',
-  'mkt.onb.title': 'ক্রিয়েটর প্রোফাইল সাজান',
-  'mkt.onb.handle': 'আপনার হ্যান্ডেল বেছে নিন',
   'mkt.profile.private': 'এটি একটি টেস্ট প্রোফাইল। এর কোনো পাবলিক পেজ নেই, তাই লিংক শেয়ার করা যাবে না।',
-  'mkt.onb.handleHint': '৩–২৪টি অক্ষর, সংখ্যা, _ বা . — আপনার পেজ হবে ecomsbd.com/@handle',
-  'mkt.onb.niches': 'কমপক্ষে ৩টি বিষয় বেছে নিন',
-  'mkt.onb.channel': 'যেখানে পোস্ট করেন সেই চ্যানেল যোগ করুন',
   'mkt.onb.platform': 'প্ল্যাটফর্ম',
   'mkt.onb.url': 'লিংক',
   'mkt.onb.followers': 'ফলোয়ার (আপনার দেওয়া সংখ্যা; পরে সাপোর্ট যাচাই করবে)',
   'mkt.onb.districts': 'আপনার অডিয়েন্স কোথায়?',
-  'mkt.onb.terms': 'ক্রিয়েটরের শর্ত মেনে নিন: কমিশন শুধু ডেলিভারি হওয়া অর্ডারে, রিটার্নের জন্য অল্প কিছুদিন রাখার পর ছাড়া হয়।',
-  'mkt.onb.accept': 'মেনে নিয়ে শেষ করুন',
-  'mkt.onb.next': 'পরের ধাপ',
-  'mkt.onb.done': 'আপনার প্রোফাইল তৈরি। আপনার জন্য ডিল এখানে আসবে।',
   'mkt.profile.title': 'প্রোফাইল',
   'mkt.profile.handle': 'হ্যান্ডেল',
   'mkt.profile.handleHint': '৩–২৪টি অক্ষর, সংখ্যা, _ বা . — ৩০ দিনে একবার বদলানো যায়। আপনার পুরোনো পেজের ঠিকানা ৯০ দিন কাজ করবে।',
@@ -266,6 +222,20 @@ export interface ListingView {
   moderation_reason: string | null;
   terms: Terms | null;
   terms_version: number;
+  /** `?results=true`: the last 30 days, who sells it now and what is left. */
+  results?: ListingResults;
+}
+
+export interface ListingResults {
+  days: number;
+  orders: number;
+  delivered: number;
+  sales_paisa: number;
+  /** The first few faces; `creators_count` is all of them. */
+  creators: { name: string; handle: string | null; avatar_url: string | null }[];
+  creators_count: number;
+  /** `null`: the shop does not count this product's stock. */
+  stock: number | null;
 }
 
 export interface MarketSettings {
@@ -275,6 +245,8 @@ export interface MarketSettings {
   default_terms?: Terms;
   /** Q-1 (a72001): who approves applications on NEW listings. */
   default_deal_mode?: 'OPEN' | 'APPROVAL';
+  /** Where a creator's link leads on NEW products: FORM, MESSENGER, WHATSAPP. */
+  default_destination?: string;
   /** Q-1 (a72001): the note on every creator statement ("Paying creators"). */
   payout_note?: string | null;
   public_page_enabled: boolean;
@@ -294,6 +266,8 @@ export interface MarketSettings {
   cover_set?: boolean;
   logo_url?: string | null;
   cover_url?: string | null;
+  /** How ready the shop page is, by the rule of Home (absent from an older API). */
+  setup?: import('./shop-setup').ShopSetup;
 }
 
 export interface AdviceInputs {

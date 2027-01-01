@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
-import '../../core/money.dart';
 import '../../data/billing/billing_providers.dart';
 import '../../data/billing/manual_payment.dart';
 import '../../data/billing/models.dart';
@@ -13,6 +12,7 @@ import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../market_v2/mv_ui.dart';
 import '../shared/data_state.dart';
 import 'fee_widgets.dart';
 
@@ -192,7 +192,7 @@ class _PackShopState extends ConsumerState<PackShop>
                         Expanded(
                           child: Text(
                             '${bangla ? item.nameBn : item.nameEn} · '
-                            '${Money(item.payPaisa).format()}',
+                            '${context.taka(item.payPaisa)}',
                             style: EcomsbdType.bodyStrong,
                           ),
                         ),
@@ -214,7 +214,7 @@ class _PackShopState extends ConsumerState<PackShop>
                         key: ValueKey<String>('pack-${item.code}'),
                         label: Text(
                           '${bangla ? item.nameBn : item.nameEn} · '
-                          '${Money(item.payPaisa).format()}',
+                          '${context.taka(item.payPaisa)}',
                         ),
                         selected: item.code == pack.code,
                         onSelected: (_) => setState(() => _picked = item.code),
@@ -245,7 +245,7 @@ class _PackShopState extends ConsumerState<PackShop>
                 const SizedBox(height: EcomsbdSpacing.sm),
                 Text(
                   context.tr('fee.sendTo', <String, Object?>{
-                    'amount': Money(pack.payPaisa).format(),
+                    'amount': context.taka(pack.payPaisa),
                   }),
                   key: const ValueKey<String>('pack-amount'),
                   style: EcomsbdType.body,

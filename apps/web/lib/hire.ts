@@ -6,6 +6,15 @@ import type { HireTerms, RatePackage } from './channel';
  * Types mirror `/v1/social/*`, `/v1/rate-card`, `/v1/portfolio`, `/v1/media-kit`.
  */
 
+export interface PlatformStatus {
+  code: string;
+  name: string;
+  verified_views: boolean;
+  needs_connection: boolean;
+  available: boolean;
+  blocked: string | null;
+}
+
 export interface SocialChannelView {
   id: string;
   platform: string;
@@ -18,22 +27,6 @@ export interface SocialChannelView {
   status: 'PENDING' | 'VERIFIED';
   ownership_code: string | null;
   ownership_how_to: { en: string; bn: string } | null;
-}
-
-export interface PlatformStatus {
-  code: string;
-  name: string;
-  verified_views: boolean;
-  needs_connection: boolean;
-  available: boolean;
-  blocked: string | null;
-}
-
-export interface SocialConnectionView {
-  id: string;
-  platform: string;
-  account_name: string | null;
-  status: 'LIVE' | 'EXPIRED';
 }
 
 export interface PortfolioItemView {
@@ -142,28 +135,17 @@ export const hireEn = {
   'hire.ch.verify': 'Verify',
   'hire.ch.videoLink': 'Video link (if the code is in a video description)',
   'hire.ch.remove': 'Remove',
-  'hire.ch.verified': 'Verified',
   'hire.ch.pending': 'Waiting for the code',
-  'hire.ch.empty': 'No channel yet. Add your first one.',
-  'hire.ch.connect': 'Connect {name}',
-  'hire.ch.connections': 'Connected accounts',
   'hire.ch.linkOff': 'Adding YouTube links is not open yet. You can still take deals and work without it.',
-  'hire.ch.notYet': '{name} is waiting for the platform’s approval. You can still work with flat prices there.',
-  'hire.ch.expired': 'Expired: connect again',
-  'hire.ch.disconnect': 'Disconnect',
   'hire.ch.followers': 'followers',
-  'hire.ch.result.connected': 'Connected. Your verified numbers will show on your profile.',
-  'hire.ch.result.declined': 'You did not allow the connection. Nothing changed.',
-  'hire.ch.result.expired': 'That link is no longer valid. Start again.',
-  'hire.ch.result.failed': 'The connection did not work. Try again later.',
   'hire.pf.title': 'Portfolio',
-  'hire.pf.sub': 'Your latest YouTube videos sync every night: hide what you do not want on your public page. TikTok videos are here only if you chose them.',
+  'hire.pf.sub': 'New posts from your connected accounts come here by themselves: hide what you do not want on your public page. TikTok videos are here only if you chose them.',
   'hire.pf.addLink': 'Add one of your videos by link',
   'hire.pf.hide': 'Hide',
   'hire.pf.show': 'Show',
   'hire.pf.feature': 'Feature',
   'hire.pf.unfeature': 'Stop featuring',
-  'hire.pf.empty': 'No videos yet. YouTube videos appear after the first nightly sync.',
+  'hire.pf.empty': 'No videos yet. Connect an account above and your newest posts come here.',
   'hire.pf.gone': 'No longer public',
   'hire.pf.views': 'verified views',
   'hire.rc.title': 'Rate card',
@@ -231,28 +213,17 @@ export const hireBn: typeof hireEn = {
   'hire.ch.verify': 'যাচাই করুন',
   'hire.ch.videoLink': 'ভিডিওর লিংক (কোডটি ভিডিওর বিবরণে থাকলে)',
   'hire.ch.remove': 'সরান',
-  'hire.ch.verified': 'যাচাই করা',
   'hire.ch.pending': 'কোডের অপেক্ষায়',
-  'hire.ch.empty': 'এখনো কোনো চ্যানেল নেই। প্রথমটি যোগ করুন।',
-  'hire.ch.connect': '{name} কানেক্ট করুন',
-  'hire.ch.connections': 'কানেক্ট করা অ্যাকাউন্ট',
   'hire.ch.linkOff': 'YouTube লিংক যোগ করা এখনো চালু হয়নি। এটি ছাড়াই ডিল নিতে ও কাজ করতে পারবেন।',
-  'hire.ch.notYet': '{name} প্ল্যাটফর্মের অনুমোদনের অপেক্ষায়। ততদিন সেখানে নির্দিষ্ট দামে কাজ করতে পারবেন।',
-  'hire.ch.expired': 'মেয়াদ শেষ: আবার কানেক্ট করুন',
-  'hire.ch.disconnect': 'ডিসকানেক্ট করুন',
   'hire.ch.followers': 'ফলোয়ার',
-  'hire.ch.result.connected': 'কানেক্ট হয়েছে। যাচাই করা সংখ্যা আপনার প্রোফাইলে দেখা যাবে।',
-  'hire.ch.result.declined': 'আপনি অনুমতি দেননি। কিছু বদলায়নি।',
-  'hire.ch.result.expired': 'লিংকটির মেয়াদ শেষ। আবার শুরু করুন।',
-  'hire.ch.result.failed': 'কানেক্ট হয়নি। একটু পরে আবার চেষ্টা করুন।',
   'hire.pf.title': 'পোর্টফোলিও',
-  'hire.pf.sub': 'নতুন YouTube ভিডিও প্রতি রাতে নিজে থেকে আসে: পাবলিক পেজে যা দেখাতে চান না, লুকিয়ে রাখুন। TikTok ভিডিও শুধু আপনি বেছে নিলেই এখানে আসে।',
+  'hire.pf.sub': 'কানেক্ট করা অ্যাকাউন্টের নতুন পোস্ট নিজে থেকেই এখানে আসে: পাবলিক পেজে যা দেখাতে চান না, লুকিয়ে রাখুন। TikTok ভিডিও শুধু আপনি বেছে নিলেই এখানে আসে।',
   'hire.pf.addLink': 'লিংক দিয়ে নিজের ভিডিও যোগ করুন',
   'hire.pf.hide': 'লুকান',
   'hire.pf.show': 'দেখান',
   'hire.pf.feature': 'সামনে রাখুন',
   'hire.pf.unfeature': 'সামনে থেকে সরান',
-  'hire.pf.empty': 'এখনো কোনো ভিডিও নেই। প্রথম রাতের সিঙ্কের পরে YouTube ভিডিও আসবে।',
+  'hire.pf.empty': 'এখনো কোনো ভিডিও নেই। উপরে একটি অ্যাকাউন্ট কানেক্ট করুন, নতুন পোস্টগুলো এখানে আসবে।',
   'hire.pf.gone': 'এখন আর পাবলিক নয়',
   'hire.pf.views': 'যাচাই করা ভিউ',
   'hire.rc.title': 'রেট কার্ড',

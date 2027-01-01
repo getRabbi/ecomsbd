@@ -116,8 +116,8 @@ export function perDelivered(deal: Pick<DealCard, 'per_delivered_paisa'>, locale
 }
 
 /** The studio's take flow, through sign-in when needed. */
-export function takeHref(slug: string): string {
-  return `${APP}/studio/deals/${encodeURIComponent(slug)}?take=1`;
+export function takeHref(slug: string, locale: NetLocale): string {
+  return `${APP}/studio/deals/${encodeURIComponent(slug)}?take=1&lang=${locale}`;
 }
 
 /** Simulator rows: what a creator earns at a few delivered counts. */

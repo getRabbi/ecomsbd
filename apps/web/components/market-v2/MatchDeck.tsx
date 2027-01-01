@@ -7,7 +7,7 @@ import { useState } from 'react';
 
 import { ErrorState } from '@/components/ui';
 import { inDigits } from '@/lib/digits';
-import { fromFeed, matchPercent, nextIsToday, nextTime, shownPrice, type Matches, type MatchItem } from '@/lib/market-v2';
+import { fromFeed, matchPercent, nextIsToday, nextTime, type Matches, type MatchItem } from '@/lib/market-v2';
 import { formatPaisa } from '@/lib/money';
 import { reasonText } from '@/lib/seller-feed';
 import { useSession } from '@/lib/session';
@@ -17,6 +17,7 @@ import { creatorHref, useFormatLabel, useWhere } from './CreatorCardV2';
 import { Deck } from './Deck';
 import { Photo } from './Face';
 import { VerifiedMark } from './icons';
+import { useWholePrice } from './useWholePrice';
 
 const REASONS = 3;
 
@@ -24,7 +25,7 @@ const REASONS = 3;
  * Today's matches, one at a time: Skip, Save or Invite. The dots are the real number of
  * them. At the end it says when new ones come; nothing counts down (D9).
  */
-export function MatchDeck({ matches, actions }: { matches: Matches; actions: CreatorActions }) {
+export function MatchDeck({ matches, actions, priced = true }: { matches: Matches; actions: CreatorActions; /** `false`: no price of a paid video (D9). */ priced?: boolean }) {
   const { t, locale } = useSession();
   const { items } = matches;
   // Opens at the first one the shop has not decided on; a reload does not start over.
@@ -53,12 +54,12 @@ export function MatchDeck({ matches, actions }: { matches: Matches; actions: Cre
       next={t(nextIsToday(matches.next_at) ? 'mv.m.later' : 'mv.m.tomorrow', { time: nextTime(matches.next_at, locale) })}
       onAgain={() => setAt(0)}
     >
-      {item ? <Match key={item.creator.handle} item={item} subject={subjectOf(item, at + 1)} actions={actions} onNext={() => setAt((n) => n + 1)} /> : null}
+      {item ? <Match key={item.creator.handle} item={item} subject={subjectOf(item, at + 1)} actions={actions} priced={priced} onNext={() => setAt((n) => n + 1)} /> : null}
     </Deck>
   );
 }
 
-function Match({ item, subject, actions, onNext }: { item: MatchItem; subject: Subject; actions: CreatorActions; onNext: () => void }) {
+function Match({ item, subject, actions, priced, onNext }: { item: MatchItem; subject: Subject; actions: CreatorActions; priced: boolean; onNext: () => void }) {
   const { t, locale } = useSession();
   const formatLabel = useFormatLabel();
   const where = useWhere();
@@ -72,7 +73,7 @@ function Match({ item, subject, actions, onNext }: { item: MatchItem; subject: S
   }
 
   const { creator } = subject;
-  const price = shownPrice(creator);
+  const price = useWholePrice([creator], priced)(creator);
   const pct = matchPercent(item);
   const place = where(creator);
   const title = String(item.params.listing_title ?? '');
@@ -106,7 +107,7 @@ function Match({ item, subject, actions, onNext }: { item: MatchItem; subject: S
               </li>
             ))}
           </ol>
-          {price?.paisa ? (
+          {price ? (
             <p className="mv-deck__price">
               {price.format ? t('mv.m.price', { format: formatLabel(price.format) }) : t('mv.from')} <b>{formatPaisa(price.paisa, { locale })}</b>
             </p>

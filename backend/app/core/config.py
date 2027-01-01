@@ -784,7 +784,12 @@ class Settings(BaseSettings):
     market_hold_max_days: int = Field(default=21, ge=0, le=90)
     #: DIRECT: days a seller has to pay a weekly statement.
     market_statement_due_days: int = Field(default=7, ge=1, le=60)
-    market_min_payout_paisa: int = Field(default=50_000, ge=0)
+    #: The least a creator withdraws, how many days apart, and how long a changed payout
+    #: method waits. The Pricing Book's ``payout_min_paisa`` and ``payout_cooldown_days``
+    #: win when a version has them (app.market_ledger.withdrawals).
+    market_min_payout_paisa: int = Field(default=100_000, ge=0)
+    market_payout_cooldown_days: int = Field(default=7, ge=0, le=90)
+    market_payout_method_wait_hours: int = Field(default=24, ge=0, le=720)
     market_min_wallet_to_publish_paisa: int = Field(default=100_000, ge=0)
     #: Tax withheld from a creator's commission, in basis points (0 until advised).
     market_creator_tds_bps: int = Field(default=0, ge=0, le=10_000)
@@ -824,8 +829,12 @@ class Settings(BaseSettings):
     cloudflare_analytics_account_id: str | None = None
     #: V5 WP-M4.3: the ESCROW payment rail. ``none`` until a partner is signed
     #: (``BLOCKED: PAYMENT_PARTNER_CONTRACT_REQUIRED``); ``fake`` is the local/test
-    #: double and is refused outside local/test.
+    #: double and is refused outside local/test; ``manual`` is a person who sends each
+    #: withdrawal and is refused in production without the next setting.
     payment_rail: str = "none"
+    #: The operator has a lawyer's written answer that ecomsbd may hold creators' money and
+    #: pay it out. Never set it to make a check pass.
+    market_payout_legal_ok: bool = False
     #: REQUIRED WHEN a rail is set: the rail webhook's shared secret (HMAC) and
     #: the path token. The webhook refuses everything while either is missing.
     payment_rail_webhook_secret: SecretStr | None = None
@@ -886,7 +895,16 @@ class Settings(BaseSettings):
     youtube_api_key: SecretStr | None = None
     #: YouTube units a day for every V6 job together (default quota 10,000; §1.4).
     youtube_daily_unit_budget: int = Field(default=5000, ge=0, le=10_000)
-    #: ``social_meta_enabled`` reuses META_APP_ID / META_APP_SECRET (the WhatsApp app above).
+    #: "Connect with Google" for YouTube: the web client whose redirect is
+    #: ``/v1/social/oauth/google/callback`` (both or neither). It only proves whose channel it
+    #: is. Without it a channel is proven with a code in its description.
+    youtube_oauth_client_id: str | None = None
+    youtube_oauth_client_secret: SecretStr | None = None
+    #: ``social_meta_enabled``: Facebook Pages reuse META_APP_ID / META_APP_SECRET (the WhatsApp
+    #: app above). Instagram Login has its own id and secret in the same Meta app (both or
+    #: neither): App Dashboard, Instagram, "API setup with Instagram login".
+    instagram_app_id: str | None = None
+    instagram_app_secret: SecretStr | None = None
     #: Which TikTok app creators connect through. ``sandbox`` (the default): only
     #: workspaces marked as test (``tenants.is_test``) connect, through the Sandbox app.
     #: ``production``: everyone else connects through the approved app too. A test
@@ -1006,6 +1024,10 @@ class Settings(BaseSettings):
         "cloudflare_analytics_account_id",
         "ai_market_model",
         "youtube_api_key",
+        "youtube_oauth_client_id",
+        "youtube_oauth_client_secret",
+        "instagram_app_id",
+        "instagram_app_secret",
         "tiktok_client_key",
         "tiktok_client_secret",
         "tiktok_sandbox_client_key",
@@ -1120,13 +1142,17 @@ class Settings(BaseSettings):
             raise ValueError("MARKET_SELLER_TAB must be TAB or MORE")
         return normalized
 
+    @property
+    def manual_payouts_allowed(self) -> bool:
+        return self.market_payout_legal_ok or self.app_env is not AppEnv.PRODUCTION
+
     @field_validator("payment_rail")
     @classmethod
     def _validate_payment_rail(cls, value: str) -> str:
         normalized = value.strip().lower() or "none"
-        if normalized not in {"none", "fake"}:
+        if normalized not in {"none", "fake", "manual"}:
             raise ValueError(
-                "PAYMENT_RAIL must be none or fake until a partner contract exists "
+                "PAYMENT_RAIL must be none, fake or manual until a partner contract exists "
                 "(docs/providers/payment_rails/<partner>/CONTRACT.md)"
             )
         return normalized
@@ -1479,6 +1505,10 @@ class Settings(BaseSettings):
             problems.append("DISCOVERY_DB_SOFT_LIMIT_MB must be below DISCOVERY_DB_HARD_LIMIT_MB")
         if (self.cloudflare_account_id is None) != (self.cloudflare_ai_api_token is None):
             problems.append("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_API_TOKEN go together")
+        if (self.youtube_oauth_client_id is None) != (self.youtube_oauth_client_secret is None):
+            problems.append("set both YOUTUBE_OAUTH_CLIENT_ID and _SECRET, or neither")
+        if (self.instagram_app_id is None) != (self.instagram_app_secret is None):
+            problems.append("set both INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET, or neither")
         if (self.tiktok_client_key is None) != (self.tiktok_client_secret is None):
             problems.append("TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET go together")
         if (self.tiktok_sandbox_client_key is None) != (self.tiktok_sandbox_client_secret is None):
@@ -1496,6 +1526,11 @@ class Settings(BaseSettings):
                 problems.append("EMBEDDINGS_PROVIDER=fake is forbidden outside local/test")
             if self.payment_rail == "fake":
                 problems.append("PAYMENT_RAIL=fake is forbidden outside local/test")
+            if self.payment_rail == "manual" and not self.manual_payouts_allowed:
+                problems.append(
+                    "PAYMENT_RAIL=manual needs MARKET_PAYOUT_LEGAL_OK=true in production: "
+                    "a lawyer's written answer that creators' money may be held and paid out"
+                )
             for name, secret in (
                 ("MARKET_LINK_HMAC_KEY", self.market_link_hmac_key),
                 ("MARKET_IP_HASH_KEY", self.market_ip_hash_key),
