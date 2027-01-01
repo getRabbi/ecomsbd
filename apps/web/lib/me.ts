@@ -31,6 +31,9 @@ export function shownShop(me: Me | null): ShopSummary | null {
  */
 export const KIND_KEY = 'ecomsbd.kind';
 
+/** Holds the id of this person's finished shop or Studio, once this browser has opened it. */
+export const readyKey = (userId: string) => `ecomsbd.readyShop.${userId}`;
+
 export function rememberedKind(): WorkspaceKind | null {
   const kind = readPref(KIND_KEY);
   return kind === 'SELLER' || kind === 'CREATOR' ? kind : null;

@@ -65,6 +65,7 @@ from app.couriers.returns import CourierReturnService
 from app.couriers.status_sync import StatusSyncService
 from app.db.session import session_scope
 from app.entitlements.service import EntitlementService
+from app.market import last_home
 from app.money.service import ReceivableService
 from app.notifications.transport import EmailTransport, build_email_transport
 from app.tenants.models import TenantKind
@@ -214,6 +215,10 @@ async def commit_before_answering(connection: HTTPConnection, db: DbSession) -> 
         return
     if db.info.pop(_WROTE, False) or db.new or db.dirty or db.deleted:
         await db.commit()
+        caller: Principal | None = getattr(connection.state, _PRINCIPAL_STATE, None)
+        seen_only = connection.url.path in last_home.SIGNALS
+        if caller is not None and caller.tenant_id is not None and not seen_only:
+            await last_home.forget(get_settings(), caller.tenant_id)
 
 
 # --------------------------------------------------------------------------- #
@@ -285,19 +290,28 @@ async def authenticate_access_token(db: AsyncSession, settings: Settings, token:
 
         async def load() -> tuple[User, AuthSession, list[TenantSummary], bool]:
             known = await known_caller(db, claims)
-            loaded_user = known[0] if known else await resolve_user(db, verifier, token, claims)
-            row = await resolve_session(db, claims, loaded_user, known[1] if known else None)
+            if known is not None:
+                loaded_user, found, listed = known
+            else:
+                loaded_user, found = await resolve_user(db, verifier, token, claims), None
+                auth = await get_auth_service(db, settings, await get_rate_limiter())
+                listed = await auth.list_memberships(loaded_user.id)
+            # One workspace, or a shop and a Studio: open the one used last (WP-S4).
+            opened = auto_tenant(listed, loaded_user.last_tenant_id)
+            row = await resolve_session(
+                db, claims, loaded_user, found, tenant_id=opened.id if opened else None
+            )
             if claims.legacy:
                 note_legacy_sign_in(claims, accepted=True)
-            auth = await get_auth_service(db, settings, await get_rate_limiter())
-            listed = await auth.list_memberships(loaded_user.id)
-            changed = False
-            if row.tenant_id is None:
-                # One workspace, or a shop and a Studio: open the one used last (WP-S4).
-                opened = auto_tenant(listed, loaded_user.last_tenant_id)
-                if opened is not None:
-                    row.tenant_id = opened.id
-                    changed = True
+            changed = known is None
+            if row.tenant_id is None and opened is not None:
+                row.tenant_id = opened.id
+                changed = True
+            if changed or found is None:
+                # A sign-in stands by itself. Left to the end of the request it held the
+                # session's row, and every other read of the first page waited for it.
+                await db.commit()
+                db.info.pop(_WROTE, None)  # not a change the request made
             return loaded_user, row, listed, changed
 
         # P1: a short per-process cache of this resolution (see principal_cache).

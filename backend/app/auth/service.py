@@ -158,6 +158,30 @@ class TenantSummary:
     is_test: bool = False
 
 
+#: Which memberships let a person in; for a read that joins ``TenantUser`` and ``Tenant``.
+OPEN_MEMBERSHIP = (
+    TenantUser.is_active.is_(True),
+    # A shop scheduled for deletion stays reachable for the grace period: that is when its
+    # owner exports data or cancels. Executing the deletion detaches every member, which is
+    # what ends access. Suspended shops stay out.
+    Tenant.status.in_((TenantStatus.ACTIVE, TenantStatus.PENDING_DELETION)),
+    Tenant.deleted_at.is_(None),
+)
+
+
+def summary_of(membership: TenantUser, tenant: Tenant) -> TenantSummary:
+    return TenantSummary(
+        id=tenant.id,
+        name=tenant.name,
+        role=membership.role,
+        onboarding_complete=tenant.onboarding_complete,
+        kind=tenant.kind,
+        workspace_mode=tenant.workspace_mode,
+        network_status=tenant.network_status,
+        is_test=tenant.is_test,
+    )
+
+
 def auto_tenant(
     memberships: list[TenantSummary], last_tenant_id: uuid.UUID | None
 ) -> TenantSummary | None:
@@ -552,33 +576,12 @@ class AuthService:
                 await self._db.execute(
                     sa.select(TenantUser, Tenant)
                     .join(Tenant, Tenant.id == TenantUser.tenant_id)
-                    .where(
-                        TenantUser.user_id == user_id,
-                        TenantUser.is_active.is_(True),
-                        # A shop scheduled for deletion stays reachable for the
-                        # grace period: that is when its owner exports data or
-                        # cancels. Executing the deletion detaches every member,
-                        # which is what ends access. Suspended shops stay out.
-                        Tenant.status.in_((TenantStatus.ACTIVE, TenantStatus.PENDING_DELETION)),
-                        Tenant.deleted_at.is_(None),
-                    )
+                    .where(TenantUser.user_id == user_id, *OPEN_MEMBERSHIP)
                     .order_by(Tenant.created_at)
                 )
             ).all()
 
-        return [
-            TenantSummary(
-                id=tenant.id,
-                name=tenant.name,
-                role=membership.role,
-                onboarding_complete=tenant.onboarding_complete,
-                kind=tenant.kind,
-                workspace_mode=tenant.workspace_mode,
-                network_status=tenant.network_status,
-                is_test=tenant.is_test,
-            )
-            for membership, tenant in rows
-        ]
+        return [summary_of(membership, tenant) for membership, tenant in rows]
 
     # ------------------------------------------------------------ sessions --
 

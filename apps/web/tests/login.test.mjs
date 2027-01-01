@@ -143,7 +143,9 @@ test('the role survives the e-mail, Google and another browser', async () => {
   assert.match(await part('SignUp.tsx'), /data: \{ signup_intent: role \}/);
   assert.match(await part('SignUp.tsx'), /stashRole\(role\)/);
   const page = await read('../app/sign-in/page.tsx');
-  assert.match(page, /const intent = picked \?\? signupRole\(session\.user\?\.user_metadata\?\.signup_intent\)/);
+  assert.match(page, /const told = picked \?\? signupRole\(session\.user\?\.user_metadata\?\.signup_intent\)/);
+  // Saved once: with a finished shop or Studio in this browser, no login waits for it again.
+  assert.match(page, /const intent = picked \|\| !readPref\(readyKey\(session\.user\.id\)\) \? told : null;/);
   const url = new URL(carryAddress('https://app.example/sign-in?mode=signup&next=%2Fstudio&error=x&code=abc#frag', { role: 'creator', lang: 'bn' }));
   assert.deepEqual(Object.fromEntries(url.searchParams), { mode: 'signup', next: '/studio', as: 'creator', lang: 'bn' });
   assert.equal(url.hash, '');

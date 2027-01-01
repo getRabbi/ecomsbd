@@ -282,7 +282,7 @@ export function createGetHub(deps: HubDeps): GetHub {
  * address: a filter or a tab asks for something else.
  */
 const FIRST_READS: Record<string, readonly Read[]> = {
-  '/home': [['/market/seller-home']],
+  '/home': [['/market/seller-home/last'], ['/market/seller-home']],
   '/creators/explore': [['/creators/explore?sort=recommended&limit=1'], ['/discovery/seller/feed?surface=for_you']],
   '/creators/work': [['/market/listings', { results: true }]],
   '/creators/money': [['/market/seller-payments']],

@@ -11,10 +11,10 @@ import {
   type ReactNode,
 } from 'react';
 
-import { api, forgetBootstrap, startBootstrap } from './api';
-import { bootApp, firstReads } from './get-hub';
+import { api, forgetBootstrap } from './api';
+import { startWorkspace } from './boot';
 import { rememberKindForSite } from './kind-cookie';
-import { KIND_KEY, rememberedKind as readKind, shownShop, workspaceKind, workspaceReady, type Me, type ShopSummary } from './me';
+import { KIND_KEY, readyKey, shownShop, workspaceKind, workspaceReady, type Me, type ShopSummary } from './me';
 
 export { rememberedKind } from './me';
 import { readPref, writePref } from './prefs';
@@ -61,30 +61,14 @@ interface ShopState {
 const ShopContext = createContext<ShopState | null>(null);
 
 const LAST_SHOP_KEY = 'ecomsbd.lastShop';
-const readyKey = (userId: string) => `ecomsbd.readyShop.${userId}`;
 
 export function rememberedShop(): string | null {
   return readPref(LAST_SHOP_KEY);
 }
 
-/** sessionStorage key of the app a shared page sits in (`APP_KEY` in components/shell). */
-const SHARED_APP_KEY = 'ecomsbd.app';
-
-function startShellBootstrap(userId: string): null {
-  // Speed run 2: in render, before any child's effect asks for /me or the badge.
-  let stored: string | null = null;
-  try {
-    stored = window.sessionStorage.getItem(SHARED_APP_KEY);
-  } catch {}
-  const { pathname, search } = window.location;
-  const kind = readKind();
-  startBootstrap(bootApp(pathname, kind, stored), userId, kind === 'CREATOR' ? [] : firstReads(pathname, search));
-  return null;
-}
-
 export function ShopProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const router = useRouter();
-  useState(() => startShellBootstrap(userId));
+  useState(() => startWorkspace(userId, window.location.pathname, window.location.search));
   const { data, loading, error, reload } = useApi<Me>('/me');
   const [switchingTo, setSwitchingTo] = useState<string | null>(null);
   const [remembered] = useState(() => readPref(readyKey(userId)));

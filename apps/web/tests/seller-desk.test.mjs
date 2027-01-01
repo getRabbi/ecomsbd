@@ -136,7 +136,7 @@ test('M4: every value of a row has the name of its column', () => {
 // -------------------------------------------------------------- the first read ---
 
 test('the first read of a main screen leaves with the app, only for the plain address', () => {
-  assert.deepEqual(firstReads('/home', ''), [['/market/seller-home']]);
+  assert.deepEqual(firstReads('/home', ''), [['/market/seller-home/last'], ['/market/seller-home']]);
   assert.deepEqual(firstReads('/dashboard/', ''), [['/workstation/today']]);
   assert.deepEqual([firstReads('/creators/work', '?tab=requests'), firstReads('/studio', ''), firstReads('/orders', '')], [[], [], []]);
   // The same words the screens ask with, or the answer would never be used.
