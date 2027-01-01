@@ -111,6 +111,9 @@ async def test_a_question_is_the_same_in_any_order_and_only_good_answers_are_kep
     assert kept == ({asked[0]: feed.json()} if feed.status_code == 200 else {})
     assert await _last(client, deal["creator"], ["/v1/discovery/feed?surface=home"]) == {}
 
+    await client.get("/v1/market/contracts?limit=5", headers=maker)
+    assert await _last(client, deal["creator"], ["/v1/market/contracts?limit=5"]) == {}
+
     refused = await client.get("/v1/discovery/feed?surface=nowhere", headers=maker)
     assert refused.status_code >= 400
     assert await _last(client, deal["creator"], ["/v1/discovery/feed?surface=nowhere"]) == {}

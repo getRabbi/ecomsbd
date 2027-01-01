@@ -70,6 +70,11 @@ SIGNALS = frozenset(
 )
 
 
+def _of_a_home(path: str, query: str) -> bool:
+    """A Home asks for the first page of a list, without a filter: only that is worth keeping."""
+    return path in PATHS and {name for name, _ in parse_qsl(query)} <= {"surface", "platform"}
+
+
 def _key(who: Principal, path: str, query: str) -> str:
     asked = f"{path}?{urlencode(sorted(parse_qsl(query, keep_blank_values=True)))}"
     digest = hashlib.sha256(asked.encode()).hexdigest()[:32]
@@ -83,7 +88,7 @@ def _changed_key(tenant: uuid.UUID) -> str:
 async def read(settings: Settings, who: Principal, asked: list[str]) -> dict[str, str]:
     """The kept text of each of ``asked`` (a path with its query) that there is one of."""
     wanted = [(a, urlsplit(a)) for a in asked]
-    wanted = [(a, url) for a, url in wanted if url.path in PATHS]
+    wanted = [(a, url) for a, url in wanted if _of_a_home(url.path, url.query)]
     if settings.read_cache_ttl <= 0 or who.tenant_id is None or not wanted:
         return {}
     try:
@@ -124,7 +129,7 @@ class KeepLastAnswers:
         if (
             scope["type"] != "http"
             or scope["method"] != "GET"
-            or scope["path"] not in PATHS
+            or not _of_a_home(scope["path"], scope["query_string"].decode("latin-1"))
             or self._settings.read_cache_ttl <= 0
         ):
             await self._app(scope, receive, send)
@@ -145,7 +150,7 @@ class KeepLastAnswers:
             return
         try:
             await get_cache(self._settings).set(
-                _key(who, scope["path"], scope["query_string"].decode()),
+                _key(who, scope["path"], scope["query_string"].decode("latin-1")),
                 f"{began!r}\n{body.decode()}",
                 ttl_seconds=KEEP_SECONDS,
             )
