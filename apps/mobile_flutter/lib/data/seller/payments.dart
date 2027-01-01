@@ -40,6 +40,7 @@ class PayRow {
     this.confirmedAt,
     this.autoConfirmed = false,
     this.refused = false,
+    this.disputeId,
     this.answerBy,
   });
 
@@ -68,6 +69,7 @@ class PayRow {
       confirmedAt: _at(json['confirmed_at']),
       autoConfirmed: json['auto_confirmed'] == true,
       refused: json['refused'] == true,
+      disputeId: json['dispute_id'] as String?,
       answerBy: _at(json['answer_by']),
     );
   }
@@ -98,6 +100,9 @@ class PayRow {
   final DateTime? confirmedAt;
   final bool autoConfirmed;
   final bool refused;
+
+  /// They say it did not come: where both sides write, and until when the shop answers.
+  final String? disputeId;
   final DateTime? answerBy;
 
   String get firstName => firstNameOf(name);
@@ -453,6 +458,20 @@ class SellerPayRepository {
         },
       );
 
+  /// What both sides wrote about a payment that did not come, the oldest first.
+  Future<List<PayWord>> words(String disputeId) async => <PayWord>[
+    for (final row in jsonRows(
+      (await _api.get('/market/disputes/$disputeId'))['events'],
+    ))
+      if (row['body'] case final String body when body.isNotEmpty)
+        (mine: row['mine'] == true, side: '${row['actor_side']}', body: body),
+  ];
+
+  Future<void> answer(String disputeId, String words) => _api.post(
+    '/market/disputes/$disputeId/events',
+    body: <String, dynamic>{'action': 'RESPOND', 'body': words},
+  );
+
   /// The screenshot of the payment, for a week's commission.
   Future<void> proof(String id, List<int> bytes, String name) => _api.postForm(
     '/market/statements/$id/proof',
@@ -461,6 +480,13 @@ class SellerPayRepository {
     },
   );
 }
+
+typedef PayWord = ({bool mine, String side, String body});
+
+final payWordsProvider = FutureProvider.autoDispose
+    .family<List<PayWord>, String>(
+      (ref, id) => ref.watch(sellerPayRepositoryProvider).words(id),
+    );
 
 final sellerPayRepositoryProvider = Provider<SellerPayRepository>(
   (ref) => SellerPayRepository(ref.watch(apiClientProvider)),

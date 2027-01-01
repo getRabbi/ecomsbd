@@ -203,6 +203,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           })
         : context.mv('s.rev.refuseFree');
     final said = '${work['draft_note'] ?? ''}'.trim();
+    final last = '${work['revision_note'] ?? ''}'.trim();
     return SellerPage(
       key: const ValueKey<String>('review-draft'),
       title: context.jobTitle(hire.title),
@@ -249,6 +250,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             tone: SlNoteTone.wait,
           ),
         if (said.isNotEmpty) Text('${hire.firstName}: “$said”', style: slText),
+        if (last.isNotEmpty)
+          MvColumn(
+            key: const ValueKey<String>('review-last'),
+            gap: 2,
+            children: <Widget>[
+              Text(context.mv('s.rev.last'), style: slStrong),
+              Text(last, style: slText),
+            ],
+          ),
         if (lines.isNotEmpty)
           SlCard(
             title: context.mv('s.rev.asked'),

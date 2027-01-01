@@ -272,7 +272,7 @@ export function DisputesView({
                 ))}
               </select>
             ) : null}
-            <textarea className="input" required minLength={3} maxLength={1000} rows={3} placeholder={t('dispute.summary')} aria-label={t('dispute.summary')} value={form.summary} onChange={(event) => setForm({ ...form, summary: event.target.value })} />
+            <textarea className="input textarea" required minLength={3} maxLength={1000} rows={3} placeholder={t('dispute.summary')} aria-label={t('dispute.summary')} value={form.summary} onChange={(event) => setForm({ ...form, summary: event.target.value })} />
             <div>
               <button className="btn btn--primary" type="submit" disabled={!aboutCommission && contracts.length === 0}>
                 {t('dispute.send')}
@@ -295,7 +295,7 @@ export function DisputesView({
               {item.adjustment_paisa ? <span className="card__hint">{t('dispute.adjustment', { amount: money(item.adjustment_paisa) })}</span> : null}
               <span className="card__hint">{date(item.created_at)}</span>
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSelected(selected === item.id ? null : item.id)}>
-                {t('earn.why')}
+                {t(item.state === 'OPEN' && !item.mine ? 'dispute.answer' : 'earn.why')}
               </button>
             </div>
             {selected === item.id ? <DisputeThread id={item.id} onChanged={list.reload} /> : null}
@@ -362,7 +362,7 @@ function DisputeThread({ id, onChanged }: { id: string; onChanged: () => void })
       {data.resolution_note ? <p className="card__hint">{data.resolution_note}</p> : null}
       {live ? (
         <div style={{ display: 'grid', gap: 6, maxWidth: 480 }}>
-          <textarea className="input" maxLength={2000} rows={2} placeholder={t('dispute.answer')} aria-label={t('dispute.answer')} value={body} onChange={(event) => setBody(event.target.value)} />
+          <textarea className="input textarea" maxLength={2000} rows={2} placeholder={t('dispute.answer')} aria-label={t('dispute.answer')} value={body} onChange={(event) => setBody(event.target.value)} />
           <div style={line}>
             <button type="button" className="btn btn--primary btn--sm" disabled={body.trim().length < 3} onClick={() => void act('RESPOND')}>
               {t('dispute.answer')}

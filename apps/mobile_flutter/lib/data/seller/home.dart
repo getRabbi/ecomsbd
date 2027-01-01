@@ -16,6 +16,7 @@ DateTime? _at(Object? value) =>
 const List<String> needKinds = <String>[
   'DRAFT',
   'POST',
+  'PROBLEM',
   'PAY',
   'PAY_JOB',
   'PAY_JOBS',
@@ -107,7 +108,7 @@ class NeedSay {
 typedef NeedWords = ({String title, String detail, String action, bool late});
 
 /// These say something else for one person ("Pay Samira ৳456") than for several.
-const Set<String> _many = <String>{'PAY', 'REQUEST', 'SAMPLE'};
+const Set<String> _many = <String>{'PROBLEM', 'PAY', 'REQUEST', 'SAMPLE'};
 
 /// What a need says: the thing, why now, and its button.
 NeedWords needWords(SellerNeed need, NeedSay say, DateTime now) {
@@ -127,7 +128,7 @@ NeedWords needWords(SellerNeed need, NeedSay say, DateTime now) {
   final due = need.dueAt;
   final soon = due != null && due.difference(now) < const Duration(days: 1);
   final detail = switch (kind) {
-    'DRAFT' || 'POST' => <String>[
+    'DRAFT' || 'POST' || 'PROBLEM' => <String>[
       if (thing.isNotEmpty) thing,
       if (due != null)
         t('s.need.by', <String, Object?>{

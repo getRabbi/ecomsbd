@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/market/market_v2.dart';
 import '../../data/market/market_v2_api.dart';
+import '../../data/seller/creators.dart' show creatorTotalsProvider;
 import '../../design/tokens.dart';
 import '../seller/seller_go.dart' show openCreator;
 import 'mv_ui.dart';
@@ -346,6 +347,7 @@ class AlsoLookAt extends ConsumerWidget {
             .toList() ??
         const <CreatorModel>[];
     if (items.isEmpty) return const SizedBox.shrink();
+    final total = wholePrices(ref, priced ? items : const <CreatorModel>[]);
     return MvColumn(
       key: const ValueKey<String>('also-look-at'),
       children: <Widget>[
@@ -357,7 +359,7 @@ class AlsoLookAt extends ConsumerWidget {
                 width: 236,
                 child: CreatorRow(
                   creator,
-                  priced: priced,
+                  total: total(creator),
                   onTap: () => openCreator(context, creator.handle),
                 ),
               ),
@@ -368,22 +370,35 @@ class AlsoLookAt extends ConsumerWidget {
   }
 }
 
+/// What each one's shown price costs this shop in all, as on every card: the API puts the fee
+/// on. `null` while it is on its way.
+int? Function(CreatorModel creator) wholePrices(
+  WidgetRef ref,
+  List<CreatorModel> creators,
+) {
+  final asked = <int>{
+    for (final creator in creators)
+      if (shownPrice(creator)?.paisa case final int paisa when paisa > 0) paisa,
+  };
+  final totals = ref
+      .watch(creatorTotalsProvider(asked.take(60).join(',')))
+      .valueOrNull;
+  return (creator) => totals?[shownPrice(creator)?.paisa];
+}
+
 /// A creator on one line: photo, name, niche and the price.
 class CreatorRow extends StatelessWidget {
-  const CreatorRow(
-    this.creator, {
-    required this.onTap,
-    this.priced = true,
-    super.key,
-  });
+  const CreatorRow(this.creator, {required this.onTap, this.total, super.key});
 
   final CreatorModel creator;
-  final bool priced;
+
+  /// What the shop pays in all, the fee in it; without it no price is shown.
+  final int? total;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final price = priced ? shownPrice(creator) : null;
+    final price = total == null ? null : shownPrice(creator);
     final where = context.whereabouts(creator);
     return Material(
       color: Colors.white,
@@ -421,9 +436,9 @@ class CreatorRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: mvSoft.copyWith(fontSize: 12.5),
                       ),
-                    if (price?.paisa case final int paisa)
+                    if (price != null)
                       Text(
-                        '${price!.format == null ? context.mv('mv.from') : context.format(price.format!)} ${context.taka(paisa)}',
+                        '${price.format == null ? context.mv('mv.from') : context.format(price.format!)} ${context.taka(total!)}',
                         style: mvStrong.copyWith(fontSize: 13.5),
                       ),
                   ],

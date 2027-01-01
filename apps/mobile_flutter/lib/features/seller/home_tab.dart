@@ -194,6 +194,7 @@ class _ShopLineState extends ConsumerState<_ShopLine> {
 const Map<String, IconData> _icons = <String, IconData>{
   'DRAFT': Icons.play_circle_outline_rounded,
   'POST': Icons.play_circle_outline_rounded,
+  'PROBLEM': Icons.report_gmailerrorred_rounded,
   'PAY': Icons.account_balance_wallet_outlined,
   'PAY_JOB': Icons.account_balance_wallet_outlined,
   'PAY_JOBS': Icons.account_balance_wallet_outlined,

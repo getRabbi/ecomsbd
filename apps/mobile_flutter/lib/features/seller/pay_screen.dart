@@ -685,7 +685,7 @@ class _AfterState extends ConsumerState<_After> {
               Text(
                 widget.words.line,
                 style: slText.copyWith(
-                  color: row.state == 'REFUSED' ? badInk : slInk,
+                  color: row.answerBy != null ? badInk : slInk,
                 ),
               ),
             const Divider(height: 1, color: slLine),
@@ -706,6 +706,14 @@ class _AfterState extends ConsumerState<_After> {
         ),
         if (_said != null) SlNote(_said!, tone: SlNoteTone.good),
         if (_error != null) SlNote(_error!, tone: SlNoteTone.bad),
+        if (row.state == 'REFUSED')
+          if (row.disputeId case final String id)
+            _Answer(
+              id: id,
+              name: row.firstName,
+              may: may,
+              onSent: widget.onChanged,
+            ),
         if (row.week && may && !got)
           if (_changing)
             PayForm(
@@ -736,6 +744,108 @@ class _AfterState extends ConsumerState<_After> {
               context.mv('s.pay.talk', who),
               onPressed: () => openChatWith(context, handle),
             ),
+      ],
+    );
+  }
+}
+
+/// "It did not come": what the creator wrote, and the shop's answer under it.
+class _Answer extends ConsumerStatefulWidget {
+  const _Answer({
+    required this.id,
+    required this.name,
+    required this.may,
+    required this.onSent,
+  });
+
+  final String id;
+  final String name;
+  final bool may;
+  final VoidCallback onSent;
+
+  @override
+  ConsumerState<_Answer> createState() => _AnswerState();
+}
+
+class _AnswerState extends ConsumerState<_Answer> {
+  final TextEditingController _words = TextEditingController();
+  bool _busy = false;
+  String? _sent;
+  String? _error;
+
+  @override
+  void dispose() {
+    _words.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final done = context.mv('s.pay.a.sent', <String, Object?>{
+      'name': widget.name,
+    });
+    setState(() {
+      _busy = true;
+      _sent = _error = null;
+    });
+    try {
+      await ref
+          .read(sellerPayRepositoryProvider)
+          .answer(widget.id, _words.text.trim());
+      if (!mounted) return;
+      _words.clear();
+      setState(() => _sent = done);
+      ref.invalidate(payWordsProvider(widget.id));
+      widget.onSent();
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = errorText(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final said =
+        ref.watch(payWordsProvider(widget.id)).valueOrNull ?? const <PayWord>[];
+    return SlCard(
+      children: <Widget>[
+        for (final word in said)
+          MvColumn(
+            gap: 2,
+            children: <Widget>[
+              Text(
+                word.mine
+                    ? context.mv('s.pay.a.you')
+                    : word.side == 'CREATOR'
+                    ? widget.name
+                    : 'ecomsbd',
+                style: slStrong,
+              ),
+              Text(word.body, style: slText),
+            ],
+          ),
+        if (widget.may) ...<Widget>[
+          SlField(
+            key: const ValueKey<String>('pay-answer'),
+            controller: _words,
+            name: context.mv('s.pay.a.field'),
+            example: context.mv('s.pay.a.example'),
+            lines: 3,
+            maxLength: 2000,
+            onChanged: (_) => setState(() {}),
+          ),
+          SlButton.main(
+            context.mv('s.pay.a.send'),
+            key: const ValueKey<String>('pay-answer-send'),
+            big: true,
+            busy: _busy,
+            onPressed: _words.text.trim().length < 3
+                ? null
+                : () => unawaited(_send()),
+          ),
+        ],
+        if (_sent != null) SlNote(_sent!, tone: SlNoteTone.good),
+        if (_error != null) SlNote(_error!, tone: SlNoteTone.bad),
       ],
     );
   }

@@ -6,7 +6,7 @@ import Link from 'next/link';
 
 import type { ChannelProfile, ChannelVideo } from '@/lib/channel';
 import type { ExploreCard } from '@/lib/hire-explore';
-import { fromExplore, platformLabel, shortCount, shownPrice } from '@/lib/market-v2';
+import { fromExplore, platformLabel, shortCount } from '@/lib/market-v2';
 import { formatPaisa } from '@/lib/money';
 import { SITE } from '@/lib/network';
 import { useSession } from '@/lib/session';
@@ -15,6 +15,7 @@ import { useApi } from '@/lib/useApi';
 import { creatorHref, useFormatLabel, useWhere } from './CreatorCardV2';
 import { Photo } from './Face';
 import { PlatformMark, Play } from './icons';
+import { useWholePrice } from './useWholePrice';
 
 /** `open`: the creator has a public page, where all the videos are. */
 export function Videos({ videos, total, handle, open }: { videos: ChannelVideo[]; total: number; handle: string; open: boolean }) {
@@ -90,13 +91,14 @@ export function AlsoLookAt({ handle, priced }: { handle: string; /** `false`: no
   const where = useWhere();
   const answer = useApi<{ items: ExploreCard[] }>(`/creators/${encodeURIComponent(handle)}/similar`);
   const items = (answer.data?.items ?? []).slice(0, 6).map(fromExplore);
+  const priceOf = useWholePrice(items, priced);
   if (!items.length) return null;
   return (
     <section className="mv-block" data-testid="also-look-at">
       <h2>{t('mv.p.also')}</h2>
       <div className="mv-also">
         {items.map((creator) => {
-          const price = priced ? shownPrice(creator) : null;
+          const price = priceOf(creator);
           return (
             <Link key={creator.handle} href={creatorHref(creator.handle)} className="mv-panel">
               <span className="mv-thumb">
@@ -105,7 +107,7 @@ export function AlsoLookAt({ handle, priced }: { handle: string; /** `false`: no
               <span className="mv-grow">
                 <b>{creator.name}</b>
                 <span className="mv-soft">{where(creator)}</span>
-                {price?.paisa ? (
+                {price ? (
                   <b>
                     {price.format ? formatLabel(price.format) : t('mv.from')} {formatPaisa(price.paisa, { locale })}
                   </b>

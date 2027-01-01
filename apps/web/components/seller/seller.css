@@ -1447,25 +1447,38 @@
     min-width: 0;
     min-height: 44px;
   }
-  /* Name and sum on one line, the state and where it goes under them, then the button. */
+  /* The number to pay stays in one piece. */
+  .sl-payto > div {
+    gap: 10px;
+    padding: 12px;
+  }
+  .sl-payto > div + div > span:first-child {
+    padding-left: 42px;
+  }
+  .sl-payto b {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .sl-payto .sf-btn {
+    min-width: 0;
+  }
+  /* One line: who, how and by when under the name, the sum and the button. */
+  .sl-pay {
+    gap: 10px 12px;
+    padding: 11px 0;
+  }
   .sl-pay__who {
-    flex: 1 1 50%;
+    flex: 1 1 64px;
+  }
+  .sl-pay__who [data-tone='bad'] {
+    color: #a3231a;
   }
   .sl-pay__sum {
-    order: 1;
-  }
-  .sl-pay__state {
-    order: 2;
-    flex: 0 0 auto;
-  }
-  .sl-pay__to {
-    order: 3;
-    flex: 1 1 40%;
+    min-width: 0;
   }
   .sl-pay > .sf-btn {
-    order: 4;
-    flex: 1 1 100%;
-    min-height: 48px;
+    min-width: 0;
+    min-height: 44px;
   }
   /* Find creators: goals and lists wrap as chips, a card shows its facts on one line. */
   .sl-goals {
@@ -1853,6 +1866,11 @@ iframe.sl-film[data-tall] {
 .sl-quote {
   margin: 0;
   color: var(--studio-text-soft);
+}
+.sl-quote p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 .sl-ticks label {
   display: flex;
@@ -2558,6 +2576,26 @@ iframe.sl-film[data-tall] {
   text-align: left;
 }
 
+/* "It did not come": what was written, each with its name, and the field under it. */
+.sl-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sl-answer > p[data-mine] {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: #f4f5f9;
+  overflow-wrap: anywhere;
+}
+.sl-answer > p[data-mine='true'] {
+  background: #fff1ea;
+}
+.sl-answer > p[data-mine] b {
+  display: block;
+  font-size: 14px;
+}
+
 /* The pay panel. */
 .sl-paypanel {
   display: flex;
@@ -2767,7 +2805,7 @@ iframe.sl-film[data-tall] {
 .sl-o-product > span > span {
   min-width: 0;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .sl-o-product small {
   font-weight: 400;

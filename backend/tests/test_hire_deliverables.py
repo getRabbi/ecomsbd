@@ -321,6 +321,7 @@ async def test_drafts_revisions_publish_and_the_api_live_check(
     assert counts["live_ok"] >= 1
     measuring = (await client.get(path, headers=studio)).json()
     assert (measuring["state"], measuring["deliverable"]["state"]) == ("MEASURING", "LIVE")
+    assert measuring["settles_at"] > measuring["deliverable"]["published_at"]
     assert _events(measuring) == [
         "OFFERED",
         "ACCEPTED",

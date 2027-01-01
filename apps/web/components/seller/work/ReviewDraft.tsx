@@ -127,6 +127,12 @@ export function ReviewDraft({ hire, work, onAnswered, onChanged }: { hire: HireW
             {name}: “{work.draft_note}”
           </blockquote>
         ) : null}
+        {work.revision_note ? (
+          <div className="sl-quote" data-testid="review-last">
+            <b>{t('s.rev.last')}</b>
+            <p>{work.revision_note}</p>
+          </div>
+        ) : null}
         {lines.length ? (
           <Panel title={t('s.rev.asked')} aside={<span>{t('s.rev.done', { n: num(lines.filter((line) => checked.includes(line)).length), all: num(lines.length) })}</span>} testId="review-checks">
             <ul className="sl-ticks">

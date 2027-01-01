@@ -18,6 +18,7 @@ import { ErrorState, PageSkeleton } from '@/components/ui';
 import type { ContractView } from '@/lib/market-deals';
 import type { ChartPoint } from '@/lib/seller-chart';
 import { blockedBy, blockWords, payState, payTab, PAY_TABS, type PayRow, type SellerPayments } from '@/lib/seller-pay';
+import { methodText } from '@/lib/withdraw';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
 
@@ -158,12 +159,18 @@ function ToPay({ data, open, onChanged }: { data: SellerPayments; open: (id: str
   );
 }
 
-/** Who to pay, late first; the first one has the strong button. */
-function PayList({ rows, open }: { rows: PayRow[]; open: (id: string) => void }) {
-  const { t, dayMonth } = useSums();
+const act = (row: PayRow) => (row.state === 'DUE' ? 's.pay.pay' : row.answer_by ? 's.need.PROBLEM.go' : 's.pay.see');
+
+/** Who to pay or to answer, late first; the first one has the strong button. */
+function PayList({ rows, title, open }: { rows: PayRow[]; title?: string; open: (id: string) => void }) {
+  const { t, locale, dayMonth } = useSums();
   const what = usePayWhat();
   if (!rows.length) return null;
-  const main = rows.find((row) => payState(row) === 'late') ?? rows.find((row) => row.state === 'DUE' && row.creator.pay_to_kind);
+  const main = rows.find((row) => row.answer_by) ?? rows.find((row) => payState(row) === 'late') ?? rows.find((row) => row.state === 'DUE' && row.creator.pay_to_kind);
+  const briefOf = (row: PayRow) => {
+    const label = row.days_late > 0 || ['refused', 'nonumber'].includes(payState(row)) ? labelOf(row) : dayMonth(row.due_at);
+    return row.creator.pay_to_kind ? `${t(`s.pay.method.${row.creator.pay_to_kind}`)}, ${label}` : label;
+  };
   const labelOf = (row: PayRow) => {
     const state = payState(row);
     if (state === 'refused') return t('s.pay.p.refused');
@@ -171,7 +178,7 @@ function PayList({ rows, open }: { rows: PayRow[]; open: (id: string) => void })
     return state === 'nonumber' ? t('s.pay.noNumber') : t('s.pay.dueOn', { day: dayMonth(row.due_at) });
   };
   return (
-    <Panel title={t('s.pay.these')} aside={<span className="sf-soft sf-wide">{t('s.pay.youSend')}</span>} testId="pay-list">
+    <Panel title={title ?? t('s.pay.these')} aside={title ? undefined : <span className="sf-soft sf-wide">{t('s.pay.youSend')}</span>} testId="pay-list">
       <ul className="sl-pays">
         {rows.map((row) => {
           const state = payState(row);
@@ -182,8 +189,9 @@ function PayList({ rows, open }: { rows: PayRow[]; open: (id: string) => void })
               photo={row.creator.avatar_url}
               what={what(row)}
               method={row.creator.pay_to_kind}
-              masked={row.creator.pay_to_masked}
+              masked={methodText(row.creator.pay_to_masked, locale)}
               state={{ tone: row.days_late > 0 ? 'bad' : STATE_TONE[state], label: labelOf(row) }}
+              brief={briefOf(row)}
               paisa={row.amount_paisa}
             >
               {state === 'nonumber' ? (
@@ -191,8 +199,8 @@ function PayList({ rows, open }: { rows: PayRow[]; open: (id: string) => void })
                   {t('s.pay.ask')}
                 </Link>
               ) : (
-                <button type="button" className={`sf-btn ${row === main ? 'sf-btn--main' : ''}`} onClick={() => open(row.id)} aria-label={`${t(row.state === 'DUE' ? 's.pay.pay' : 's.pay.see')}: ${row.creator.name}`} data-testid="pay-open">
-                  {t(row.state === 'DUE' ? 's.pay.pay' : 's.pay.see')}
+                <button type="button" className={`sf-btn ${row === main ? 'sf-btn--main' : ''}`} onClick={() => open(row.id)} aria-label={`${t(act(row))}: ${row.creator.name}`} data-testid="pay-open">
+                  {t(act(row))}
                 </button>
               )}
             </PaymentRow>
@@ -244,7 +252,7 @@ function Problems({ data, commission, open }: { data: SellerPayments | null; com
   const contracts = useApi<{ items: ContractView[] }>('/market/contracts');
   return (
     <>
-      {data?.problems.length ? <PayList rows={data.problems} open={open} /> : data ? <Nothing title={t('s.pay.noProblems')} hint={t('s.pay.noProblemsHint')} /> : null}
+      {data?.problems.length ? <PayList rows={data.problems} title={t('s.pay.didNotCome')} open={open} /> : data ? <Nothing title={t('s.pay.noProblems')} hint={t('s.pay.noProblemsHint')} /> : null}
       <DisputesView
         enabled={data?.disputes_enabled}
         commissionId={commission}

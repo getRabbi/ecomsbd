@@ -56,8 +56,8 @@ from app.hires.money import HireMoney, hire_settlement, kill_fee_base, settlemen
 from app.hires.result_card import ResultCards
 from app.hires.reviews import HireReviews
 from app.hires.service import MAX_ADVANCE_BPS, HireService, payer_of, side_of
-from app.hires.settlement import fee_paisa, share_paisa
-from app.hires.terms import AnyTerms
+from app.hires.settlement import fee_paisa, settle_due, share_paisa
+from app.hires.terms import AnyTerms, parse_terms
 from app.market.deal_models import MarketPromoCode, MarketTrackingLink, Party
 from app.metrics.models import FlagState, MetricFlag, MetricSnapshot
 from app.social.port import withheld_from_shops
@@ -375,6 +375,12 @@ async def hire_view(
                 else None
             ),
             "draft_submitted_at": work.draft_submitted_at if work else None,
+            # The numbers are counted until then; the last payment comes after it.
+            "settles_at": (
+                settle_due(parse_terms(row.terms), work.published_at)
+                if work and work.published_at and row.state == HireState.MEASURING
+                else None
+            ),
             "result_card": row.result_card,
         }
         if mine is Party.SELLER:

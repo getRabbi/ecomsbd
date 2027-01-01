@@ -299,7 +299,7 @@ export function ListingWizard({ editId }: { editId: string | null }) {
               photoUrls={photoUrls}
               setPhotos={setPhotos}
               verified={verified}
-              saved={original.current?.image_urls[0] ?? null}
+              saved={original.current?.image_urls[0] ?? photoUrls[0] ?? null}
               wrong={wrong}
             />
             {issue(1, 2)}

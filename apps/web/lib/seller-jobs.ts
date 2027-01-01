@@ -23,13 +23,15 @@ export type SellerHire = WorkHire & {
   kill_fee_bps?: number;
   kill_fee_paisa?: number;
   seller_confirm_due_at?: string | null;
+  /** The numbers are counted until then; the last payment comes after it. */
+  settles_at?: string | null;
   draft_submitted_at?: string | null;
   counterpart: HireView['counterpart'] & { avatar_url?: string | null };
 };
 
 export type JobLine =
   | 'offer' | 'fund' | 'start' | 'advance' | 'advanceSent' | 'draft' | 'draftLate' | 'change' | 'review' | 'post' | 'postLate' | 'postSoon' | 'files' | 'filesIn'
-  | 'fix' | 'check' | 'live' | 'count' | 'pay' | 'payLate' | 'paySent' | 'dispute' | 'done' | 'declined' | 'expired' | 'cancelled';
+  | 'fix' | 'check' | 'live' | 'count' | 'countTo' | 'pay' | 'payLate' | 'paySent' | 'dispute' | 'done' | 'declined' | 'expired' | 'cancelled';
 export type JobDo = 'open' | 'fund' | 'message' | 'watch' | 'check' | 'pay';
 
 export interface JobNow {
@@ -43,7 +45,7 @@ export interface JobNow {
   mine: boolean;
 }
 
-type Stand = Pick<SellerHire, 'state' | 'format' | 'protection' | 'respond_by' | 'fund_by' | 'draft_due_at' | 'review_due_at' | 'publish_due_at' | 'publish_by' | 'deliverable_state' | 'owed' | 'seller_confirm_due_at'>;
+type Stand = Pick<SellerHire, 'state' | 'format' | 'protection' | 'respond_by' | 'fund_by' | 'draft_due_at' | 'review_due_at' | 'publish_due_at' | 'publish_by' | 'deliverable_state' | 'owed' | 'seller_confirm_due_at' | 'settles_at'>;
 
 export function jobNow(hire: Stand, now: number): JobNow {
   const late = (iso: string | null | undefined) => Boolean(iso && Date.parse(iso) < now);
@@ -78,7 +80,9 @@ export function jobNow(hire: Stand, now: number): JobNow {
       if (hire.seller_confirm_due_at) return turn(3, 'check', hire.seller_confirm_due_at, 'check');
       return wait(3, 'live', null, 'open');
     case 'MEASURING':
-      return hire.seller_confirm_due_at ? turn(4, 'check', hire.seller_confirm_due_at, 'check') : wait(4, 'count', null, 'open');
+      if (hire.seller_confirm_due_at) return turn(4, 'check', hire.seller_confirm_due_at, 'check');
+      // Held money is paid by our partner; a shop that pays itself should know when.
+      return hire.settles_at && hire.protection !== 'ESCROW' ? wait(4, 'countTo', hire.settles_at, 'open') : wait(4, 'count', null, 'open');
     case 'DISPUTED':
       return wait(4, 'dispute', null, 'open');
     case 'SETTLED':

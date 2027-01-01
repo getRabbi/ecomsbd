@@ -123,7 +123,10 @@ JobNow jobNow(HireRow hire, DateTime now) {
     case 'MEASURING':
       return confirm != null
           ? turn(4, 'check', confirm, 'check')
-          : const JobNow(4, 'count', act: 'open');
+          : hire.when('settles_at') == null || hire.held
+          ? const JobNow(4, 'count', act: 'open')
+          // A shop that pays itself should know when.
+          : JobNow(4, 'countTo', due: hire.when('settles_at'), act: 'open');
     case 'DISPUTED':
       return const JobNow(4, 'dispute', act: 'open');
     case 'SETTLED' || 'RESOLVED':

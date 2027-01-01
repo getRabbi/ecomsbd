@@ -36,6 +36,8 @@ test('D12: every state of a job is on one step with one thing to do', () => {
     ['PUBLISHED', { seller_confirm_due_at: later }, 3, 'check', 'check', true],
     ['PUBLISHED', {}, 3, 'live', 'open', false],
     ['MEASURING', {}, 4, 'count', 'open', false],
+    ['MEASURING', { settles_at: later }, 4, 'countTo', 'open', false],
+    ['MEASURING', { settles_at: later, protection: 'ESCROW' }, 4, 'count', 'open', false],
     ['DISPUTED', {}, 4, 'dispute', 'open', false],
     ['SETTLED', { owed: owed('FINAL') }, 4, 'pay', 'pay', true],
     ['SETTLED', { owed: owed('FINAL', 'DUE', before) }, 4, 'payLate', 'pay', true],

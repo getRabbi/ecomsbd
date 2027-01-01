@@ -7,7 +7,7 @@ import { useState } from 'react';
 
 import { ErrorState } from '@/components/ui';
 import { inDigits } from '@/lib/digits';
-import { fromFeed, matchPercent, nextIsToday, nextTime, shownPrice, type Matches, type MatchItem } from '@/lib/market-v2';
+import { fromFeed, matchPercent, nextIsToday, nextTime, type Matches, type MatchItem } from '@/lib/market-v2';
 import { formatPaisa } from '@/lib/money';
 import { reasonText } from '@/lib/seller-feed';
 import { useSession } from '@/lib/session';
@@ -17,6 +17,7 @@ import { creatorHref, useFormatLabel, useWhere } from './CreatorCardV2';
 import { Deck } from './Deck';
 import { Photo } from './Face';
 import { VerifiedMark } from './icons';
+import { useWholePrice } from './useWholePrice';
 
 const REASONS = 3;
 
@@ -72,7 +73,7 @@ function Match({ item, subject, actions, priced, onNext }: { item: MatchItem; su
   }
 
   const { creator } = subject;
-  const price = priced ? shownPrice(creator) : null;
+  const price = useWholePrice([creator], priced)(creator);
   const pct = matchPercent(item);
   const place = where(creator);
   const title = String(item.params.listing_title ?? '');
@@ -106,7 +107,7 @@ function Match({ item, subject, actions, priced, onNext }: { item: MatchItem; su
               </li>
             ))}
           </ol>
-          {price?.paisa ? (
+          {price ? (
             <p className="mv-deck__price">
               {price.format ? t('mv.m.price', { format: formatLabel(price.format) }) : t('mv.from')} <b>{formatPaisa(price.paisa, { locale })}</b>
             </p>

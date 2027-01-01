@@ -138,7 +138,7 @@ export function ProductPart({
               {t('ls.err.photo')}
             </small>
           ) : null}
-          <small className="sl-soft">{t('ls.s2.photoNote')}</small>
+          <small className="sl-soft">{t(verified ? 'ls.s2.photoNote' : 's.post.photosLater')}</small>
         </div>
         <label className="sf-field">
           <span>{t('ls.s2.descEn')}</span>

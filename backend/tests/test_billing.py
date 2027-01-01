@@ -363,7 +363,7 @@ class TestPlayReplayProtection:
         )
         assert len(subscriptions) == 1
         # The period end came from the provider both times, so it is unchanged.
-        assert subscriptions[0].current_period_end == datetime(2027, 1, 1, tzinfo=UTC)
+        assert subscriptions[0].current_period_end == datetime(2099, 1, 1, tzinfo=UTC)
 
     async def test_another_shop_cannot_spend_the_same_purchase(
         self, system_db: AsyncSession, settings

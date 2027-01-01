@@ -166,6 +166,7 @@ export function PaymentRow({
   method,
   masked,
   state,
+  brief,
   paisa,
   children,
 }: {
@@ -176,6 +177,8 @@ export function PaymentRow({
   /** The number as the list may show it: "017••••208". The full one is in the pay panel only (D17). */
   masked?: string | null;
   state: { tone: PillTone; label: string };
+  /** What a phone says under the name instead of the rest: how, and by when. */
+  brief: string;
   paisa: number;
   children?: ReactNode;
 }) {
@@ -185,15 +188,18 @@ export function PaymentRow({
       <Face name={name} url={photo} size={46} />
       <span className="sl-pay__who">
         <b>{name}</b>
-        <span className="sf-soft">{what}</span>
+        <span className="sf-soft sf-wide">{what}</span>
+        <span className="sf-soft sf-narrow" data-tone={state.tone}>
+          {brief}
+        </span>
       </span>
       {method ? (
-        <span className="sl-pay__to">
+        <span className="sl-pay__to sf-wide">
           <PayMark method={method} />
           {masked ? <span>{num(masked)}</span> : null}
         </span>
       ) : null}
-      <span className="sl-pay__state">
+      <span className="sl-pay__state sf-wide">
         <Pill tone={state.tone}>{state.label}</Pill>
       </span>
       <b className="sl-pay__sum">{money(paisa)}</b>

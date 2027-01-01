@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { SidePanel } from '@/components/studio/SidePanel';
 import { Holding, Nothing, Pill, useSums, useTitle } from '@/components/studio/parts';
 import { ErrorState } from '@/components/ui';
 import { api, upload } from '@/lib/api';
 import { jobTitle } from '@/lib/channel';
-import { paidLine, type PayMethod, type StatementDetail } from '@/lib/market-money';
+import { paidLine, type DisputeView, type PayMethod, type StatementDetail } from '@/lib/market-money';
 import { firstName } from '@/lib/market-v2';
 import { errorMessage } from '@/lib/orders';
 import { blockedBy, blockWords, nextToPay, payState, payWords, takenOff, type PayRow, type SellerPayments } from '@/lib/seller-pay';
@@ -196,7 +196,7 @@ function After({ row, words, onReceipt, onChanged }: { row: PayRow; words: { sta
         <b>{money(row.amount_paisa)}</b>
         <Pill tone={STATE_TONE[words.state as keyof typeof STATE_TONE]}>{t(row.state === 'GOT' ? (row.auto_confirmed ? 's.pay.p.auto' : 's.pay.p.got') : row.state === 'SENT' ? 's.pay.p.sent' : 's.pay.p.refused', { name })}</Pill>
       </div>
-      <p className="sl-paypanel__line" data-late={row.state === 'REFUSED'}>
+      <p className="sl-paypanel__line" data-late={row.state === 'REFUSED' && Boolean(row.answer_by)}>
         {words.line}
       </p>
       <p className="sf-soft">{[row.sent_at ? when(row.sent_at) : null, row.trx_ref ? num(paidLine(row.trx_ref)) : null].filter(Boolean).join(', ')}</p>
@@ -221,9 +221,7 @@ function After({ row, words, onReceipt, onChanged }: { row: PayRow; words: { sta
         </button>
       ) : null}
       {row.state === 'REFUSED' && row.dispute_id ? (
-        <Link className="sf-btn sf-btn--main sf-btn--big" href="/creators/money?tab=problems">
-          {t('s.pay.answer')}
-        </Link>
+        <Answer id={row.dispute_id} name={name} may={mayPay} onSent={onChanged} />
       ) : null}
       {week && mayPay && row.state !== 'GOT' ? (
         changing ? (
@@ -250,6 +248,61 @@ function After({ row, words, onReceipt, onChanged }: { row: PayRow; words: { sta
         </Link>
       )}
     </>
+  );
+}
+
+/** "It did not come": what the creator wrote, and the shop's answer under it. */
+function Answer({ id, name, may, onSent }: { id: string; name: string; may: boolean; onSent: () => void }) {
+  const { t } = useSums();
+  const talk = useApi<DisputeView>(`/market/disputes/${id}`);
+  const [words, setWords] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setSaid(null);
+    try {
+      await api.post(`/market/disputes/${id}/events`, { action: 'RESPOND', body: words.trim() });
+      setWords('');
+      setSaid({ ok: true, text: t('s.pay.a.sent', { name }) });
+      talk.reload();
+      onSent();
+    } catch (caught) {
+      setSaid({ ok: false, text: errorMessage(caught) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="sl-answer" onSubmit={(event) => void send(event)}>
+      {(talk.data?.events ?? [])
+        .filter((one) => one.body)
+        .map((one) => (
+          <p key={one.id} data-mine={one.mine}>
+            <b>{one.mine ? t('s.pay.a.you') : one.actor_side === 'CREATOR' ? name : 'ecomsbd'}</b>
+            {one.body}
+          </p>
+        ))}
+      {may ? (
+        <>
+          <label className="sf-field">
+            <span>{t('s.pay.a.field')}</span>
+            <textarea className="sf-input" rows={3} maxLength={2000} value={words} placeholder={t('s.pay.a.example')} onChange={(event) => setWords(event.target.value)} data-testid="pay-answer" />
+          </label>
+          <button type="submit" className="sf-btn sf-btn--main sf-btn--big" disabled={busy || words.trim().length < 3} data-testid="pay-answer-send">
+            {t('s.pay.a.send')}
+          </button>
+        </>
+      ) : null}
+      {said ? (
+        <p className={said.ok ? 'sl-ok' : 'sf-bad'} role={said.ok ? 'status' : 'alert'}>
+          {said.text}
+        </p>
+      ) : null}
+    </form>
   );
 }
 

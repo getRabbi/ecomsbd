@@ -28,7 +28,7 @@ export function accessFeature(search: string): AccessFeature | null {
 }
 
 export type NeedKind =
-  | 'DRAFT' | 'POST' | 'PAY' | 'PAY_JOB' | 'PAY_JOBS' | 'BILL' | 'CHECK'
+  | 'DRAFT' | 'POST' | 'PROBLEM' | 'PAY' | 'PAY_JOB' | 'PAY_JOBS' | 'BILL' | 'CHECK'
   | 'CALL' | 'SEND' | 'REQUEST' | 'SAMPLE' | 'BID' | 'MESSAGE' | 'REVIEW';
 
 export interface SellerNeed {
@@ -86,6 +86,8 @@ export function needHref(need: Pick<SellerNeed, 'kind' | 'id'>): string {
       return '/creators/money';
     case 'BILL':
       return '/creators/money?tab=fees';
+    case 'PROBLEM':
+      return need.id ? `/creators/money?pay=${need.id}` : '/creators/money?tab=problems';
     case 'CHECK':
       return '/inbox';
     case 'CALL':
@@ -134,7 +136,7 @@ export function needWords(need: SellerNeed, say: NeedSay, now = Date.now()): { t
   const by = need.due_at ? t('s.need.by', { by: soon ? say.time(need.due_at) : say.day(need.due_at) }) : '';
   const title = t(`s.need.${need.kind}${one && MANY.has(need.kind) ? '.one' : ''}`, vars);
   let detail: string;
-  if (need.kind === 'DRAFT' || need.kind === 'POST') detail = [thing, by].filter(Boolean).join('. ');
+  if (need.kind === 'DRAFT' || need.kind === 'POST' || need.kind === 'PROBLEM') detail = [thing, by].filter(Boolean).join('. ');
   else if (need.kind === 'PAY' || need.kind === 'PAY_JOB' || need.kind === 'PAY_JOBS' || need.kind === 'BILL') {
     detail = late ? t('s.need.late', { n: need.days_late ?? 0 }) : need.due_at ? t('s.need.due', { day: say.weekday(need.due_at) }) : '';
   } else if (need.kind === 'REQUEST' || need.kind === 'SAMPLE') {
@@ -146,7 +148,7 @@ export function needWords(need: SellerNeed, say: NeedSay, now = Date.now()): { t
 }
 
 /** These say something else for one person ("Pay Samira ৳456") than for several. */
-const MANY = new Set<NeedKind>(['PAY', 'REQUEST', 'SAMPLE']);
+const MANY = new Set<NeedKind>(['PROBLEM', 'PAY', 'REQUEST', 'SAMPLE']);
 
 /** Sales as they grow over the days: the line on Home's card. */
 export function running(series: { sales_paisa: number }[]): number[] {

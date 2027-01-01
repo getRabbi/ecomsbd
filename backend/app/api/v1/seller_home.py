@@ -102,6 +102,7 @@ def _numbers(principal: Principal, tenant: uuid.UUID) -> dict[str, sa.Select[tup
             ChatOrderDraft.status.in_([READY_FOR_REVIEW, NEEDS_INFO]),
         )
     if principal.can(Permission.MARKET_MONEY):
+        numbers["problems"] = _count(*home.problem_waits(tenant))
         numbers["weeks"] = _count(*unpaid_weeks(tenant))
         numbers["jobs"] = _count(*unpaid_jobs(tenant))
         numbers["bills"] = _count(
@@ -147,6 +148,7 @@ async def _needs(
         now=now,
         numbers=n,
         draft_rows=await home.drafts(db, draft_waits(tenant)) if n["drafts"] else [],
+        problem=await home.first_problem(db, tenant) if n.get("problems") else None,
         owed=await owed(db, tenant) if n.get("weeks") or n.get("jobs") else [],
         bill=bill,
         request=await home.first_request(db, tenant, "REQUEST") if n["requests"] else None,

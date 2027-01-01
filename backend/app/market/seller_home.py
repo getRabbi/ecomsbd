@@ -18,18 +18,30 @@ from app.core.clock import ensure_utc
 from app.creator_profiles.explore import typical_views
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.disputes.models import DisputeState, MarketDispute
 from app.hires.models import DeliverableState, Hire, HireDeliverable
 from app.market.deal_models import (
     ApplicationState,
     MarketApplication,
     MarketSampleRequest,
+    Party,
     SampleState,
 )
 from app.market.models import MarketListing, MarketPublicCreator, SellerMarketSettings
 from app.market_ledger.owed import Owed, days_late, split
 from app.tenants.models import NetworkStatus, Tenant
 
-__all__ = ["INVITES_TO_START", "SHOP_STEPS", "drafts", "first_request", "needs", "setup", "start"]
+__all__ = [
+    "INVITES_TO_START",
+    "SHOP_STEPS",
+    "drafts",
+    "first_problem",
+    "first_request",
+    "needs",
+    "problem_waits",
+    "setup",
+    "start",
+]
 
 #: ``(key, how much it adds)``, in the order the shop is asked for them; 100 in all.
 SHOP_STEPS: tuple[tuple[str, int], ...] = (
@@ -167,6 +179,37 @@ async def first_request(db: AsyncSession, seller: uuid.UUID, kind: str) -> Any:
         ).first()
 
 
+def problem_waits(seller: uuid.UUID) -> tuple[Any, ...]:
+    """A creator says something is wrong (the money did not come), and this shop has not
+    answered. Without an answer in 72 hours our team looks at it."""
+    return (
+        MarketDispute.seller_tenant_id == seller,
+        MarketDispute.state == str(DisputeState.OPEN),
+        MarketDispute.opened_by_side == str(Party.CREATOR),
+    )
+
+
+async def first_problem(db: AsyncSession, seller: uuid.UUID) -> Any:
+    with allow_cross_tenant("seller home: the creator whose problem waits for this shop"):
+        return (
+            await db.execute(
+                sa.select(
+                    MarketDispute.statement_id,
+                    MarketDispute.respond_by,
+                    CreatorProfile.display_name,
+                    CreatorProfile.handle,
+                    CreatorProfile.avatar_key,
+                )
+                .outerjoin(
+                    CreatorProfile, CreatorProfile.tenant_id == MarketDispute.creator_tenant_id
+                )
+                .where(*problem_waits(seller))
+                .order_by(MarketDispute.respond_by, MarketDispute.id)
+                .limit(1)
+            )
+        ).first()
+
+
 # ------------------------------------------------------------------ needs ---
 
 
@@ -218,6 +261,7 @@ def needs(
     now: datetime,
     numbers: dict[str, int],
     draft_rows: Sequence[Any] = (),
+    problem: Any = None,
     owed: Sequence[Owed] = (),
     bill: Any = None,
     request: Any = None,
@@ -225,8 +269,8 @@ def needs(
     unread_from: str | None = None,
     reviews: int = 0,
 ) -> list[dict[str, Any]]:
-    """D5, in this order: drafts with a deadline, late money, money that is due, orders to
-    call about and parcels to send, requests, messages, reviews."""
+    """D5, in this order: drafts with a deadline, a problem to answer, late money, money
+    that is due, orders to call about and parcels to send, requests, messages, reviews."""
     rows = [
         _row(
             "DRAFT" if d.state == str(DeliverableState.IN_REVIEW) else "POST",
@@ -240,6 +284,19 @@ def needs(
         )
         for d in draft_rows
     ]
+    if problem is not None:
+        rows.append(
+            _row(
+                "PROBLEM",
+                numbers["problems"],
+                due_at=problem.respond_by,
+                name=problem.display_name,
+                handle=problem.handle,
+                avatar_key=problem.avatar_key,
+                # A payment that did not come is answered on that payment.
+                id=problem.statement_id if numbers["problems"] == 1 else None,
+            )
+        )
     rows += _pay_rows(owed, bill, now)
     for kind, key in (("CHECK", "to_check"), ("CALL", "to_call"), ("SEND", "to_send")):
         if numbers.get(key):

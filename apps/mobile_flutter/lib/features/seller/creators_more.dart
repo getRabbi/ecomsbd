@@ -8,7 +8,7 @@ import '../../data/seller/creators.dart';
 import '../hire/ad_placement.dart' show AdPlacementGuide;
 import '../hire/campaign_screens.dart' show NewHireCampaignScreen;
 import '../hire/growth_widgets.dart' show LeaderboardScreen;
-import '../market_v2/creator_parts.dart' show CreatorRow;
+import '../market_v2/creator_parts.dart' show CreatorRow, wholePrices;
 import '../market_v2/match_deck.dart';
 import '../market_v2/mv_ui.dart';
 import '../market_v2/sold_and_budget.dart' show BudgetFinder, SoldVideos;
@@ -80,13 +80,13 @@ class MoreWays extends StatelessWidget {
                 'matches',
                 's.find.way.matches',
                 's.find.way.matchesHint',
-                const _FromToday(_Part.matches),
+                _FromToday(_Part.matches, priced: paid),
               ),
               door(
                 'sold',
                 'mv.s.title',
                 'mv.s.sub',
-                const _FromToday(_Part.sold),
+                _FromToday(_Part.sold, priced: paid),
               ),
               SlLine(
                 key: const ValueKey<String>('way-post'),
@@ -100,7 +100,7 @@ class MoreWays extends StatelessWidget {
               'today',
               's.find.way.today',
               's.find.way.todayHint',
-              const _FromToday(_Part.today),
+              _FromToday(_Part.today, priced: paid),
             ),
             door(
               'rising',
@@ -125,9 +125,10 @@ enum _Part { matches, sold, today }
 
 /// A part of today's answer, read when its page is opened.
 class _FromToday extends ConsumerWidget {
-  const _FromToday(this.part);
+  const _FromToday(this.part, {required this.priced});
 
   final _Part part;
+  final bool priced;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -140,7 +141,7 @@ class _FromToday extends ConsumerWidget {
     }
     return switch (part) {
       _Part.matches when today.matches?.creators.isNotEmpty ?? false =>
-        MatchDeck(today.matches!),
+        MatchDeck(today.matches!, priced: priced),
       _Part.sold when today.sold.isNotEmpty => SoldVideos(today.sold),
       _Part.today => SellerToday(
         answer: today,
@@ -187,13 +188,14 @@ class _Rising extends ConsumerWidget {
           : const MvWait(height: 240);
     }
     if (items.isEmpty) return const NothingHere();
+    final total = wholePrices(ref, priced ? items : const <CreatorModel>[]);
     return MvColumn(
       gap: 10,
       children: <Widget>[
         for (final creator in items)
           CreatorRow(
             creator,
-            priced: priced,
+            total: total(creator),
             onTap: () => openCreator(context, creator.handle),
           ),
       ],

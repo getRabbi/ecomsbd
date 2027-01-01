@@ -45,10 +45,12 @@ void openNeed(
       page(ReviewScreen(hireId: id));
     case 'POST' || 'PAY_JOB' when id != null:
       page(HireScreen(hireId: id));
-    case 'PAY' when id != null:
+    case 'PAY' || 'PROBLEM' when id != null:
       page(PayScreen(paymentId: id));
     case 'PAY' || 'PAY_JOBS' || 'PAY_JOB':
       onNavigate('payments:due');
+    case 'PROBLEM':
+      onNavigate('payments:problems');
     case 'BILL':
       onNavigate('payments:bills');
     case 'CHECK':

@@ -188,6 +188,7 @@ class _PayList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final main =
+        rows.where((row) => row.answerBy != null).firstOrNull ??
         rows.where((row) => payState(row) == PayState.late).firstOrNull ??
         rows
             .where((row) => row.state == 'DUE' && row.payKind != null)
@@ -235,7 +236,11 @@ class _PayList extends StatelessWidget {
                         )
                       : SlButton(
                           context.mv(
-                            row.state == 'DUE' ? 's.pay.pay' : 's.pay.see',
+                            row.state == 'DUE'
+                                ? 's.pay.pay'
+                                : row.answerBy != null
+                                ? 's.need.PROBLEM.go'
+                                : 's.pay.see',
                           ),
                           tone: row == main ? SlTone.main : SlTone.plain,
                           onPressed: open,

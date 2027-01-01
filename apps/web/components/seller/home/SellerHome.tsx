@@ -108,6 +108,7 @@ export function SellerHome() {
 const ICONS: Record<NeedKind, IconName> = {
   DRAFT: 'document',
   POST: 'document',
+  PROBLEM: 'wallet',
   PAY: 'wallet',
   PAY_JOB: 'wallet',
   PAY_JOBS: 'wallet',

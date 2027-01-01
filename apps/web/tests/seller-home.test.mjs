@@ -93,7 +93,7 @@ const sayIn = (locale) => {
   return { t, locale, money: (p) => inDigits(`৳${p / 100}`, locale), short: (n) => inDigits(`${n / 1000}K`, locale), day: () => 'DAY', weekday: () => 'WEEKDAY', time: () => 'TIME' };
 };
 const need = (kind, extra = {}) => ({ kind, count: 1, title_en: null, title_bn: null, amount_paisa: null, due_at: null, days_late: null, name: null, handle: null, avatar_url: null, views: null, id: null, ...extra });
-const KINDS = ['DRAFT', 'POST', 'PAY', 'PAY_JOB', 'PAY_JOBS', 'BILL', 'CHECK', 'CALL', 'SEND', 'REQUEST', 'SAMPLE', 'BID', 'MESSAGE', 'REVIEW'];
+const KINDS = ['DRAFT', 'POST', 'PROBLEM', 'PAY', 'PAY_JOB', 'PAY_JOBS', 'BILL', 'CHECK', 'CALL', 'SEND', 'REQUEST', 'SAMPLE', 'BID', 'MESSAGE', 'REVIEW'];
 
 test('D5: every need has words and an address, EN and BN, for one and for several', () => {
   for (const locale of ['en', 'bn']) {

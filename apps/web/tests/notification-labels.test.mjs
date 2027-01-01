@@ -12,7 +12,8 @@ const categories = [...block.matchAll(/^\s+([A-Z_]+) = "([A-Z_]+)"/gm)].map((m) 
 
 const libDir = new URL('../lib/', import.meta.url);
 const strings = readdirSync(libDir)
-  .filter((name) => name.endsWith('.ts'))
+  // `seller-words.ts` says shared keys again in a shop's own words (seller final, D2).
+  .filter((name) => name.endsWith('.ts') && name !== 'seller-words.ts')
   .map((name) => readFileSync(new URL(name, libDir), 'utf8'))
   .join('\n');
 

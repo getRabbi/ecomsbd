@@ -17,7 +17,7 @@ from app.core.clock import ensure_utc
 from app.core.config import Settings
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
-from app.disputes.models import OPEN_DISPUTE_STATES, MarketDispute
+from app.disputes.models import OPEN_DISPUTE_STATES, DisputeState, MarketDispute
 from app.hires.models import Hire, HireMilestone, MilestoneKind, MilestoneState
 from app.market.images import image_urls
 from app.market_ledger.models import MarketStatement, StatementState
@@ -197,10 +197,15 @@ async def views(
 ) -> list[dict[str, Any]]:
     """What the shop's screen shows of each. The full number is never here (D17)."""
     disputed = [r.id for r in rows if state_of(r) == REFUSED]
-    disputes: dict[uuid.UUID, tuple[uuid.UUID, datetime]] = {}
+    disputes: dict[uuid.UUID, tuple[uuid.UUID, datetime | None]] = {}
     if disputed:
         found = await db.execute(
-            sa.select(MarketDispute.statement_id, MarketDispute.id, MarketDispute.respond_by).where(
+            sa.select(
+                MarketDispute.statement_id,
+                MarketDispute.id,
+                # Nothing waits for the shop once it has answered.
+                sa.case((MarketDispute.state == str(DisputeState.OPEN), MarketDispute.respond_by)),
+            ).where(
                 MarketDispute.statement_id.in_(disputed),
                 MarketDispute.state.in_(OPEN_DISPUTE_STATES),
             )
@@ -248,7 +253,7 @@ async def views(
                 # They said "it did not come": a job's payment is then to pay again.
                 "refused": state == REFUSED or (state == DUE and r.refused_at is not None),
                 "dispute_id": dispute[0] if dispute else None,
-                "answer_by": ensure_utc(dispute[1]) if dispute else None,
+                "answer_by": ensure_utc(dispute[1]) if dispute and dispute[1] else None,
                 "proof_url": proof[0] if proof else None,
             }
         )

@@ -200,7 +200,7 @@ export function JobPage({ id }: { id: string }) {
                     <dd>{[formatName(h.format, locale as NetLocale), h.platform ? platformName(h.platform) : ''].filter(Boolean).join(', ')}</dd>
                   </div>
                   <div>
-                    <dt>{t('hire.rc.model')}</dt>
+                    <dt>{t('s.job.price')}</dt>
                     <dd>{termsLine(h.terms, locale as NetLocale)}</dd>
                   </div>
                   <div>

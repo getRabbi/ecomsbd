@@ -198,6 +198,77 @@ void main() {
           await leave(tester);
         });
 
+        testWidgets(
+          'Pay: "it did not come" is answered on the payment ($how)',
+          (tester) async {
+            final api = await pumpSeller(
+              tester,
+              const PayScreen(paymentId: 'x1'),
+              locale: locale,
+              scale: scale,
+              size: size,
+              routes: (api) => api
+                ..onJson(
+                  'GET',
+                  '/market/seller-payments',
+                  paymentsJson(
+                    problems: <J>[
+                      payJson(
+                        'x1',
+                        name: 'Lia Test',
+                        state: 'REFUSED',
+                        more: <String, dynamic>{
+                          'refused': true,
+                          'dispute_id': 'd1',
+                          'answer_by': '2027-01-06T06:00:00Z',
+                        },
+                      ),
+                    ],
+                  ),
+                )
+                ..onJson('GET', '/market/disputes/d1', <String, dynamic>{
+                  'events': <J>[
+                    <String, dynamic>{
+                      'mine': false,
+                      'actor_side': 'CREATOR',
+                      'body': 'Nothing came',
+                    },
+                  ],
+                })
+                ..onJson(
+                  'POST',
+                  '/market/disputes/d1/events',
+                  const <String, dynamic>{},
+                ),
+            );
+            await _bigEnough(tester);
+            _wellSaid(await walk(tester, <String>['pay-answer']), locale);
+            expect(find.text('Nothing came'), findsOneWidget);
+            await tester.enterText(
+              find.descendant(
+                of: byKey('pay-answer'),
+                matching: find.byType(TextField),
+              ),
+              'I sent it at 3 pm',
+            );
+            await rest(tester);
+            await press(tester, 'pay-answer-send');
+            expect(
+              api.to('POST', '/market/disputes/d1/events').single.jsonBody,
+              <String, dynamic>{
+                'action': 'RESPOND',
+                'body': 'I sent it at 3 pm',
+              },
+            );
+            expect(
+              find.textContaining(_w('s.pay.a.sent', locale).split('{').first),
+              findsOneWidget,
+            );
+            expectNoOverflow(tester);
+            await leave(tester);
+          },
+        );
+
         testWidgets('Pay: the number, the sum, the TrxID, then the next one '
             '($how)', (tester) async {
           final api = await pumpSeller(

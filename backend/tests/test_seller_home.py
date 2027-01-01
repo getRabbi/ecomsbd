@@ -12,11 +12,13 @@ import pytest
 import sqlalchemy as sa
 from httpx import AsyncClient
 
+from app.commissions.models import MarketCommission
 from app.common.feature_flags import FeatureFlag, FlagKey
 from app.consignments.models import Consignment, ConsignmentStatus
 from app.core.clock import DHAKA, utc_now
 from app.creators.models import CreatorProfile
 from app.db.session import system_session
+from app.disputes.models import MarketDispute
 from app.market.models import SellerMarketSettings
 from app.market.seller_home import SHOP_STEPS, needs, setup, start
 from app.market_ledger.models import MarketStatement
@@ -86,11 +88,13 @@ def test_what_needs_you_comes_in_one_order_with_every_kind_of_row() -> None:
         "samples": 1,
         "bids": 2,
         "unread": 5,
+        "problems": 1,
     }
     rows = needs(
         now=NOW,
         numbers=numbers,
         draft_rows=[draft],
+        problem=SimpleNamespace(statement_id=late.id, respond_by=soon.due_at, **vars(who)),
         owed=[late, _owed("JOB", -1, 10_000), soon, _owed("WEEK", 2, 91_200, "Maya")],
         bill=SimpleNamespace(id=uuid.uuid4(), amount_paisa=41_640, due_at=NOW + timedelta(days=9)),
         request=who,
@@ -99,19 +103,20 @@ def test_what_needs_you_comes_in_one_order_with_every_kind_of_row() -> None:
         reviews=2,
     )
     assert [r["kind"] for r in rows] == [
-        *("DRAFT", "PAY", "PAY_JOB", "PAY", "BILL", "CHECK", "CALL", "SEND"),
+        *("DRAFT", "PROBLEM", "PAY", "PAY_JOB", "PAY", "BILL", "CHECK", "CALL", "SEND"),
         *("REQUEST", "SAMPLE", "BID", "MESSAGE", "REVIEW"),
     ]
-    assert (rows[1]["name"], rows[1]["days_late"], rows[1]["id"]) == ("Samira", 6, late.id)
+    assert (rows[1]["count"], rows[1]["name"], rows[1]["due_at"]) == (1, "Tania", soon.due_at)
+    assert (rows[2]["name"], rows[2]["days_late"], rows[2]["id"]) == ("Samira", 6, late.id)
     # Two creators in one row: their sum, the first due date, and nobody to open.
-    assert (rows[3]["count"], rows[3]["amount_paisa"], rows[3]["due_at"], rows[3]["id"]) == (
+    assert (rows[4]["count"], rows[4]["amount_paisa"], rows[4]["due_at"], rows[4]["id"]) == (
         2,
         188_400,
         soon.due_at,
         None,
     )
-    assert (rows[8]["count"], rows[8]["views"], rows[8]["title_en"]) == (3, 42_000, "Scarf")
-    assert rows[11]["name"] == "Maya" and rows[12]["count"] == 2
+    assert (rows[9]["count"], rows[9]["views"], rows[9]["title_en"]) == (3, 42_000, "Scarf")
+    assert rows[12]["name"] == "Maya" and rows[13]["count"] == 2
     assert needs(now=NOW, numbers={}) == []
 
 
@@ -250,14 +255,30 @@ async def test_home_counts_what_the_lists_show_and_another_shop_sees_nothing(
                 [(45_600, "OVERDUE", -6), (97_200, "OPEN", 1), (60_000, "SETTLED", -9)]
             )
         )
+        # The creator's word waits for the shop; its own word, and one it answered, do not.
+        db.add_all(
+            MarketDispute(
+                seller_tenant_id=tenant,
+                creator_tenant_id=uuid.UUID(str(deal["creator"]["tenant_id"])),
+                kind="NON_PAYMENT",
+                state=state,
+                opened_by_side=side,
+                summary="Nothing came",
+                respond_by=now + timedelta(days=3),
+            )
+            for side, state in (("CREATOR", "OPEN"), ("SELLER", "OPEN"), ("CREATOR", "RESPONDED"))
+        )
 
     _, base = await _get(client, reads, shop, "/early-access")
     home, n = await _get(client, reads, shop, HOME)
-    # The shop, the numbers, who asked, the money, reviews, 30 days, and the creators.
-    assert n - base <= 14, n - base
+    # The shop, the numbers, a problem, who asked, the money, reviews, 30 days, the creators.
+    assert n - base <= 15, n - base
     kinds = {r["kind"]: r for r in home["needs"]}
-    assert [r["kind"] for r in home["needs"]][:5] == ["PAY", "PAY", "CALL", "SEND", "REQUEST"]
-    assert home["needs"][0]["days_late"] == 6 and home["needs"][0]["amount_paisa"] == 45_600
+    assert [r["kind"] for r in home["needs"]][:6] == [
+        *("PROBLEM", "PAY", "PAY", "CALL", "SEND", "REQUEST"),
+    ]
+    assert (kinds["PROBLEM"]["count"], kinds["PROBLEM"]["handle"]) == (1, deal["creator"]["handle"])
+    assert home["needs"][1]["days_late"] == 6 and home["needs"][1]["amount_paisa"] == 45_600
     assert kinds["REQUEST"]["name"] == "Tania Asks" and kinds["REQUEST"]["count"] == 1
     assert not home["start"]["new_shop"]  # it works with a creator already
 
@@ -405,6 +426,21 @@ async def test_seller_orders_filter_page_and_count(client: AsyncClient) -> None:
     assert week["total"] == 3 and week["counts"]["ship"]["count"] == 2  # Dhaka midnight
     assert [o["step"] for o in week["items"]] == ["ship", "returned", "ship"]
     assert [o["commission_paisa"] for o in week["items"]] == [12_000, 0, None]
+    async with system_session("test: the newest one is still on its way") as db:
+        await db.execute(
+            sa.update(MarketCommission)
+            .where(
+                MarketCommission.seller_tenant_id == tenant,
+                MarketCommission.commission_paisa == 12_000,
+            )
+            .values(
+                state="PENDING",
+                commission_paisa=0,
+                expected_quote={"commission_paisa": 11_000, "bonus_paisa": 500, "estimate": True},
+            )
+        )
+    moving = await _read(client, shop, f"{ORDERS}?range=7")
+    assert [o["commission_paisa"] for o in moving["items"]] == [11_500, 0, None]
     everything = await _read(client, shop, f"{ORDERS}?range=all&limit=3")
     assert everything["total"] == 4 and len(everything["items"]) == 3
     assert {c["name"] for c in everything["creators"]} == {"Rima Styles", "Farah Second"}

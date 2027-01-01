@@ -32,7 +32,8 @@ test('Q-4: no string key is defined in two dictionary files', () => {
   const dir = new URL('../lib/', import.meta.url);
   const home = new Map();
   const twice = [];
-  for (const file of readdirSync(dir).filter((name) => name.endsWith('.ts'))) {
+  // `seller-words.ts` says shared keys again in a shop's own words, on purpose (seller final, D2).
+  for (const file of readdirSync(dir).filter((name) => name.endsWith('.ts') && name !== 'seller-words.ts')) {
     const keys = new Set([...readFileSync(new URL(file, dir), 'utf8').matchAll(/^\s*'([\w.]+)':\s*['"`]/gm)].map((m) => m[1]));
     for (const key of keys) {
       if (home.has(key)) twice.push(`${key}: ${home.get(key)} and ${file}`);

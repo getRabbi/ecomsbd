@@ -17,6 +17,7 @@ import '../../data/seller/post.dart';
 import '../../design/tokens.dart';
 import '../market_seller/listing_screen.dart';
 import '../market_v2/mv_ui.dart';
+import '../market_v2/profile_parts.dart' show openLink;
 import '../network/network_widgets.dart' show RequestAccessCard;
 import 'pay_screen.dart' show pickShot;
 import 'seller_ui.dart';
@@ -251,6 +252,14 @@ class _PostProductScreenState extends ConsumerState<PostProductScreen> {
           gap: 12,
           children: <Widget>[
             Text(sheet.mv('ls.joinFirst'), style: slText),
+            SlLink(
+              sheet.mv('s.post.readTerms'),
+              onPressed: () => unawaited(
+                openLink(
+                  'https://ecomsbd.com/terms${sheet.bangla ? '/bn' : ''}',
+                ),
+              ),
+            ),
             SlButton.main(
               sheet.mv('ls.joinAccept'),
               key: const ValueKey<String>('join-yes'),

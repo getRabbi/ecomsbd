@@ -101,7 +101,7 @@ async def seller_orders(
             stmt = stmt.where(orders.search_clause(q))
         return stmt
 
-    comm = commission_per_attribution(tenant, since or ALL_TIME)
+    comm = commission_per_attribution(tenant, since or ALL_TIME, expected=True)
     page = (
         filtered(
             Order.id,
@@ -189,7 +189,8 @@ async def seller_orders(
                     "handle": r.handle,
                     "avatar_url": photos.get(r.avatar_key),
                 },
-                # 0 once it came back or was cancelled; null before there is one.
+                # What it will bring while it is on its way; 0 once it came back or was
+                # cancelled; null before there is one.
                 "commission_paisa": None if r.commission is None else int(r.commission),
                 "courier": courier[0] if courier else None,
                 "tracking_code": courier[1] if courier else None,

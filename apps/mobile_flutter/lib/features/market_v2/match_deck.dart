@@ -7,6 +7,7 @@ import '../../data/market/analytics.dart';
 import '../../data/market/discovery.dart';
 import '../../data/market/market_v2.dart';
 import 'creator_actions.dart';
+import 'creator_parts.dart' show wholePrices;
 import '../seller/seller_go.dart' show openCreator;
 import 'deal_cards.dart';
 import 'mv_ui.dart';
@@ -23,9 +24,12 @@ List<String> matchReasons(BuildContext context, List<Json> why) => <String>[
 /// Today's matches, one at a time: Skip, Save or Invite. The dots are the real number of
 /// them. At the end it says when new ones come; nothing counts down (D9).
 class MatchDeck extends ConsumerStatefulWidget {
-  const MatchDeck(this.matches, {super.key});
+  const MatchDeck(this.matches, {this.priced = true, super.key});
 
   final DayMatches matches;
+
+  /// Paid jobs are open: their prices may be named (D9).
+  final bool priced;
 
   @override
   ConsumerState<MatchDeck> createState() => _MatchDeckState();
@@ -90,7 +94,10 @@ class _MatchDeckState extends ConsumerState<MatchDeck> {
     final state = ref.watch(creatorActionsProvider);
     final saved = state.isSaved(subject);
     final problem = state.problems[creator.handle];
-    final price = shownPrice(creator);
+    final total = wholePrices(ref, <CreatorModel>[if (widget.priced) creator])(
+      creator,
+    );
+    final price = total == null ? null : shownPrice(creator);
     final pct = matchPercent(item.why);
     final place = context.whereabouts(creator);
     final reasons = matchReasons(context, item.why).take(3).toList();
@@ -129,16 +136,16 @@ class _MatchDeckState extends ConsumerState<MatchDeck> {
           ],
         ),
         if (reasons.isNotEmpty) MvReasons(reasons),
-        if (price?.paisa case final int paisa)
+        if (price != null)
           Text.rich(
             TextSpan(
               children: <InlineSpan>[
                 TextSpan(
-                  text: price!.format == null
+                  text: price.format == null
                       ? '${context.mv('mv.from')} '
                       : '${context.mv('mv.m.price', <String, Object?>{'format': context.format(price.format!)})} ',
                 ),
-                TextSpan(text: context.taka(paisa), style: mvPrice),
+                TextSpan(text: context.taka(total!), style: mvPrice),
               ],
             ),
             style: mvBody,
