@@ -123,7 +123,7 @@ async def _me(db: DbSession, tenant_id: uuid.UUID) -> tuple[dict[str, Any], list
         await db.scalars(
             sa.select(SocialChannel).where(
                 SocialChannel.status == ChannelStatus.VERIFIED,
-                SocialChannel.platform.not_in(("tiktok", "youtube"))
+                SocialChannel.platform.not_in(("tiktok", "youtube")),
             )
         )
     ).all()
