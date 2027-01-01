@@ -7,6 +7,18 @@ import { onlinePaymentPrivacy, reviewed } from '../../lib/online-payment-terms.t
 
 export type PolicyLocale = 'en' | 'bn';
 export const updated = '2027-01-01';
+
+const MONTHS = {
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  bn: ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'],
+};
+
+/** The date a reader sees, made from the one the page carries: the two cannot differ. */
+export function policyDate(iso: string, locale: PolicyLocale): string {
+  const [year, month, day] = iso.split('-').map(Number);
+  const line = `${day} ${MONTHS[locale][month! - 1]} ${year}`;
+  return locale === 'bn' ? line.replace(/\d/g, (digit) => '০১২৩৪৫৬৭৮৯'[Number(digit)]!) : line;
+}
 export const policySections = [
   {
     id: 'scope',

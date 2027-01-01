@@ -2,9 +2,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
+import { policyDate } from '../app/privacy-policy/content.ts';
 import { termsHeading, termsSections } from '../app/terms/content.ts';
 
 // Launch run 13 D3. Draft, pending legal review (docs/launch/LAUNCH_STATUS.md).
+
+test('the date a reader sees is the one the page carries', async () => {
+  assert.equal(policyDate('2027-01-01', 'en'), '1 January 2027');
+  assert.equal(policyDate('2026-12-31', 'bn'), '৩১ ডিসেম্বর ২০২৬');
+  for (const page of ['../app/terms/terms.tsx', '../app/privacy-policy/policy.tsx']) assert.match(await readFile(new URL(page, import.meta.url), 'utf8'), /<time dateTime=\{(termsUpdated|updated)\}>\{policyDate\(\1, locale\)\}<\/time>/);
+});
 
 test('every section reads in English and Bangla', () => {
   assert.ok(termsSections.length >= 10);

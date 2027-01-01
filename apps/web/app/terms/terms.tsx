@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { privacyEmail } from '@/lib/legal';
 
 import { StoreLinks } from '../ecomsbd/store-links';
-import type { PolicyLocale } from '../privacy-policy/content';
+import { policyDate, type PolicyLocale } from '../privacy-policy/content';
 import { Paragraph } from '../privacy-policy/paragraph';
 import styles from '../privacy-policy/privacy.module.css';
 import { termsHeading, termsSections, termsUpdated } from './content';
@@ -25,7 +25,7 @@ export function TermsOfService({ locale }: { locale: PolicyLocale }) {
           <p className={styles.eyebrow}>ECOMSBD · {head.eyebrow}</p>
           <h1>{head.title}</h1>
           <p className={styles.lead}>{head.lead}</p>
-          <p className={styles.date}>{bn ? 'সর্বশেষ হালনাগাদ: ' : 'Last updated: '}<time dateTime={termsUpdated}>{head.date}</time></p>
+          <p className={styles.date}>{bn ? 'সর্বশেষ হালনাগাদ: ' : 'Last updated: '}<time dateTime={termsUpdated}>{policyDate(termsUpdated, locale)}</time></p>
         </div>
         <div className={styles.layout}>
           <nav className={styles.contents} aria-label={bn ? 'সূচিপত্র' : 'On this page'}>

@@ -4,7 +4,7 @@ Brief: `docs/build/SELLER_FINAL_PROMPT.md`, design: `docs/design/seller-final/` 
 
 ## Now
 
-S0 to S8 are built and proven on a local stack. **Stopped: waits for the operator's yes for the release** (see "Release note"). PR #231 (Creator Studio) goes first. Nothing was merged, deployed or switched, and production was not touched.
+S0 to S8 are built and proven. **Released on 1 January 2027** with everything else that was ready: `docs/build/RELEASE_2027-01-01.md`.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |

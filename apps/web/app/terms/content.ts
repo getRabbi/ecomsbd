@@ -185,7 +185,7 @@ export const termsSections: {
   }
 ];
 
-export const termsHeading: Record<PolicyLocale, { title: string; lead: string; date: string; eyebrow: string }> = {
-  en: { title: 'Terms of Service', lead: 'The rules for using ecomsbd, in plain words.', date: '31 December 2026', eyebrow: 'TERMS' },
-  bn: { title: 'সেবার শর্তাবলি', lead: 'ecomsbd ব্যবহারের নিয়ম, সহজ ভাষায়।', date: '৩১ ডিসেম্বর ২০২৬', eyebrow: 'শর্তাবলি' },
+export const termsHeading: Record<PolicyLocale, { title: string; lead: string; eyebrow: string }> = {
+  en: { title: 'Terms of Service', lead: 'The rules for using ecomsbd, in plain words.', eyebrow: 'TERMS' },
+  bn: { title: 'সেবার শর্তাবলি', lead: 'ecomsbd ব্যবহারের নিয়ম, সহজ ভাষায়।', eyebrow: 'শর্তাবলি' },
 };
