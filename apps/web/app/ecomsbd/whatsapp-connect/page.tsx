@@ -41,7 +41,7 @@ export default function WhatsAppConnectPage() {
       const initialize = () => {
         if (!active || !window.FB) return;
         window.FB.init({ appId: config.app_id, version: config.graph_version, autoLogAppEvents: false, xfbml: false });
-        setReady(true); setBusy(false); setMessage('Meta-তে সাইন ইন করে আপনার WhatsApp Business অ্যাকাউন্ট যুক্ত করুন।');
+        setReady(true); setBusy(false); setMessage('Meta-তে লগ ইন করে আপনার WhatsApp Business অ্যাকাউন্ট যুক্ত করুন।');
       };
       window.fbAsyncInit = initialize;
       if (window.FB) initialize();

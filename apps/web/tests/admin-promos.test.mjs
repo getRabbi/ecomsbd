@@ -179,6 +179,6 @@ test('E10: the admin token is not a sign-in a browser saves, and never goes into
   const gate = await read('../components/admin/AdminConsole.tsx');
   assert.match(gate, /<form className="form" method="post" autoComplete="off"/);
   assert.match(gate, /name="ops-access-key"\s+autoComplete="off"\s+data-1p-ignore=""\s+data-lpignore="true"/);
-  // The shop's own sign-in names its email field, so the browser pairs the password with it.
-  assert.match(await read('../app/sign-in/page.tsx'), /type="email"\s+autoComplete=\{mode === 'signUp' \? 'email' : 'username'\}/);
+  // The shop's own login names its email field, so the browser pairs the password with it.
+  assert.match(await read('../components/login/parts.tsx'), /type="email"[\s\S]{0,200}?autoComplete="username"/);
 });

@@ -4,7 +4,7 @@ Brief: `docs/build/HOMEPAGE_LOGIN_FINAL_PROMPT.md`, design: `docs/design/homepag
 
 ## Now
 
-S0 to S4 are done. Next: S5, login, sign-up, code, reset.
+S0 to S5 are done. Next: S6, first steps and the phone app.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -13,8 +13,8 @@ S0 to S4 are done. Next: S5, login, sign-up, code, reset.
 | S2 | Menu, footer, language, logged-in button | done | "site-final: S2 menu, footer, language" |
 | S3 | Homepage | done | "site-final: S3 homepage" |
 | S4 | Fees page | done | "site-final: S4 fees page" |
-| S5 | Login, sign-up, code, reset | next | |
-| S6 | First steps and the phone app | | |
+| S5 | Login, sign-up, code, reset | done | "site-final: S5 login, sign-up, code, reset" |
+| S6 | First steps and the phone app | next | |
 | S7 | Proof, then stop | | |
 
 **Migrations:** none planned. **Flags:** none planned; code login has a build switch (L8).
@@ -115,6 +115,20 @@ The HTML file itself keeps the numbers of its build until a script runs. After a
 - On a phone the examples are two small lists instead of a table that moves sideways, and the button stays at the bottom.
 - Removed: `FeeCalc` (one deal), the four explaining cards (their facts are in the questions), the words behind them.
 
+## S5: login, sign-up, code, reset
+
+- `app/sign-in/page.tsx` holds what the steps share and decides where a person lands; each step is a file in `components/login/`. The rules without a screen are in `lib/login.ts`, the words in `lib/login-words.ts`. The step stands in the address (`?mode=`), so the back button goes one step back and the typed address stays.
+- **Same answer for everybody.** Sign-up, code and reset show the same screen for a known and an unknown address. Supabase answers a second e-mail within a minute differently for a known address; that difference is not shown either. Only what has nothing to do with the address is told: no internet, too many tries, a weak password, not an address.
+- A login with the right password and an unconfirmed address goes straight to the code step with a fresh code.
+- After three wrong tries Google, Apple and the code stand above the form. A wrong code empties the box. Without internet the last try runs again by itself when the phone is back online.
+- Inside Facebook, Messenger and Instagram the Google button becomes "Open in Chrome" (Android) or a sentence that says how; the address carries the role, the language, `next` and the shop's invite.
+- "Change password" in the settings opened a page that only worked with a link from an e-mail. It now offers to send that link.
+- `/signup?as=seller&ref=CODE` is new: a shop's invite code is kept on the device and used when the shop is opened (S6). The page does not say whose code it is, because a code alone must not reveal a shop.
+- D15: "Log in", "Log out" and "Create account" in every text of the web app and the site. The privacy policy and the terms keep their words; they are legal texts with a date, and "Google Sign-In" is a product name.
+- Removed: 104 texts, the styles of the old page.
+- Tested against a made-up Supabase and API in a real browser, all states in both languages: a triple click sent one request; `next=//evil.example` ended on the own first page; the role came through e-mail, Google and a failed save with its retry.
+- **Turnstile, found while building.** Supabase's CAPTCHA switch asks for a token on every password login too. The phone apps people already have cannot send one and would be locked out. The web is ready for a key, but the switch in Supabase must stay off until a phone app that sends the token has reached everybody. Written down in `docs/email-templates/README.md`.
+
 ## Blockers
 
 None.
@@ -122,9 +136,10 @@ None.
 ## Operator actions
 
 - [ ] **Today, without waiting for this work:** build and deploy the public site once (`npm run site:build`, `npm run site:deploy` in `apps/web`), so the new fee is everywhere. Check `/fees` afterwards.
-- [ ] Supabase, Authentication, Emails: Magic link template with the code only, like Confirm signup. Then switch on code login.
+- [ ] Supabase, Authentication, Emails: paste `docs/email-templates/magic-link.html` as the Magic link template. Then switch on code login (order in the README there).
+- [ ] Supabase, Authentication, Providers, Email: minimum password length 8 and code length 8. The screens say these numbers.
 - [ ] Say if the code and the reset link should last one hour. The screens say one hour; they must match the Supabase setting.
-- [ ] Turnstile key, if you want the bot check.
+- [ ] Turnstile: not now. Supabase's switch would lock out the phone apps in use (S5).
 - [ ] Real pictures of creators and products with written permission, when you have them.
 - [ ] Which support channel should "Talk to support" open?
 
@@ -134,6 +149,7 @@ None.
 
 ## Log
 
+- 2027-01-01: S5 done. New login, sign-up, code and reset pages; one word for logging in everywhere on the web.
 - 2027-01-01: S4 done. The fees page with the slider and the cheapest plan.
 - 2027-01-01: S3 done. The new homepage in both languages, for both readers.
 - 2027-01-01: S2 done. New bar, phone menu and footer; the language travels; the logged-in button; one more field in the public config.

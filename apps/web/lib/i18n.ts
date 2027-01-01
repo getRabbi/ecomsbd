@@ -150,19 +150,8 @@ export const strings = {
     'nav.finance': 'Finance',
     'nav.shop': 'Shop',
 
-    'auth.title': 'Sign in',
-    'auth.subtitle': 'Use Google, Apple, or the email and password for your ecomsbd account.',
-    'auth.continueWithGoogle': 'Continue with Google',
-    'auth.or': 'or',
-    'auth.email': 'Email',
-    'auth.password': 'Password',
-    'auth.signIn': 'Sign in',
-    'auth.signingIn': 'Signing in…',
-    'auth.signOut': 'Sign out',
-    'auth.failed': 'That email and password did not match.',
-    'auth.googleIncomplete':
-      'Google sign-in did not finish. You can try again, or sign in with your email.',
-    'auth.needed': 'Please sign in to continue.',
+    'auth.signOut': 'Log out',
+    'auth.needed': 'Please log in to continue.',
 
     'common.loading': 'Loading…',
     'common.retry': 'Try again',
@@ -181,9 +170,6 @@ export const strings = {
     'common.language': 'Language',
     'legal.privacy': 'Privacy Policy',
     'legal.terms': 'Terms of Service',
-    'auth.agreePrefix': 'By creating an account you agree to the',
-    'auth.agreeAnd': 'and the',
-    'auth.agreeSuffix': '.',
     'legal.deletion': 'Account deletion help',
     'legal.title': 'Legal',
 
@@ -823,19 +809,8 @@ export const strings = {
     'nav.finance': 'হিসাব',
     'nav.shop': 'দোকান',
 
-    'auth.title': 'সাইন ইন',
-    'auth.subtitle': 'Google বা Apple দিয়ে, অথবা আপনার ecomsbd অ্যাকাউন্টের ইমেইল ও পাসওয়ার্ড দিয়ে সাইন ইন করুন।',
-    'auth.continueWithGoogle': 'Google দিয়ে চালিয়ে যান',
-    'auth.or': 'অথবা',
-    'auth.email': 'ইমেইল',
-    'auth.password': 'পাসওয়ার্ড',
-    'auth.signIn': 'সাইন ইন',
-    'auth.signingIn': 'সাইন ইন হচ্ছে…',
-    'auth.signOut': 'সাইন আউট',
-    'auth.failed': 'এই ইমেইল ও পাসওয়ার্ড মেলেনি।',
-    'auth.googleIncomplete':
-      'Google সাইন ইন শেষ হয়নি। আবার চেষ্টা করতে পারেন, বা ইমেইল দিয়ে সাইন ইন করুন।',
-    'auth.needed': 'চালিয়ে যেতে সাইন ইন করুন।',
+    'auth.signOut': 'লগ আউট',
+    'auth.needed': 'চালিয়ে যেতে লগ ইন করুন।',
 
     'common.loading': 'লোড হচ্ছে…',
     'common.retry': 'আবার চেষ্টা করুন',
@@ -854,9 +829,6 @@ export const strings = {
     'common.language': 'ভাষা',
     'legal.privacy': 'গোপনীয়তা নীতি',
     'legal.terms': 'সেবার শর্তাবলি',
-    'auth.agreePrefix': 'অ্যাকাউন্ট খুললে আপনি',
-    'auth.agreeAnd': 'ও',
-    'auth.agreeSuffix': ' মেনে নিচ্ছেন।',
     'legal.deletion': 'অ্যাকাউন্ট মুছে ফেলার সহায়তা',
     'legal.title': 'আইনি তথ্য',
 

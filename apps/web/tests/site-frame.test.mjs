@@ -135,7 +135,7 @@ test('"Start free" knows the reader on a page for one of them, and asks on the o
 });
 
 test('the menu leads to parts that exist', () => {
-  for (const [file, id] of [['components/site/LaptopFrame.tsx', 'business'], ['components/site/Stages.tsx', 'stages'], ['components/site/Stages.tsx', 'verified'], ['components/site/FeesPage.tsx', 'calculator']]) {
+  for (const [file, id] of [['components/site/LaptopFrame.tsx', 'business'], ['components/site/Stages.tsx', 'stages'], ['components/site/Stages.tsx', 'verified'], ['components/site/FeeNumbers.tsx', 'calculator']]) {
     assert.ok(read(file).includes(`id="${id}"`), id);
   }
 });

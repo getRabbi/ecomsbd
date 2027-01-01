@@ -134,7 +134,7 @@ const SIGNAL = /^\/(discovery\/(seller\/)?events|hire\/events)$/;
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const token = options.anonymous ? null : await getAccessToken();
   if (!token && !options.anonymous) {
-    throw new ApiError(401, 'NOT_AUTHENTICATED', 'Please sign in again.');
+    throw new ApiError(401, 'NOT_AUTHENTICATED', 'Please log in again.');
   }
 
   const accept = { html: 'text/html', blob: '*/*', json: 'application/json' };
@@ -184,7 +184,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     // The session is gone or rejected. Clearing it locally stops every other
     // panel on the page from retrying with the same dead token.
     await signOutHere();
-    throw new ApiError(401, 'NOT_AUTHENTICATED', 'Your session has ended. Please sign in again.');
+    throw new ApiError(401, 'NOT_AUTHENTICATED', 'Your session has ended. Please log in again.');
   }
 
   if (!response.ok) {
@@ -217,7 +217,7 @@ export const publicApi = {
 async function streamCall(path: string, body?: unknown, query?: Query): Promise<Response> {
   const token = await getAccessToken();
   if (!token) {
-    throw new ApiError(401, 'NOT_AUTHENTICATED', 'Please sign in again.');
+    throw new ApiError(401, 'NOT_AUTHENTICATED', 'Please log in again.');
   }
   const headers: Record<string, string> = {
     Accept: 'application/x-ndjson',
@@ -250,7 +250,7 @@ const hub = createGetHub({
   settle: async (status, body) => {
     if (status === 401) {
       await signOutHere();
-      throw new ApiError(401, 'NOT_AUTHENTICATED', 'Your session has ended. Please sign in again.');
+      throw new ApiError(401, 'NOT_AUTHENTICATED', 'Your session has ended. Please log in again.');
     }
     if (status < 200 || status >= 300) throw errorFromBody(status, body);
     return status === 204 ? undefined : body;
@@ -287,7 +287,7 @@ export const api = {
 export async function upload<T>(path: string, form: FormData, signal?: AbortSignal): Promise<T> {
   const token = await getAccessToken();
   if (!token) {
-    throw new ApiError(401, 'NOT_AUTHENTICATED', 'Please sign in again.');
+    throw new ApiError(401, 'NOT_AUTHENTICATED', 'Please log in again.');
   }
 
   const response = await withLoader(fetch(buildUrl(path), {
@@ -301,7 +301,7 @@ export async function upload<T>(path: string, form: FormData, signal?: AbortSign
 
   if (response.status === 401) {
     await signOutHere();
-    throw new ApiError(401, 'NOT_AUTHENTICATED', 'Your session has ended. Please sign in again.');
+    throw new ApiError(401, 'NOT_AUTHENTICATED', 'Your session has ended. Please log in again.');
   }
   if (!response.ok) {
     throw await parseError(response);
@@ -337,7 +337,7 @@ export function fetchBlob(path: string): Promise<Blob> {
 export async function download(path: string, fallbackName: string): Promise<void> {
   const token = await getAccessToken();
   if (!token) {
-    throw new ApiError(401, 'NOT_AUTHENTICATED', 'Please sign in again.');
+    throw new ApiError(401, 'NOT_AUTHENTICATED', 'Please log in again.');
   }
 
   const response = await withLoader(fetch(buildUrl(path), {

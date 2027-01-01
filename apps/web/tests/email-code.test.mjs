@@ -22,9 +22,11 @@ test('a code is digits only; Bangla digits, spaces and dashes are accepted', () 
   assert.equal(normalizeCode('1'.repeat(20)).length, MAX_CODE_LENGTH);
 });
 
-test('only a plausible length is sent for checking', () => {
+test('only eight digits are sent for checking', () => {
   assert.equal(isCodeComplete('12345'), false);
-  assert.equal(isCodeComplete('123456'), true);
+  assert.equal(isCodeComplete('123456'), false);
+  assert.equal(isCodeComplete('123456789'), false);
+  assert.equal(isCodeComplete('1234 5678'), true);
   assert.equal(isCodeComplete('১২৩৪৫৬৭৮'), true);
   assert.equal(isCodeComplete(''), false);
 });
@@ -37,9 +39,9 @@ test('a wrong and an expired code read the same; throttling reads differently', 
   assert.equal(codeFailure(null), 'other');
 });
 
-test('the sign-in page checks the code with Supabase and keeps it out of URLs and storage', async () => {
-  const page = await readFile(new URL('../app/sign-in/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /auth\.verifyOtp\(\{\s*email: pendingEmail,\s*token,\s*type: 'email',?\s*\}\)/);
+test('the login page checks the code with Supabase and keeps it out of URLs and storage', async () => {
+  const page = await readFile(new URL('../components/login/EnterCode.tsx', import.meta.url), 'utf8');
+  assert.match(page, /auth\.verifyOtp\(\{\s*email: address,\s*token,\s*type: 'email',?\s*\}\)/);
   assert.match(page, /autoComplete="one-time-code"/);
   // The code lives in component state only.
   assert.doesNotMatch(page, /(localStorage|sessionStorage)\.setItem\([^)]*code/i);

@@ -194,9 +194,9 @@ export function AdminConsole({ children }: { children: ReactNode }) {
           {ended ? (
             // What is written on the page stays: the login is shared by the tabs of this browser.
             <p className="formerror" role="alert" data-testid="admin-ended">
-              Your sign-in has ended.{' '}
+              Your login has ended.{' '}
               <a href={base} target="_blank" rel="noopener" style={{ textDecoration: 'underline' }}>
-                Sign in again in a new tab
+                Log in again in a new tab
               </a>
               , then go on here.
             </p>
@@ -232,7 +232,7 @@ function Menu({ path }: { path: string }) {
           {identity.label} · {identity.role}
         </span>
         <button type="button" className="btn btn--ghost btn--sm" onClick={signOut}>
-          <Icon name="signOut" size={16} /> <span>Sign out</span>
+          <Icon name="signOut" size={16} /> <span>Log out</span>
         </button>
       </header>
       {open ? <button type="button" className="admin__shade" aria-label="Close the menu" onClick={() => setOpen(false)} /> : null}
@@ -300,7 +300,7 @@ function Gate({
             </button>
           </>
         ) : null}
-        <p className="card__hint">Emergency key: only for when the sign-in by e-mail does not work. It stays in this tab.</p>
+        <p className="card__hint">Emergency key: only for when the login by e-mail does not work. It stays in this tab.</p>
         {/* POST: if it is sent before this page is ready, the key is not put in the address. */}
         <form className="form" method="post" autoComplete="off" onSubmit={(event) => void signIn(event)}>
           <label className="field">
@@ -321,7 +321,7 @@ function Gate({
             />
           </label>
           <button className="btn btn--primary" type="submit" data-testid="admin-sign-in">
-            Sign in
+            Log in
           </button>
         </form>
         {error ? (

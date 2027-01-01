@@ -5,7 +5,7 @@ import { Support } from '../support';
 
 const text = {
   title: 'সাপোর্ট | ecomsbd',
-  description: 'ecomsbd নিয়ে সাহায্য নিন: অ্যাকাউন্ট ও লগইন, অর্ডার, কুরিয়ার, ওয়েবসাইট যুক্ত করা, Messenger ও WhatsApp অর্ডার, নোটিফিকেশন আর অ্যাকাউন্ট মুছে ফেলা।',
+  description: 'ecomsbd নিয়ে সাহায্য নিন: অ্যাকাউন্ট ও লগ ইন, অর্ডার, কুরিয়ার, ওয়েবসাইট যুক্ত করা, Messenger ও WhatsApp অর্ডার, নোটিফিকেশন আর অ্যাকাউন্ট মুছে ফেলা।',
 };
 
 export const metadata: Metadata = {

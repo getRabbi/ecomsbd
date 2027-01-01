@@ -277,7 +277,7 @@ const bn = {
     },
     join: {
       q: 'ক্রিয়েটর হিসেবে কীভাবে যোগ দেব?',
-      a: 'যে কেউ যোগ দিতে পারেন: সাইন আপ করে “ক্রিয়েটর” বেছে নিন, চ্যানেল যোগ করুন আর ভেরিফিকেশনের জন্য জমা দিন। ভেরিফাই হলেই ডিল নিতে পারবেন।',
+      a: 'যে কেউ যোগ দিতে পারেন: অ্যাকাউন্ট খুলে “ক্রিয়েটর” বেছে নিন, চ্যানেল যোগ করুন আর ভেরিফিকেশনের জন্য জমা দিন। ভেরিফাই হলেই ডিল নিতে পারবেন।',
     },
   },
   feesPage: {
@@ -382,7 +382,7 @@ const bn = {
     more: 'আরও ক্রিয়েটর',
     empty: 'এই ফিল্টারে এখনো কোনো ক্রিয়েটর নেই।',
     closedTitle: 'ক্রিয়েটর তালিকা ধাপে ধাপে খুলছে',
-    closedBody: 'পাবলিক নেটওয়ার্কের সাথে এটা খুলবে। সেলাররা এখনই সাইন আপ করে শপ সাজাতে পারেন; ক্রিয়েটররাও এখনই যোগ দিয়ে ভেরিফাই হয়ে নিতে পারেন।',
+    closedBody: 'পাবলিক নেটওয়ার্কের সাথে এটা খুলবে। সেলাররা এখনই অ্যাকাউন্ট খুলে শপ সাজাতে পারেন; ক্রিয়েটররাও এখনই যোগ দিয়ে ভেরিফাই হয়ে নিতে পারেন।',
   },
   footer: {
     product: 'প্রোডাক্ট',
@@ -667,7 +667,7 @@ const en: SiteCopy = {
     },
     join: {
       q: 'How do I join as a creator?',
-      a: 'Anyone can join: sign up, choose "Creator", add your channels and submit for verification. Once you are verified, take deals.',
+      a: 'Anyone can join: create an account, choose "Creator", add your channels and submit for verification. Once you are verified, take deals.',
     },
   },
   feesPage: {
@@ -773,7 +773,7 @@ const en: SiteCopy = {
     more: 'More creators',
     empty: 'No creators match these filters yet.',
     closedTitle: 'The creator directory is opening in stages',
-    closedBody: 'It opens with the public network. Sellers can sign up and set up their shop now; creators can join now and get verified.',
+    closedBody: 'It opens with the public network. Sellers can create an account and set up their shop now; creators can join now and get verified.',
   },
   footer: {
     product: 'Product',
@@ -798,12 +798,7 @@ export function sitePath(path: string, locale: SiteLocale): string {
 
 export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.ecomsbd.app';
 
-export const LEGAL = {
-  terms: { en: '/terms', bn: '/terms/bn' },
-  privacy: { en: '/privacy-policy', bn: '/privacy-policy/bn' },
-  deletion: { en: '/account-deletion', bn: '/account-deletion/bn' },
-  support: { en: '/ecomsbd-support', bn: '/ecomsbd-support/bn' },
-} as const;
+export { LEGAL } from './legal-paths.ts';
 
 export const PLATFORM_NAMES: Record<string, string> = {
   youtube: 'YouTube',

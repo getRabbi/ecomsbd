@@ -45,6 +45,13 @@ export const config = {
     'NEXT_PUBLIC_API_BASE_URL',
     process.env.NEXT_PUBLIC_API_BASE_URL,
   ),
+  /**
+   * Log in with a code by e-mail. Off until the "Magic link" template in Supabase carries the
+   * code (`docs/email-templates/README.md`): before that the e-mail would hold a link instead.
+   */
+  emailCodeLogin: process.env.NEXT_PUBLIC_EMAIL_CODE_LOGIN === 'true',
+  /** Cloudflare Turnstile's public key (`lib/bot-check.ts`); empty: no bot check. */
+  turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '',
 } as const;
 
 export type AppConfig = typeof config;

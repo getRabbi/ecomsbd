@@ -24,8 +24,8 @@ test('R1: a creator sign-up never yields a shop; no known role shows the chooser
 test('R1: a failed sign-up intent is shown with a retry, never a fall back to the shop form', async () => {
   const page = await read('../app/sign-in/page.tsx');
   assert.match(page, /data-testid="signup-intent-failed"/);
-  assert.match(page, /setIntentFailed\(/);
-  assert.match(page, /t\('onb\.intentFailed'\)/);
+  assert.match(page, /unsaved: saved \? null : intent/);
+  assert.match(page, /t\.roleNotSaved/);
 });
 
 test('R2: the avatar menu switches to the shop by name, or makes the Studio and switches', async () => {
