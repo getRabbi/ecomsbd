@@ -18,14 +18,11 @@ const sellerFinalEn = <String, String>{
   'net.v.IN_REVIEW': 'In review',
   'net.v.VERIFIED': 'Verified',
   'net.v.NEEDS_CHANGES': 'Needs changes',
-  'net.v.body':
-      'Finish the checklist, then submit. Staff check every account by hand.',
-  'net.v.verifiedBody':
-      'Your account is verified. Everything in the network is open to you.',
+  'net.v.body': 'Finish the checklist, then submit. Staff check every account by hand.',
+  'net.v.verifiedBody': 'Your account is verified. Everything in the network is open to you.',
   'net.v.submit': 'Submit for verification',
   'net.v.finishFirst': 'Finish {n} more on the list to submit.',
-  'net.v.submitted':
-      'Submitted. Staff will check it and you will get a notice.',
+  'net.v.submitted': 'Submitted. Staff will check it and you will get a notice.',
   'net.v.ownerOnly': 'The shop owner or a manager submits for verification.',
   'ls.s2.search': 'Search your products',
   'ls.s2.name': 'Product name',
@@ -39,24 +36,17 @@ const sellerFinalEn = <String, String>{
   'ls.s3.discount': "Buyer discount with a creator's code",
   'ls.s3.kept': 'Kept as they are, because they are not edited here: {what}.',
   'ls.effect.checking': 'Checking what this changes for creators on the deal…',
-  'ls.effect.failed':
-      'We could not check what this changes for creators. You can still save: a better deal applies at once, and a lower one gives them the notice first.',
-  'ls.effect.same':
-      'The deal terms are the same as now. Saving does not change them for anyone.',
+  'ls.effect.failed': 'We could not check what this changes for creators. You can still save: a better deal applies at once, and a lower one gives them the notice first.',
+  'ls.effect.same': 'The deal terms are the same as now. Saving does not change them for anyone.',
   'ls.effect.neutral': 'This does not change what creators earn.',
   'ls.effect.better': 'This is better for creators: {what}.',
   'ls.effect.lower': 'This is worse for creators: {what}.',
-  'ls.effect.alsoBetter':
-      'It is also better in one way, but the whole change counts as worse: {what}.',
-  'ls.effect.wait':
-      'Creators on the old terms: {n}. We tell them now, with {days} days of notice. The new terms apply to them from {date}, or as soon as they accept.',
+  'ls.effect.alsoBetter': 'It is also better in one way, but the whole change counts as worse: {what}.',
+  'ls.effect.wait': 'Creators on the old terms: {n}. We tell them now, with {days} days of notice. The new terms apply to them from {date}, or as soon as they accept.',
   'ls.effect.now': 'It applies at once to the creators on this deal: {n}.',
-  'ls.effect.nobody':
-      'No creator on this deal is on these terms. Creators who join from now on get the new ones.',
-  'ls.effect.private':
-      'Creators with their own agreed terms, which stay as they are: {n}.',
-  'ls.effect.bounds':
-      'These terms are outside the marketplace limits, so they cannot be saved. Check the commission, the fixed amount, the cap and the steps.',
+  'ls.effect.nobody': 'No creator on this deal is on these terms. Creators who join from now on get the new ones.',
+  'ls.effect.private': 'Creators with their own agreed terms, which stay as they are: {n}.',
+  'ls.effect.bounds': 'These terms are outside the marketplace limits, so they cannot be saved. Check the commission, the fixed amount, the cap and the steps.',
   'ls.part.commission': 'what one order pays',
   'ls.part.tiers': 'the higher rate after many sales',
   'ls.part.cap': 'the cap per order',
@@ -71,22 +61,17 @@ const sellerFinalEn = <String, String>{
   'ls.s4.where': 'Where they post',
   'ls.s4.followers': 'At least (followers)',
   'ls.s4.max': 'Up to (creators)',
-  'ls.dest.FORM.body':
-      'A page for this product with an order form. Every order is tracked to the creator by itself.',
-  'ls.dest.MESSENGER.body':
-      "Buyers message your page. They give the creator's code; you add the order with that code.",
+  'ls.dest.FORM.body': 'A page for this product with an order form. Every order is tracked to the creator by itself.',
+  'ls.dest.MESSENGER.body': "Buyers message your page. They give the creator's code; you add the order with that code.",
   'ls.dest.WHATSAPP.body': 'Same as Messenger, on WhatsApp.',
-  'ls.dest.WEBSITE.body':
-      "The creator's link opens your page. Buyers use the code; you add the order with it.",
+  'ls.dest.WEBSITE.body': "The creator's link opens your page. Buyers use the code; you add the order with it.",
   'ls.s5.url': 'Your product link',
-  'ls.s5.urlHint':
-      'A full https:// link, e.g. your product page or the Facebook post.',
+  'ls.s5.urlHint': 'A full https:// link, e.g. your product page or the Facebook post.',
   'ls.s6.do': 'Do',
   'ls.s6.dont': "Don't",
   'ls.s6.tags': 'Hashtags',
   'ls.updated': 'Changes saved.',
-  'ls.err.noPrice':
-      'This product has no price. Add its price in Products, or pick another one.',
+  'ls.err.noPrice': 'This product has no price. Add its price in Products, or pick another one.',
   'oc.address': 'Address',
   'oc.district': 'District',
   'team.manage': 'Manage',
@@ -95,8 +80,7 @@ const sellerFinalEn = <String, String>{
   'oc.addSubmit': 'Add order',
   'oc.byCourier': 'Book a courier',
   'oc.byHand': 'Ship it myself',
-  'oc.byCourierHint':
-      'A connected courier is tracked, and the order counts by itself on delivery.',
+  'oc.byCourierHint': 'A connected courier is tracked, and the order counts by itself on delivery.',
   'oc.byHandHint': 'Record it now and mark it delivered or returned later.',
   'oc.tracking': 'Tracking code (optional)',
   'oc.recordShipped': 'Record as shipped',
@@ -104,18 +88,15 @@ const sellerFinalEn = <String, String>{
   'oc.customerName': 'Customer name',
   'oc.customerPhone': 'Customer phone',
   'mv.l.deleteTitle': 'Delete {list}?',
-  'mv.l.deleteEmpty':
-      'There is nobody in this list. Your other lists do not change.',
-  'mv.l.deleteBody':
-      'This deletes the list with the {n} {n|creator|creators} in it and your notes about them. Your other lists do not change.',
+  'mv.l.deleteEmpty': 'There is nobody in this list. Your other lists do not change.',
+  'mv.l.deleteBody': 'This deletes the list with the {n} {n|creator|creators} in it and your notes about them. Your other lists do not change.',
   's.work.post': 'Post a product',
   's.work.hire': 'Hire a creator',
   's.work.tab.jobs': 'Jobs',
   's.work.tab.products': 'Products',
   's.work.tab.requests': 'Requests',
   's.work.tab.finished': 'Finished',
-  's.work.briefsHint':
-      'One brief, many creators. They send you a price and you choose.',
+  's.work.briefsHint': 'One brief, many creators. They send you a price and you choose.',
   's.ord.add': 'Add an order',
   's.set.done': 'Shop page {n}% ready.',
   's.set.gain': '{what}: {n}% more',
@@ -124,14 +105,12 @@ const sellerFinalEn = <String, String>{
   's.set.changeGo': 'Change it',
   's.set.line.logo': 'Creators look at the logo first.',
   's.set.line.phone': 'Add a phone number so our team can reach you.',
-  's.set.line.page_or_website':
-      'A Facebook page or a website shows that your shop is real.',
+  's.set.line.page_or_website': 'A Facebook page or a website shows that your shop is real.',
   's.set.line.name': 'Add the name creators see.',
   's.set.line.category': 'Say what you sell, so the right creators see you.',
   's.set.line.about': 'Two or three lines help a creator say yes.',
   's.set.line.cover': 'A cover photo makes creators say yes sooner.',
-  's.set.line.blue_tick':
-      'Ask for the blue tick. With it you can post products and invite creators.',
+  's.set.line.blue_tick': 'Ask for the blue tick. With it you can post products and invite creators.',
   's.set.line.city': 'Say which city you are in.',
   's.set.go.logo': 'Add logo',
   's.set.go.phone': 'Add phone',
@@ -225,13 +204,11 @@ const sellerFinalEn = <String, String>{
   's.new.accountHint': 'Name and phone are in',
   's.new.accountName': 'Your shop has a name',
   's.new.shop_page': 'Finish your shop page',
-  's.new.shop_pageHint':
-      'Logo, category and Facebook page. Then our team gives you the blue tick.',
+  's.new.shop_pageHint': 'Logo, category and Facebook page. Then our team gives you the blue tick.',
   's.new.shop_pageGo': 'Finish shop page',
   's.new.shop_pageDone': 'Creators see a shop with a blue tick',
   's.new.ask': 'Your page is ready. Ask our team for the blue tick.',
-  's.new.waiting':
-      'Our team is checking your shop. We tell you when it is done.',
+  's.new.waiting': 'Our team is checking your shop. We tell you when it is done.',
   's.new.product': 'Post one product',
   's.new.productHint': 'Set what a creator earns for each delivered order.',
   's.new.invites': 'Invite three creators',
@@ -241,8 +218,7 @@ const sellerFinalEn = <String, String>{
   's.new.costs': 'What it costs',
   's.new.cost1': 'Posting and inviting is free',
   's.new.cost2': 'A creator earns only when the parcel is delivered',
-  's.new.cost3':
-      'ecomsbd takes {pct} on top of what the creator earns, VAT included',
+  's.new.cost3': 'ecomsbd takes {pct} on top of what the creator earns, VAT included',
   's.new.cost4': 'Orders, couriers and stock in the Workstation are free',
   's.new.plans': 'Compare plans',
   's.new.note': 'Posting and inviting is free. No delivery, no commission.',
@@ -359,13 +335,11 @@ const sellerFinalEn = <String, String>{
   's.find.payAll': 'You pay in all',
   's.find.newList': '+ New list',
   's.find.none.working': 'Nobody sells for you yet',
-  's.find.none.workingHint':
-      'Creators show here once they take one of your products or a job.',
+  's.find.none.workingHint': 'Creators show here once they take one of your products or a job.',
   's.find.none.new': 'Nobody new in the last two weeks',
   's.find.none.newHint': 'New creators show here the day they join.',
   's.find.none.goal': 'Nobody makes this yet',
-  's.find.none.goalHint':
-      'Pick another kind, or let creators sell on commission.',
+  's.find.none.goalHint': 'Pick another kind, or let creators sell on commission.',
   's.find.none.saved': 'Nobody saved yet',
   's.find.none.list': 'This list is empty',
   's.find.none.savedHint': 'Press the bookmark on a creator to keep them here.',
@@ -414,30 +388,23 @@ const sellerFinalEn = <String, String>{
   's.offer.posts': '{name} posts it',
   's.offer.files': 'You get the video files',
   's.offer.after': 'After that',
-  's.offer.rest':
-      'You pay {sum} to {name}. The fee comes with your monthly bill',
-  's.offer.restMost':
-      'You pay {name} for what counted, at most {sum}. The fee comes with your monthly bill',
+  's.offer.rest': 'You pay {sum} to {name}. The fee comes with your monthly bill',
+  's.offer.restMost': 'You pay {name} for what counted, at most {sum}. The fee comes with your monthly bill',
   's.offer.partnerPays': 'The partner pays {name}',
-  's.offer.changed':
-      'The price is {sum} now. Nothing was sent. Look at it and send again.',
+  's.offer.changed': 'The price is {sum} now. Nothing was sent. Look at it and send again.',
   's.offer.changing': 'The price changed. Nothing was sent.',
-  's.offer.direct':
-      'You pay {name} directly by bKash or bank. ecomsbd keeps the record and helps if something goes wrong, but cannot take the money back.',
+  's.offer.direct': 'You pay {name} directly by bKash or bank. ecomsbd keeps the record and helps if something goes wrong, but cannot take the money back.',
   's.offer.consent': 'I understand',
   's.offer.needConsent': 'Tick this first.',
   's.offer.send': 'Send offer',
   's.offer.orSell': 'Or let {name} sell on commission',
   's.offer.orHire': 'Or pay {name} for a video',
   's.offer.sent': 'Offer sent to {name}',
-  's.offer.until':
-      'They have until {when} to answer. You pay nothing until they say yes.',
-  's.offer.hours':
-      'They have {n} hours to answer. You pay nothing until they say yes.',
+  's.offer.until': 'They have until {when} to answer. You pay nothing until they say yes.',
+  's.offer.hours': 'They have {n} hours to answer. You pay nothing until they say yes.',
   's.offer.follow': 'Follow this job',
   's.offer.sellTitle': 'Sell with {name}',
-  's.offer.sellBody':
-      '{name} gets their own link for your product. You pay only when an order from it is delivered.',
+  's.offer.sellBody': '{name} gets their own link for your product. You pay only when an order from it is delivered.',
   's.offer.earns': '{name} earns for each order delivered',
   's.offer.sellFee': 'The ecomsbd fee on it comes with your monthly bill.',
   's.offer.closed': '{name} does not take paid jobs yet.',
@@ -446,39 +413,29 @@ const sellerFinalEn = <String, String>{
   's.job.step.review': 'Your review',
   's.job.step.posting': 'Posting',
   's.job.step.pay': 'Pay',
-  's.job.line.offer':
-      '{name} can answer until {when}. You pay nothing before a yes.',
-  's.job.line.fund':
-      '{name} said yes. Pay our payment partner by {when} so that the work can start.',
+  's.job.line.offer': '{name} can answer until {when}. You pay nothing before a yes.',
+  's.job.line.fund': '{name} said yes. Pay our payment partner by {when} so that the work can start.',
   's.job.line.start': '{name} said yes and starts now.',
-  's.job.line.advance':
-      '{name} said yes. Send {sum} by {when}, then the work starts.',
-  's.job.line.advanceSent':
-      'You sent {sum}. The work starts when {name} says it came.',
+  's.job.line.advance': '{name} said yes. Send {sum} by {when}, then the work starts.',
+  's.job.line.advanceSent': 'You sent {sum}. The work starts when {name} says it came.',
   's.job.line.draft': '{name} is making it. The draft is due {when}.',
   's.job.line.draftLate': 'The draft was due {when}. Send {name} a message.',
   's.job.line.change': '{name} is changing it after your notes.',
-  's.job.line.review':
-      'The draft is ready. Answer by {when}. If you do not answer, it counts as approved.',
+  's.job.line.review': 'The draft is ready. Answer by {when}. If you do not answer, it counts as approved.',
   's.job.line.post': 'You approved it. {name} posts it by {when}.',
   's.job.line.postSoon': 'You approved it. {name} posts it next.',
-  's.job.line.postLate':
-      'You approved it. The post was due {when}. Send {name} a message.',
+  's.job.line.postLate': 'You approved it. The post was due {when}. Send {name} a message.',
   's.job.line.files': 'You approved it. {name} sends you the files next.',
   's.job.line.filesIn': 'The files are here. Open the job to get them.',
-  's.job.line.fix':
-      'Something on the post has to be fixed. We told {name} what.',
-  's.job.line.check':
-      '{name} posted it. Look at the post by {when}. If you do not answer, it counts as right.',
+  's.job.line.fix': 'Something on the post has to be fixed. We told {name} what.',
+  's.job.line.check': '{name} posted it. Look at the post by {when}. If you do not answer, it counts as right.',
   's.job.line.live': 'The post is up. We are checking it.',
   's.job.line.count': 'The post is up. The numbers are being counted.',
-  's.job.line.countTo':
-      'The post is up. The numbers are counted until {when}, then you pay {name}.',
+  's.job.line.countTo': 'The post is up. The numbers are counted until {when}, then you pay {name}.',
   's.job.line.pay': 'Pay {name} {sum} by {when}.',
   's.job.line.payLate': '{sum} to {name} was due {when}.',
   's.job.line.paySent': 'You sent {sum}. {name} has not said yet that it came.',
-  's.job.line.dispute':
-      'There is a problem with this job. Open it to see where it stands.',
+  's.job.line.dispute': 'There is a problem with this job. Open it to see where it stands.',
   's.job.line.done': 'Finished. Nothing is left to do.',
   's.job.line.declined': '{name} said no.',
   's.job.line.expired': 'The time ran out before it started.',
@@ -492,14 +449,12 @@ const sellerFinalEn = <String, String>{
   's.job.yours': 'Your turn',
   's.job.done': 'Finished',
   's.job.none': 'No job is running',
-  's.job.noneHint':
-      'Pick a creator, say what you want, and follow each step here.',
+  's.job.noneHint': 'Pick a creator, say what you want, and follow each step here.',
   's.job.noneOff': 'Your jobs show here while they run.',
   's.job.noneDone': 'Nothing is finished yet',
   's.job.noneDoneHint': 'Finished jobs and what they brought stay here.',
   's.job.again': 'Hire again',
-  's.job.many':
-      'Post one brief and let them send you a price. We open this shop by shop.',
+  's.job.many': 'Post one brief and let them send you a price. We open this shop by shop.',
   's.job.manyOpen': 'Post one brief and let them send you a price.',
   's.job.write': 'Write a brief',
   's.job.join': 'Join the list',
@@ -508,8 +463,7 @@ const sellerFinalEn = <String, String>{
   's.rev.sent': '{name} sent this {when}. It is not public yet.',
   's.rev.sentNoDay': '{name} sent this. It is not public yet.',
   's.rev.by': 'Answer by {when}.',
-  's.rev.after':
-      'If you do not answer, it counts as approved and can be posted.',
+  's.rev.after': 'If you do not answer, it counts as approved and can be posted.',
   's.rev.asked': 'What you asked for',
   's.rev.done': '{n} of {all}',
   's.rev.not': 'Not in it: {what}',
@@ -531,15 +485,13 @@ const sellerFinalEn = <String, String>{
   's.rev.ask': 'Ask for changes',
   's.rev.left': 'You have {n} free {n|change|changes} left.',
   's.rev.noneLeft': 'Your free changes are used.',
-  's.rev.refuse':
-      'If you turn it down after that, you pay {pct}% ({sum}) and the job ends.',
+  's.rev.refuse': 'If you turn it down after that, you pay {pct}% ({sum}) and the job ends.',
   's.rev.refuseFree': 'If you turn it down after that, the job ends.',
   's.rev.open': 'Open the draft',
   's.rev.approved': 'Approved',
   's.rev.approvedBody': '{name} can go on now.',
   's.rev.refused': 'You turned it down',
-  's.rev.refusedBody':
-      'The job is over. What is left to pay stands under Money.',
+  's.rev.refusedBody': 'The job is over. What is left to pay stands under Money.',
   's.rev.back': 'Back to Work',
   's.prod.none': 'No product is out yet',
   's.prod.noneHint': 'Post one, and creators can start to sell it.',
@@ -561,8 +513,7 @@ const sellerFinalEn = <String, String>{
   's.prod.end': 'End it',
   's.prod.endSure': 'Creators can no longer sell it. This cannot be undone.',
   's.req.none': 'Nobody is waiting for an answer',
-  's.req.noneHint':
-      'When a creator wants to sell your product, you decide here.',
+  's.req.noneHint': 'When a creator wants to sell your product, you decide here.',
   's.req.wants': '{name} wants to sell your {thing}',
   's.req.wantsSample': '{name} asks for a free {thing}',
   's.req.followers': '{count} followers',
@@ -575,15 +526,13 @@ const sellerFinalEn = <String, String>{
   's.req.earns': '{name} earns {sum} for each order delivered.',
   's.req.sample': 'They ask for one free sample, to {place}.',
   's.req.sampleNoPlace': 'They ask for one free sample.',
-  's.req.sampleTo':
-      'To {place}. The full address is in the order once you say yes.',
+  's.req.sampleTo': 'To {place}. The full address is in the order once you say yes.',
   's.req.sampleFree': 'The full address is in the order once you say yes.',
   's.req.send': 'Send it',
   's.req.samples': 'Samples',
   's.req.order': 'Order {number}',
   's.claim.title': '“This order came from me”',
-  's.claim.hint':
-      'A creator says that an order was theirs. If you say yes, they earn on it.',
+  's.claim.hint': 'A creator says that an order was theirs. If you say yes, they earn on it.',
   's.claim.yes': 'Yes, it was',
   's.claim.no': 'No',
   's.inv.title': 'Invites you sent',
@@ -597,8 +546,7 @@ const sellerFinalEn = <String, String>{
   's.inv.EXPIRED': 'Ran out',
   's.inv.takeBack': 'Take back',
   's.inv.form': 'Invite a creator',
-  's.inv.formHint':
-      'You know who should sell for you? Write their ecomsbd name.',
+  's.inv.formHint': 'You know who should sell for you? Write their ecomsbd name.',
   's.inv.find': 'Or look for one',
   's.inv.needProduct': 'Post a product first, then you can invite.',
   's.inv.handle': 'Name on ecomsbd, like @name',
@@ -612,11 +560,9 @@ const sellerFinalEn = <String, String>{
   's.post.twoHint': 'For each delivered order. Nothing for a returned parcel.',
   's.post.three': '3. Who can sell it, and where do buyers order?',
   's.post.rate': 'Commission in percent',
-  's.post.advice.low':
-      'Low. Shops like yours pay {low}% to {high}%, so few creators will say yes.',
+  's.post.advice.low': 'Low. Shops like yours pay {low}% to {high}%, so few creators will say yes.',
   's.post.advice.good': 'Good. Shops like yours pay {low}% to {high}%.',
-  's.post.advice.high':
-      'High. Shops like yours pay {low}% to {high}%. Check that you still earn.',
+  's.post.advice.high': 'High. Shops like yours pay {low}% to {high}%. Check that you still earn.',
   's.post.where': 'Where buyers order',
   's.post.join.OPEN': 'Any verified creator',
   's.post.join.OPEN.hint': 'They can start right away',
@@ -627,10 +573,8 @@ const sellerFinalEn = <String, String>{
   's.post.to.MESSENGER': 'My Facebook inbox',
   's.post.to.MESSENGER.hint': 'You mark each order yourself',
   's.post.say': 'What should they say?',
-  's.post.sayHint':
-      'What is good about it, how to order, what buyers often ask',
-  's.post.samples':
-      'Creators can ask for a free sample. You say yes to each one.',
+  's.post.sayHint': 'What is good about it, how to order, what buyers often ask',
+  's.post.samples': 'Creators can ask for a free sample. You say yes to each one.',
   's.post.creatorGets': 'Creator',
   's.post.fee': 'ecomsbd fee, {pct}% of that',
   's.post.feeSoon': 'ecomsbd fee',
@@ -647,8 +591,7 @@ const sellerFinalEn = <String, String>{
   's.post.noMatch': 'No product with this name.',
   's.post.pickKind': 'Choose',
   's.post.dropPhoto': 'Remove photo {n}',
-  's.post.moreHint':
-      'Discount, bonus, who may sell, end date, your website, a video',
+  's.post.moreHint': 'Discount, bonus, who may sell, end date, your website, a video',
   's.post.opt.pay': 'How you pay',
   's.post.opt.who': 'Only creators who',
   's.post.opt.where': 'Buyers order somewhere else',
@@ -690,27 +633,22 @@ const sellerFinalEn = <String, String>{
   's.ord.andMore': 'and {n} more',
   's.ord.times': '{n} pieces',
   's.ord.none': 'No orders from creators yet',
-  's.ord.noneHint':
-      'When somebody buys through a creator’s link or code, the order shows here. You can also add one with the creator’s code.',
+  's.ord.noneHint': 'When somebody buys through a creator’s link or code, the order shows here. You can also add one with the creator’s code.',
   's.ord.noneHere': 'No order fits',
   's.ord.noneHereHint': 'Choose another step, creator or period.',
   's.ord.more': 'Show more',
   's.ord.cod': 'Cash on delivery',
   's.ord.parcel': 'Parcel',
   's.ord.inWork': 'Open it in the Workstation',
-  's.ord.foot':
-      'When you mark an order delivered, the commission goes to that creator’s next payment list.',
-  's.ord.inbox':
-      '{n} {n|order from an order page waits|orders from order pages wait} for your check',
+  's.ord.foot': 'When you mark an order delivered, the commission goes to that creator’s next payment list.',
+  's.ord.inbox': '{n} {n|order from an order page waits|orders from order pages wait} for your check',
   's.ord.inboxGo': 'Check them',
   's.ord.call.title': 'Call {name}',
   's.ord.call.buyer': 'the buyer',
-  's.ord.call.why':
-      'Ask if they want it, and if the address is right. Orders that are confirmed by phone come back less often.',
+  's.ord.call.why': 'Ask if they want it, and if the address is right. Orders that are confirmed by phone come back less often.',
   's.ord.call.number': 'Number',
   's.ord.call.go': 'Call now',
-  's.ord.call.locked':
-      'Your role does not see full numbers. The owner can call, or change your role.',
+  's.ord.call.locked': 'Your role does not see full numbers. The owner can call, or change your role.',
   's.ord.call.yes': 'They want it, confirm',
   's.ord.call.no': 'They do not want it',
   's.ord.call.noSure': 'Cancel this order? The creator earns nothing.',
@@ -719,8 +657,7 @@ const sellerFinalEn = <String, String>{
   's.ord.call.reason': 'The buyer said no on the phone',
   's.ord.send.title': 'Send order {n}',
   's.ord.addTitle': 'Add an order',
-  's.ord.addHint':
-      'For a buyer who gave you a creator’s code by phone or in a chat.',
+  's.ord.addHint': 'For a buyer who gave you a creator’s code by phone or in a chat.',
   's.pay.title': 'Payments',
   's.pay.tab.due': 'To pay',
   's.pay.tab.sent': 'Paid',
@@ -739,22 +676,16 @@ const sellerFinalEn = <String, String>{
   's.pay.on.none': 'Your next list comes on {day}.',
   's.pay.on.due': 'Due {day}.',
   's.pay.on.lateStops': 'New creators cannot join your products.',
-  's.pay.on.sent':
-      '{name} has until {day} to check it. No answer by then counts as paid.',
+  's.pay.on.sent': '{name} has until {day} to check it. No answer by then counts as paid.',
   's.pay.on.sentJob': '{name} checks it and tells us when it came.',
   's.pay.on.got': '{name} confirmed it on {day}.',
   's.pay.on.gotAuto': 'No answer in 7 days, so it counts as paid since {day}.',
-  's.pay.on.refused':
-      'Send the screenshot or the right TrxID by {day}. After that our team looks at both sides.',
+  's.pay.on.refused': 'Send the screenshot or the right TrxID by {day}. After that our team looks at both sides.',
   's.pay.on.refusedLater': 'Our team looks at both sides.',
-  's.pay.on.refusedJob':
-      'Check the number and pay it again, or talk to {name}.',
-  's.pay.on.nonumber':
-      '{name} has not added a bKash, Nagad or bank account yet. Ask for it in a message.',
-  's.pay.on.held':
-      'You paid ecomsbd first. The creator gets it when you approve.',
-  's.pay.takenOff':
-      '{all} minus {off} for an order that came back or was corrected.',
+  's.pay.on.refusedJob': 'Check the number and pay it again, or talk to {name}.',
+  's.pay.on.nonumber': '{name} has not added a bKash, Nagad or bank account yet. Ask for it in a message.',
+  's.pay.on.held': 'You paid ecomsbd first. The creator gets it when you approve.',
+  's.pay.takenOff': '{all} minus {off} for an order that came back or was corrected.',
   's.pay.blocked': 'New creators cannot join your products until {until} paid.',
   's.pay.until.one': '{name}’s {sum} is',
   's.pay.until.many': 'the {n} late payments, {sum}, are',
@@ -777,11 +708,9 @@ const sellerFinalEn = <String, String>{
   's.pay.p.auto': 'Counts as paid',
   's.pay.p.refused': 'Did not come',
   's.pay.nonePaid': 'You have not paid a creator yet',
-  's.pay.nonePaidHint':
-      'Every payment stays here with its TrxID and a receipt.',
+  's.pay.nonePaidHint': 'Every payment stays here with its TrxID and a receipt.',
   's.pay.noProblems': 'No problems with payments',
-  's.pay.noProblemsHint':
-      'If a creator says that money did not come, you see it here first.',
+  's.pay.noProblemsHint': 'If a creator says that money did not come, you see it here first.',
   's.pay.panel': 'Pay {name} {sum}',
   's.pay.step1': '1. Send the money',
   's.pay.step2': '2. Tell us you sent it',
@@ -794,12 +723,9 @@ const sellerFinalEn = <String, String>{
   's.pay.bank': 'Bank',
   's.pay.account': 'Name on the account',
   's.pay.branch': 'Branch',
-  's.pay.use.BKASH':
-      'Use Send Money in the bKash app. Check the last digits before you send.',
-  's.pay.use.NAGAD':
-      'Use Send Money in the Nagad app. Check the last digits before you send.',
-  's.pay.use.BANK':
-      'Send it from your bank’s app or a branch. The name must be the same.',
+  's.pay.use.BKASH': 'Use Send Money in the bKash app. Check the last digits before you send.',
+  's.pay.use.NAGAD': 'Use Send Money in the Nagad app. Check the last digits before you send.',
+  's.pay.use.BANK': 'Send it from your bank’s app or a branch. The name must be the same.',
   's.pay.trx.BKASH': 'TrxID from the bKash message',
   's.pay.trx.NAGAD': 'TrxID from the Nagad message',
   's.pay.trx.ROCKET': 'TrxID from the Rocket message',
@@ -813,8 +739,7 @@ const sellerFinalEn = <String, String>{
   's.pay.shotOther': 'Choose another screenshot',
   's.pay.shotOn': 'Screenshot added. {name} sees it.',
   's.pay.shotSend': 'Send a screenshot',
-  's.pay.shotBad':
-      'The screenshot did not go through. Use a JPEG, PNG or WebP under 5 MB.',
+  's.pay.shotBad': 'The screenshot did not go through. Use a JPEG, PNG or WebP under 5 MB.',
   's.pay.otherWay': 'I paid another way',
   's.pay.how': 'How did you pay?',
   's.pay.method.ROCKET': 'Rocket',
@@ -826,8 +751,7 @@ const sellerFinalEn = <String, String>{
   's.pay.sent': 'I sent {sum}',
   's.pay.sending': 'Sending',
   's.pay.done': '{name} will check it',
-  's.pay.doneWeek':
-      '{name} has 7 days to say if {sum} came. No answer counts as paid.',
+  's.pay.doneWeek': '{name} has 7 days to say if {sum} came. No answer counts as paid.',
   's.pay.doneJob': '{name} checks it and tells us when {sum} came.',
   's.pay.free': 'New creators can join your products again now.',
   's.pay.next': 'Pay the next one, {name} {sum}',
@@ -843,11 +767,9 @@ const sellerFinalEn = <String, String>{
   's.pay.talk': 'Talk to {name}',
   's.pay.message': 'Message {name}',
   's.pay.a.field': 'Your answer',
-  's.pay.a.example':
-      'Example: I sent it from my other number at 3 pm. The TrxID is right.',
+  's.pay.a.example': 'Example: I sent it from my other number at 3 pm. The TrxID is right.',
   's.pay.a.send': 'Send the answer',
-  's.pay.a.sent':
-      'Your answer is sent. {name} sees it, and our team reads it too.',
+  's.pay.a.sent': 'Your answer is sent. {name} sees it, and our team reads it too.',
   's.pay.a.you': 'You',
   's.pay.r.title': 'Payment receipt',
   's.pay.r.from': 'From',
@@ -858,24 +780,19 @@ const sellerFinalEn = <String, String>{
   's.pay.r.how': 'How',
   's.pay.r.sum': 'Amount',
   's.pay.r.print': 'Print or save as PDF',
-  's.pay.r.note':
-      'The shop paid the creator directly. ecomsbd kept the record.',
+  's.pay.r.note': 'The shop paid the creator directly. ecomsbd kept the record.',
   's.pay.notFound': 'This payment is not here any more',
   's.pay.owner': 'Your role does not see the shop’s money',
   's.bill.of': 'ecomsbd bill for {month}',
   's.bill.due': 'Pay it by {day}',
-  's.bill.late':
-      '{n} {n|day|days} late. New creators cannot join until it is paid.',
+  's.bill.late': '{n} {n|day|days} late. New creators cannot join until it is paid.',
   's.bill.checking': 'We are checking your payment.',
-  's.bill.soFar':
-      'So far this month. The bill comes on {day}, then you have {n} days.',
+  's.bill.soFar': 'So far this month. The bill comes on {day}, then you have {n} days.',
   's.bill.none': 'Nothing to pay so far this month',
-  's.bill.rate':
-      'The fee is {rate} of what creators earn, on the {plan} plan, VAT included.',
+  's.bill.rate': 'The fee is {rate} of what creators earn, on the {plan} plan, VAT included.',
   's.bill.cheaper': 'See which plan costs you less',
   's.bill.empty': 'No bill yet',
-  's.bill.emptyHint':
-      'The bill comes on the 1st of a month, for what you paid creators in the month before.',
+  's.bill.emptyHint': 'The bill comes on the 1st of a month, for what you paid creators in the month before.',
   's.bill.is.OPEN': 'To pay',
   's.bill.is.SUBMITTED': 'We are checking it',
   's.bill.is.PAID': 'Paid',
@@ -921,8 +838,7 @@ const sellerFinalEn = <String, String>{
   's.msg.write': 'Write a message',
   's.msg.send': 'Send',
   's.msg.attach': 'Add a picture',
-  's.msg.attachBad':
-      'The picture did not go through. Use a JPEG, PNG or WebP under 5 MB.',
+  's.msg.attachBad': 'The picture did not go through. Use a JPEG, PNG or WebP under 5 MB.',
   's.msg.picture': 'Picture',
   's.msg.draft': 'Draft: {title}',
   's.msg.draftBy': 'Answer by {when}',
@@ -948,8 +864,7 @@ const sellerFinalEn = <String, String>{
   's.msg.delivered': '{n} delivered in {days} days',
   's.msg.next': 'Next payment {sum}',
   's.msg.latePay': '{sum} is {n} {n|day|days} late',
-  's.msg.safe':
-      'Keep products, jobs and payments here. Then we can help if something goes wrong.',
+  's.msg.safe': 'Keep products, jobs and payments here. Then we can help if something goes wrong.',
   's.msg.offer': 'Offer another commission',
   's.msg.offerGo': 'Send the offer',
   's.msg.offerRate': 'Commission in percent',
@@ -1000,8 +915,7 @@ const sellerFinalEn = <String, String>{
   's.an.see90': 'See 90 days',
   's.an.find': 'Find creators',
   's.an.top': '{name} sells the most',
-  's.an.topBody':
-      '{count} delivered {n|order|orders}, {pct}% of what creators sell for you.',
+  's.an.topBody': '{count} delivered {n|order|orders}, {pct}% of what creators sell for you.',
   's.an.topDo': 'Open {name}’s page',
   's.an.check': '{back} of {name}’s {n} parcels came back',
   's.an.checkRest': 'Your other creators: {back} of {all}.',
@@ -1016,8 +930,7 @@ const sellerFinalEn = <String, String>{
   's.an.codeBody': 'With a code {code}% arrive, by a link {link}%.',
   's.an.tell': 'Tell your creators',
   's.an.district': 'Only {pct}% arrive in {place}',
-  's.an.districtBody':
-      'Your average is {pct}%. An advance payment or another courier may help there.',
+  's.an.districtBody': 'Your average is {pct}%. An advance payment or another courier may help there.',
   's.an.open': 'Open {name}',
   's.an.creators': 'Your creators',
   's.an.creator': 'Creator',
@@ -1033,11 +946,9 @@ const sellerFinalEn = <String, String>{
   's.an.where': 'Where buyers live',
   's.an.elsewhere': 'Other',
   's.an.arrive': '{pct} arrive',
-  's.an.advance':
-      'In {place} only {pct}% arrive. An advance payment helps there.',
+  's.an.advance': 'In {place} only {pct}% arrive. An advance payment helps there.',
   's.an.when': 'When buyers order',
-  's.an.best':
-      'Most orders come on {day} {time}. Ask creators to post before {hour}.',
+  's.an.best': 'Most orders come on {day} {time}. Ask creators to post before {hour}.',
   's.an.bestLater': 'The best time shows after 20 orders.',
   's.an.cell': '{n} {n|order|orders}',
   's.an.wd.sat': 'Sat',
@@ -1084,15 +995,13 @@ const sellerFinalEn = <String, String>{
   's.an.posted': 'posted',
   's.an.posts': 'Posted on {days}.',
   's.an.noPosts': 'No post in this time.',
-  's.an.story':
-      'The {app} post of {day} brought {n} {n|order|orders} in {days} days.',
+  's.an.story': 'The {app} post of {day} brought {n} {n|order|orders} in {days} days.',
   's.an.theirBuyers': 'Buyers live in {places}.',
   's.an.theirWay': 'Orders came: {ways}.',
   's.an.yourStars': 'You gave {n} of 5 stars.',
   's.an.theirOrders': 'See these orders',
   's.an.first': 'Your numbers start with the first order by a creator',
-  's.an.firstBody':
-      'Then you see here who sells, what each taka of commission brings back and when buyers order.',
+  's.an.firstBody': 'Then you see here who sells, what each taka of commission brings back and when buyers order.',
   's.an.post': 'Post a product',
   's.set.g.work': 'Working with creators',
   's.set.g.plan': 'Plan and fee',
@@ -1103,11 +1012,9 @@ const sellerFinalEn = <String, String>{
   's.set.saved': 'Saved',
   's.set.ask': 'Only the owner or a manager can change these.',
   's.set.usual': 'Usual commission',
-  's.set.usualHint':
-      'Filled in when you post a product. You can change it each time.',
+  's.set.usualHint': 'Filled in when you post a product. You can change it each time.',
   's.set.start': 'Verified creators can start right away',
-  's.set.startHint':
-      'Turn this off to say yes to each one yourself. It counts for new products.',
+  's.set.startHint': 'Turn this off to say yes to each one yourself. It counts for new products.',
   's.set.note': 'Note on each payment',
   's.set.noteHint': 'Creators read it beside what you owe them.',
   's.set.noteExample': 'We pay every Sunday by bKash',
@@ -1187,10 +1094,8 @@ const sellerFinalBn = <String, String>{
   'net.v.IN_REVIEW': 'যাচাই চলছে',
   'net.v.VERIFIED': 'ভেরিফায়েড',
   'net.v.NEEDS_CHANGES': 'পরিবর্তন দরকার',
-  'net.v.body':
-      'চেকলিস্ট শেষ করে জমা দিন। স্টাফরা প্রতিটি অ্যাকাউন্ট হাতে যাচাই করেন।',
-  'net.v.verifiedBody':
-      'আপনার অ্যাকাউন্ট ভেরিফায়েড। নেটওয়ার্কের সবকিছু আপনার জন্য খোলা।',
+  'net.v.body': 'চেকলিস্ট শেষ করে জমা দিন। স্টাফরা প্রতিটি অ্যাকাউন্ট হাতে যাচাই করেন।',
+  'net.v.verifiedBody': 'আপনার অ্যাকাউন্ট ভেরিফায়েড। নেটওয়ার্কের সবকিছু আপনার জন্য খোলা।',
   'net.v.submit': 'ভেরিফিকেশনের জন্য জমা দিন',
   'net.v.finishFirst': 'জমা দিতে তালিকার আরও {n}টি শেষ করুন।',
   'net.v.submitted': 'জমা হয়েছে। স্টাফরা যাচাই করবেন, আপনি নোটিশ পাবেন।',
@@ -1207,24 +1112,17 @@ const sellerFinalBn = <String, String>{
   'ls.s3.discount': 'ক্রিয়েটরের কোডে ক্রেতার ছাড়',
   'ls.s3.kept': 'এগুলো এখানে বদলানো যায় না, তাই আগের মতোই থাকছে: {what}।',
   'ls.effect.checking': 'এই ডিলের ক্রিয়েটরদের জন্য কী বদলাবে, দেখা হচ্ছে…',
-  'ls.effect.failed':
-      'ক্রিয়েটরদের জন্য কী বদলাবে তা দেখা যায়নি। তবু সংরক্ষণ করতে পারেন: ভালো শর্ত সঙ্গে সঙ্গে চালু হয়, কম শর্তে তাঁরা আগে নোটিশ পান।',
-  'ls.effect.same':
-      'ডিলের শর্ত এখন যা আছে তা-ই। সংরক্ষণ করলে কারও শর্ত বদলাবে না।',
+  'ls.effect.failed': 'ক্রিয়েটরদের জন্য কী বদলাবে তা দেখা যায়নি। তবু সংরক্ষণ করতে পারেন: ভালো শর্ত সঙ্গে সঙ্গে চালু হয়, কম শর্তে তাঁরা আগে নোটিশ পান।',
+  'ls.effect.same': 'ডিলের শর্ত এখন যা আছে তা-ই। সংরক্ষণ করলে কারও শর্ত বদলাবে না।',
   'ls.effect.neutral': 'এতে ক্রিয়েটরদের আয় বদলায় না।',
   'ls.effect.better': 'ক্রিয়েটরদের জন্য এটি ভালো: {what}।',
   'ls.effect.lower': 'ক্রিয়েটরদের জন্য এটি আগের চেয়ে কম: {what}।',
-  'ls.effect.alsoBetter':
-      'এক দিকে ভালোও হয়েছে, তবু পুরো বদলটি কম শর্ত হিসেবে ধরা হয়: {what}।',
-  'ls.effect.wait':
-      'আগের শর্তে থাকা ক্রিয়েটর: {n} জন। তাঁদের এখনই জানানো হবে, {days} দিনের নোটিশ। নতুন শর্ত চালু হবে {date} থেকে, অথবা তাঁরা মেনে নিলে তখনই।',
+  'ls.effect.alsoBetter': 'এক দিকে ভালোও হয়েছে, তবু পুরো বদলটি কম শর্ত হিসেবে ধরা হয়: {what}।',
+  'ls.effect.wait': 'আগের শর্তে থাকা ক্রিয়েটর: {n} জন। তাঁদের এখনই জানানো হবে, {days} দিনের নোটিশ। নতুন শর্ত চালু হবে {date} থেকে, অথবা তাঁরা মেনে নিলে তখনই।',
   'ls.effect.now': 'এই ডিলের ক্রিয়েটরদের জন্য সঙ্গে সঙ্গে চালু হবে: {n} জন।',
-  'ls.effect.nobody':
-      'এই ডিলে এখন এই শর্তে কোনো ক্রিয়েটর নেই। এখন থেকে যাঁরা যোগ দেবেন, তাঁরা নতুন শর্ত পাবেন।',
-  'ls.effect.private':
-      'আলাদা করে ঠিক করা শর্তে থাকা ক্রিয়েটর: {n} জন। তাঁদের শর্ত বদলাবে না।',
-  'ls.effect.bounds':
-      'এই শর্ত মার্কেটপ্লেসের সীমার বাইরে, তাই সংরক্ষণ হবে না। কমিশন, নির্দিষ্ট টাকা, সীমা আর ধাপগুলো দেখুন।',
+  'ls.effect.nobody': 'এই ডিলে এখন এই শর্তে কোনো ক্রিয়েটর নেই। এখন থেকে যাঁরা যোগ দেবেন, তাঁরা নতুন শর্ত পাবেন।',
+  'ls.effect.private': 'আলাদা করে ঠিক করা শর্তে থাকা ক্রিয়েটর: {n} জন। তাঁদের শর্ত বদলাবে না।',
+  'ls.effect.bounds': 'এই শর্ত মার্কেটপ্লেসের সীমার বাইরে, তাই সংরক্ষণ হবে না। কমিশন, নির্দিষ্ট টাকা, সীমা আর ধাপগুলো দেখুন।',
   'ls.part.commission': 'প্রতি অর্ডারের আয়',
   'ls.part.tiers': 'বেশি বিক্রিতে বেশি রেট',
   'ls.part.cap': 'অর্ডারপ্রতি সীমা',
@@ -1239,21 +1137,17 @@ const sellerFinalBn = <String, String>{
   'ls.s4.where': 'কোথায় পোস্ট করেন',
   'ls.s4.followers': 'কমপক্ষে (ফলোয়ার)',
   'ls.s4.max': 'সর্বোচ্চ (ক্রিয়েটর)',
-  'ls.dest.FORM.body':
-      'অর্ডার ফর্মসহ এই পণ্যের একটি পেজ। প্রতিটি অর্ডার নিজে থেকেই ক্রিয়েটরের নামে ধরা হয়।',
-  'ls.dest.MESSENGER.body':
-      'ক্রেতা আপনার পেজে মেসেজ দেন ও ক্রিয়েটরের কোড বলেন; আপনি সেই কোড দিয়ে অর্ডার যোগ করেন।',
+  'ls.dest.FORM.body': 'অর্ডার ফর্মসহ এই পণ্যের একটি পেজ। প্রতিটি অর্ডার নিজে থেকেই ক্রিয়েটরের নামে ধরা হয়।',
+  'ls.dest.MESSENGER.body': 'ক্রেতা আপনার পেজে মেসেজ দেন ও ক্রিয়েটরের কোড বলেন; আপনি সেই কোড দিয়ে অর্ডার যোগ করেন।',
   'ls.dest.WHATSAPP.body': 'Messenger-এর মতোই, WhatsApp-এ।',
-  'ls.dest.WEBSITE.body':
-      'ক্রিয়েটরের লিংক আপনার পেজ খোলে। ক্রেতা কোড ব্যবহার করেন; আপনি সেই কোড দিয়ে অর্ডার যোগ করেন।',
+  'ls.dest.WEBSITE.body': 'ক্রিয়েটরের লিংক আপনার পেজ খোলে। ক্রেতা কোড ব্যবহার করেন; আপনি সেই কোড দিয়ে অর্ডার যোগ করেন।',
   'ls.s5.url': 'আপনার পণ্যের লিংক',
   'ls.s5.urlHint': 'পুরো https:// লিংক, যেমন পণ্যের পেজ বা ফেসবুক পোস্ট।',
   'ls.s6.do': 'করবেন',
   'ls.s6.dont': 'করবেন না',
   'ls.s6.tags': 'হ্যাশট্যাগ',
   'ls.updated': 'পরিবর্তন সংরক্ষিত।',
-  'ls.err.noPrice':
-      'এই পণ্যের দাম দেওয়া নেই। পণ্যের পাতায় দাম দিন, অথবা অন্য পণ্য বেছে নিন।',
+  'ls.err.noPrice': 'এই পণ্যের দাম দেওয়া নেই। পণ্যের পাতায় দাম দিন, অথবা অন্য পণ্য বেছে নিন।',
   'oc.address': 'ঠিকানা',
   'oc.district': 'জেলা',
   'team.manage': 'সামলান',
@@ -1262,8 +1156,7 @@ const sellerFinalBn = <String, String>{
   'oc.addSubmit': 'অর্ডার যোগ করুন',
   'oc.byCourier': 'কুরিয়ার বুক করুন',
   'oc.byHand': 'নিজেই পাঠাব',
-  'oc.byCourierHint':
-      'কানেক্ট করা কুরিয়ার ট্র্যাক হয়, ডেলিভারি হলে অর্ডার নিজে থেকেই গোনা হয়।',
+  'oc.byCourierHint': 'কানেক্ট করা কুরিয়ার ট্র্যাক হয়, ডেলিভারি হলে অর্ডার নিজে থেকেই গোনা হয়।',
   'oc.byHandHint': 'এখন রেকর্ড করুন, পরে ডেলিভারি বা ফেরত লিখে দিন।',
   'oc.tracking': 'ট্র্যাকিং কোড (ঐচ্ছিক)',
   'oc.recordShipped': 'পাঠানো হয়েছে লিখুন',
@@ -1272,16 +1165,14 @@ const sellerFinalBn = <String, String>{
   'oc.customerPhone': 'কাস্টমারের ফোন',
   'mv.l.deleteTitle': '{list} মুছবেন?',
   'mv.l.deleteEmpty': 'এই লিস্টে কেউ নেই। আপনার অন্য লিস্ট বদলাবে না।',
-  'mv.l.deleteBody':
-      'লিস্টটি, এর {n} জন ক্রিয়েটর আর তাঁদের নিয়ে আপনার নোট মুছে যাবে। আপনার অন্য লিস্ট বদলাবে না।',
+  'mv.l.deleteBody': 'লিস্টটি, এর {n} জন ক্রিয়েটর আর তাঁদের নিয়ে আপনার নোট মুছে যাবে। আপনার অন্য লিস্ট বদলাবে না।',
   's.work.post': 'পণ্য দিন',
   's.work.hire': 'নতুন কাজ দিন',
   's.work.tab.jobs': 'চলছে',
   's.work.tab.products': 'পণ্য',
   's.work.tab.requests': 'অনুরোধ',
   's.work.tab.finished': 'শেষ',
-  's.work.briefsHint':
-      'একটা ব্রিফ, অনেক ক্রিয়েটর। তাঁরা দাম পাঠান, আপনি বেছে নেন।',
+  's.work.briefsHint': 'একটা ব্রিফ, অনেক ক্রিয়েটর। তাঁরা দাম পাঠান, আপনি বেছে নেন।',
   's.ord.add': 'অর্ডার যোগ করুন',
   's.set.done': 'দোকানের পেজ {n}% হয়েছে।',
   's.set.gain': '{what} দিলে আরও {n}%',
@@ -1290,14 +1181,12 @@ const sellerFinalBn = <String, String>{
   's.set.changeGo': 'বদলান',
   's.set.line.logo': 'ক্রিয়েটররা আগে লোগো দেখেন।',
   's.set.line.phone': 'ফোন নম্বর দিন, যেন আমাদের টিম যোগাযোগ করতে পারে।',
-  's.set.line.page_or_website':
-      'ফেসবুক পেজ বা ওয়েবসাইট থাকলে বোঝা যায় দোকানটা আসল।',
+  's.set.line.page_or_website': 'ফেসবুক পেজ বা ওয়েবসাইট থাকলে বোঝা যায় দোকানটা আসল।',
   's.set.line.name': 'ক্রিয়েটররা যে নাম দেখবেন, সেটা দিন।',
   's.set.line.category': 'কী বেচেন জানান, ঠিক ক্রিয়েটররা আপনাকে দেখবেন।',
   's.set.line.about': 'দুই বা তিন লাইন লিখলে ক্রিয়েটরের হ্যাঁ বলা সহজ হয়।',
   's.set.line.cover': 'কভার ছবি থাকলে ক্রিয়েটররা তাড়াতাড়ি হ্যাঁ বলেন।',
-  's.set.line.blue_tick':
-      'নীল টিক চান। এটা পেলে পণ্য দিতে আর ক্রিয়েটর ডাকতে পারবেন।',
+  's.set.line.blue_tick': 'নীল টিক চান। এটা পেলে পণ্য দিতে আর ক্রিয়েটর ডাকতে পারবেন।',
   's.set.line.city': 'কোন শহরে আছেন জানান।',
   's.set.go.logo': 'লোগো দিন',
   's.set.go.phone': 'ফোন দিন',
@@ -1576,27 +1465,22 @@ const sellerFinalBn = <String, String>{
   's.offer.files': 'ভিডিওর ফাইল পাবেন',
   's.offer.after': 'তার পর',
   's.offer.rest': '{name}-কে {sum} দেন। ফি আসে মাসের বিলে',
-  's.offer.restMost':
-      'যত গোনা হবে {name}-কে তত দেন, সর্বোচ্চ {sum}। ফি আসে মাসের বিলে',
+  's.offer.restMost': 'যত গোনা হবে {name}-কে তত দেন, সর্বোচ্চ {sum}। ফি আসে মাসের বিলে',
   's.offer.partnerPays': 'পার্টনার {name}-কে টাকা দেয়',
   's.offer.changed': 'দাম এখন {sum}। কিছুই পাঠানো হয়নি। দেখে আবার পাঠান।',
   's.offer.changing': 'দাম বদলে গেছে। কিছুই পাঠানো হয়নি।',
-  's.offer.direct':
-      'টাকা সরাসরি {name}-কে দেবেন, বিকাশে বা ব্যাংকে। ecomsbd হিসাব রাখে আর সমস্যা হলে সাহায্য করে, কিন্তু টাকা ফেরত আনতে পারে না।',
+  's.offer.direct': 'টাকা সরাসরি {name}-কে দেবেন, বিকাশে বা ব্যাংকে। ecomsbd হিসাব রাখে আর সমস্যা হলে সাহায্য করে, কিন্তু টাকা ফেরত আনতে পারে না।',
   's.offer.consent': 'বুঝেছি',
   's.offer.needConsent': 'আগে এখানে টিক দিন।',
   's.offer.send': 'অফার পাঠান',
   's.offer.orSell': 'বা {name}-কে কমিশনে বেচতে দিন',
   's.offer.orHire': 'বা টাকা দিয়ে {name}-এর ভিডিও নিন',
   's.offer.sent': '{name}-এর কাছে অফার গেছে',
-  's.offer.until':
-      '{when} পর্যন্ত উত্তর দিতে পারবেন। হ্যাঁ বলার আগে আপনি কিছুই দেবেন না।',
-  's.offer.hours':
-      'উত্তর দিতে {n} ঘণ্টা সময় আছে। হ্যাঁ বলার আগে আপনি কিছুই দেবেন না।',
+  's.offer.until': '{when} পর্যন্ত উত্তর দিতে পারবেন। হ্যাঁ বলার আগে আপনি কিছুই দেবেন না।',
+  's.offer.hours': 'উত্তর দিতে {n} ঘণ্টা সময় আছে। হ্যাঁ বলার আগে আপনি কিছুই দেবেন না।',
   's.offer.follow': 'কাজটি দেখুন',
   's.offer.sellTitle': '{name}-কে দিয়ে বেচুন',
-  's.offer.sellBody':
-      'আপনার পণ্যের জন্য {name} নিজের লিংক পাবেন। সেই লিংকের অর্ডার ডেলিভারি হলে তবেই টাকা দেবেন।',
+  's.offer.sellBody': 'আপনার পণ্যের জন্য {name} নিজের লিংক পাবেন। সেই লিংকের অর্ডার ডেলিভারি হলে তবেই টাকা দেবেন।',
   's.offer.earns': 'প্রতি ডেলিভারিতে {name} পাবেন',
   's.offer.sellFee': 'এর ওপর ecomsbd ফি আসে মাসের বিলে।',
   's.offer.closed': '{name} এখনো টাকার কাজ নিচ্ছেন না।',
@@ -1605,33 +1489,25 @@ const sellerFinalBn = <String, String>{
   's.job.step.review': 'আপনি দেখবেন',
   's.job.step.posting': 'পোস্ট',
   's.job.step.pay': 'টাকা',
-  's.job.line.offer':
-      '{name} {when} পর্যন্ত উত্তর দিতে পারবেন। হ্যাঁ বলার আগে কিছুই দেবেন না।',
-  's.job.line.fund':
-      '{name} হ্যাঁ বলেছেন। কাজ শুরু করতে {when}-এর মধ্যে আমাদের পেমেন্ট পার্টনারকে টাকা দিন।',
+  's.job.line.offer': '{name} {when} পর্যন্ত উত্তর দিতে পারবেন। হ্যাঁ বলার আগে কিছুই দেবেন না।',
+  's.job.line.fund': '{name} হ্যাঁ বলেছেন। কাজ শুরু করতে {when}-এর মধ্যে আমাদের পেমেন্ট পার্টনারকে টাকা দিন।',
   's.job.line.start': '{name} হ্যাঁ বলেছেন, এখন কাজ শুরু করছেন।',
-  's.job.line.advance':
-      '{name} হ্যাঁ বলেছেন। {when}-এর মধ্যে {sum} পাঠান, তারপর কাজ শুরু।',
-  's.job.line.advanceSent':
-      'আপনি {sum} পাঠিয়েছেন। {name} পেয়েছেন বললেই কাজ শুরু।',
+  's.job.line.advance': '{name} হ্যাঁ বলেছেন। {when}-এর মধ্যে {sum} পাঠান, তারপর কাজ শুরু।',
+  's.job.line.advanceSent': 'আপনি {sum} পাঠিয়েছেন। {name} পেয়েছেন বললেই কাজ শুরু।',
   's.job.line.draft': '{name} বানাচ্ছেন। ড্রাফট দেবেন {when}।',
   's.job.line.draftLate': 'ড্রাফট দেওয়ার কথা ছিল {when}। {name}-কে মেসেজ দিন।',
   's.job.line.change': 'আপনার নোট দেখে {name} বদলাচ্ছেন।',
-  's.job.line.review':
-      'ড্রাফট তৈরি। {when}-এর মধ্যে জানান। না জানালে পাস হয়ে যাবে।',
+  's.job.line.review': 'ড্রাফট তৈরি। {when}-এর মধ্যে জানান। না জানালে পাস হয়ে যাবে।',
   's.job.line.post': 'আপনি পাস করেছেন। {name} পোস্ট করবেন {when}-এর মধ্যে।',
   's.job.line.postSoon': 'আপনি পাস করেছেন। এবার {name} পোস্ট করবেন।',
-  's.job.line.postLate':
-      'আপনি পাস করেছেন। পোস্ট করার কথা ছিল {when}। {name}-কে মেসেজ দিন।',
+  's.job.line.postLate': 'আপনি পাস করেছেন। পোস্ট করার কথা ছিল {when}। {name}-কে মেসেজ দিন।',
   's.job.line.files': 'আপনি পাস করেছেন। এবার {name} ফাইল পাঠাবেন।',
   's.job.line.filesIn': 'ফাইল এসে গেছে। কাজটি খুলে নিয়ে নিন।',
   's.job.line.fix': 'পোস্টে কিছু ঠিক করতে হবে। কী, তা {name}-কে জানানো হয়েছে।',
-  's.job.line.check':
-      '{name} পোস্ট করেছেন। {when}-এর মধ্যে পোস্টটি দেখুন। না জানালে ঠিক আছে ধরা হবে।',
+  's.job.line.check': '{name} পোস্ট করেছেন। {when}-এর মধ্যে পোস্টটি দেখুন। না জানালে ঠিক আছে ধরা হবে।',
   's.job.line.live': 'পোস্ট হয়ে গেছে। আমরা দেখে নিচ্ছি।',
   's.job.line.count': 'পোস্ট হয়ে গেছে। হিসাব গোনা চলছে।',
-  's.job.line.countTo':
-      'পোস্ট হয়ে গেছে। {when} পর্যন্ত হিসাব গোনা হবে, তারপর {name}-কে টাকা দেবেন।',
+  's.job.line.countTo': 'পোস্ট হয়ে গেছে। {when} পর্যন্ত হিসাব গোনা হবে, তারপর {name}-কে টাকা দেবেন।',
   's.job.line.pay': '{name}-কে {sum} দিন {when}-এর মধ্যে।',
   's.job.line.payLate': '{name}-কে {sum} দেওয়ার কথা ছিল {when}।',
   's.job.line.paySent': 'আপনি {sum} পাঠিয়েছেন। {name} এখনো পেয়েছেন বলেননি।',
@@ -1654,8 +1530,7 @@ const sellerFinalBn = <String, String>{
   's.job.noneDone': 'এখনো কোনো কাজ শেষ হয়নি',
   's.job.noneDoneHint': 'শেষ হওয়া কাজ আর তার ফল এখানে থাকবে।',
   's.job.again': 'আবার কাজ দিন',
-  's.job.many':
-      'একটা ব্রিফ দিন, তাঁরা দাম পাঠাবেন। আমরা একটা একটা করে দোকানে এটা চালু করছি।',
+  's.job.many': 'একটা ব্রিফ দিন, তাঁরা দাম পাঠাবেন। আমরা একটা একটা করে দোকানে এটা চালু করছি।',
   's.job.manyOpen': 'একটা ব্রিফ দিন, তাঁরা দাম পাঠাবেন।',
   's.job.write': 'ব্রিফ লিখুন',
   's.job.join': 'তালিকায় নাম দিন',
@@ -1733,8 +1608,7 @@ const sellerFinalBn = <String, String>{
   's.req.samples': 'স্যাম্পল',
   's.req.order': 'অর্ডার {number}',
   's.claim.title': '“এই অর্ডার আমার থেকে এসেছে”',
-  's.claim.hint':
-      'একজন ক্রিয়েটর বলছেন অর্ডারটি তাঁর। হ্যাঁ বললে তিনি এর কমিশন পাবেন।',
+  's.claim.hint': 'একজন ক্রিয়েটর বলছেন অর্ডারটি তাঁর। হ্যাঁ বললে তিনি এর কমিশন পাবেন।',
   's.claim.yes': 'হ্যাঁ, তাঁর',
   's.claim.no': 'না',
   's.inv.title': 'যাঁদের ডেকেছেন',
@@ -1762,11 +1636,9 @@ const sellerFinalBn = <String, String>{
   's.post.twoHint': 'প্রতি ডেলিভারিতে। ফেরত আসা পার্সেলে কিছুই না।',
   's.post.three': '৩. কে বেচতে পারবেন, ক্রেতা অর্ডার দেবেন কোথায়?',
   's.post.rate': 'কমিশন, শতকরা',
-  's.post.advice.low':
-      'কম। আপনার মতো দোকান {low}% থেকে {high}% দেয়, তাই অল্প ক্রিয়েটর রাজি হবেন।',
+  's.post.advice.low': 'কম। আপনার মতো দোকান {low}% থেকে {high}% দেয়, তাই অল্প ক্রিয়েটর রাজি হবেন।',
   's.post.advice.good': 'ভালো। আপনার মতো দোকান {low}% থেকে {high}% দেয়।',
-  's.post.advice.high':
-      'বেশি। আপনার মতো দোকান {low}% থেকে {high}% দেয়। আপনার লাভ থাকে কি না দেখুন।',
+  's.post.advice.high': 'বেশি। আপনার মতো দোকান {low}% থেকে {high}% দেয়। আপনার লাভ থাকে কি না দেখুন।',
   's.post.where': 'ক্রেতা কোথায় অর্ডার দেবেন',
   's.post.join.OPEN': 'যেকোনো ভেরিফায়েড ক্রিয়েটর',
   's.post.join.OPEN.hint': 'সাথে সাথে শুরু করতে পারবেন',
@@ -1778,8 +1650,7 @@ const sellerFinalBn = <String, String>{
   's.post.to.MESSENGER.hint': 'প্রতিটা অর্ডার আপনি নিজে লিখবেন',
   's.post.say': 'ভিডিওতে কী বলবেন?',
   's.post.sayHint': 'কেন ভালো, কীভাবে অর্ডার করবেন, ক্রেতারা কী জানতে চান',
-  's.post.samples':
-      'ক্রিয়েটররা ফ্রি স্যাম্পল চাইতে পারবেন। প্রতিটায় আপনি হ্যাঁ বা না বলবেন।',
+  's.post.samples': 'ক্রিয়েটররা ফ্রি স্যাম্পল চাইতে পারবেন। প্রতিটায় আপনি হ্যাঁ বা না বলবেন।',
   's.post.creatorGets': 'ক্রিয়েটর পাবেন',
   's.post.fee': 'ecomsbd ফি, তার {pct}%',
   's.post.feeSoon': 'ecomsbd ফি',
@@ -1796,8 +1667,7 @@ const sellerFinalBn = <String, String>{
   's.post.noMatch': 'এই নামে কোনো পণ্য নেই।',
   's.post.pickKind': 'বাছুন',
   's.post.dropPhoto': '{n} নম্বর ছবি বাদ দিন',
-  's.post.moreHint':
-      'ছাড়, বোনাস, কে বেচতে পারবেন, শেষ তারিখ, আপনার ওয়েবসাইট, ভিডিও',
+  's.post.moreHint': 'ছাড়, বোনাস, কে বেচতে পারবেন, শেষ তারিখ, আপনার ওয়েবসাইট, ভিডিও',
   's.post.opt.pay': 'কীভাবে দেবেন',
   's.post.opt.who': 'শুধু যেসব ক্রিয়েটর',
   's.post.opt.where': 'ক্রেতা অন্য জায়গায় অর্ডার দেন',
@@ -1839,26 +1709,22 @@ const sellerFinalBn = <String, String>{
   's.ord.andMore': 'আরও {n}টি',
   's.ord.times': '{n}টি',
   's.ord.none': 'এখনো ক্রিয়েটরের কোনো অর্ডার নেই',
-  's.ord.noneHint':
-      'কেউ ক্রিয়েটরের লিংক বা কোড দিয়ে কিনলে অর্ডারটি এখানে আসবে। ক্রিয়েটরের কোড দিয়ে নিজেও যোগ করতে পারেন।',
+  's.ord.noneHint': 'কেউ ক্রিয়েটরের লিংক বা কোড দিয়ে কিনলে অর্ডারটি এখানে আসবে। ক্রিয়েটরের কোড দিয়ে নিজেও যোগ করতে পারেন।',
   's.ord.noneHere': 'এমন কোনো অর্ডার নেই',
   's.ord.noneHereHint': 'অন্য ধাপ, ক্রিয়েটর বা সময় বেছে নিন।',
   's.ord.more': 'আরও দেখুন',
   's.ord.cod': 'ক্যাশ অন ডেলিভারি',
   's.ord.parcel': 'পার্সেল',
   's.ord.inWork': 'ওয়ার্কস্টেশনে খুলুন',
-  's.ord.foot':
-      'অর্ডার ডেলিভারি হয়েছে জানালে কমিশনটি ওই ক্রিয়েটরের পরের পেমেন্ট তালিকায় যায়।',
+  's.ord.foot': 'অর্ডার ডেলিভারি হয়েছে জানালে কমিশনটি ওই ক্রিয়েটরের পরের পেমেন্ট তালিকায় যায়।',
   's.ord.inbox': 'অর্ডার পেজের {n}টি অর্ডার আপনার দেখার অপেক্ষায়',
   's.ord.inboxGo': 'দেখে নিন',
   's.ord.call.title': '{name}-কে কল করুন',
   's.ord.call.buyer': 'ক্রেতা',
-  's.ord.call.why':
-      'পণ্যটি চান কি না আর ঠিকানা ঠিক আছে কি না জেনে নিন। ফোনে কনফার্ম করা অর্ডার কম ফেরত আসে।',
+  's.ord.call.why': 'পণ্যটি চান কি না আর ঠিকানা ঠিক আছে কি না জেনে নিন। ফোনে কনফার্ম করা অর্ডার কম ফেরত আসে।',
   's.ord.call.number': 'নম্বর',
   's.ord.call.go': 'এখনই কল করুন',
-  's.ord.call.locked':
-      'আপনার রোলে পুরো নম্বর দেখা যায় না। দোকানের মালিক কল করতে বা রোল বদলাতে পারবেন।',
+  's.ord.call.locked': 'আপনার রোলে পুরো নম্বর দেখা যায় না। দোকানের মালিক কল করতে বা রোল বদলাতে পারবেন।',
   's.ord.call.yes': 'পণ্যটি চান, কনফার্ম করুন',
   's.ord.call.no': 'পণ্যটি চান না',
   's.ord.call.noSure': 'অর্ডারটি বাতিল করবেন? ক্রিয়েটর কিছু পাবেন না।',
@@ -1867,8 +1733,7 @@ const sellerFinalBn = <String, String>{
   's.ord.call.reason': 'ক্রেতা ফোনে না বলেছেন',
   's.ord.send.title': 'অর্ডার {n} পাঠান',
   's.ord.addTitle': 'অর্ডার যোগ করুন',
-  's.ord.addHint':
-      'যে ক্রেতা ফোনে বা চ্যাটে ক্রিয়েটরের কোড বলেছেন, তাঁর জন্য।',
+  's.ord.addHint': 'যে ক্রেতা ফোনে বা চ্যাটে ক্রিয়েটরের কোড বলেছেন, তাঁর জন্য।',
   's.pay.title': 'টাকা',
   's.pay.tab.due': 'দিতে হবে',
   's.pay.tab.sent': 'দিয়েছেন',
@@ -1887,25 +1752,17 @@ const sellerFinalBn = <String, String>{
   's.pay.on.none': 'পরের তালিকা আসবে {day}।',
   's.pay.on.due': '{day}-এর মধ্যে দিন।',
   's.pay.on.lateStops': 'নতুন ক্রিয়েটর আপনার পণ্যে আসতে পারছে না।',
-  's.pay.on.sent':
-      '{name} {day} পর্যন্ত মিলিয়ে দেখতে পারবেন। কিছু না বললে টাকা পেয়েছেন ধরা হবে।',
+  's.pay.on.sent': '{name} {day} পর্যন্ত মিলিয়ে দেখতে পারবেন। কিছু না বললে টাকা পেয়েছেন ধরা হবে।',
   's.pay.on.sentJob': '{name} মিলিয়ে দেখে টাকা এসেছে কি না জানাবেন।',
   's.pay.on.got': '{name} {day} জানিয়েছেন, টাকা পেয়েছেন।',
-  's.pay.on.gotAuto':
-      '৭ দিনে কোনো উত্তর আসেনি, তাই {day} থেকে টাকা পেয়েছেন ধরা হয়েছে।',
-  's.pay.on.refused':
-      '{day}-এর মধ্যে স্ক্রিনশট বা ঠিক TrxID দিন। এরপর আমাদের টিম দুই পক্ষের কথা দেখবে।',
+  's.pay.on.gotAuto': '৭ দিনে কোনো উত্তর আসেনি, তাই {day} থেকে টাকা পেয়েছেন ধরা হয়েছে।',
+  's.pay.on.refused': '{day}-এর মধ্যে স্ক্রিনশট বা ঠিক TrxID দিন। এরপর আমাদের টিম দুই পক্ষের কথা দেখবে।',
   's.pay.on.refusedLater': 'আমাদের টিম দুই পক্ষের কথা দেখছে।',
-  's.pay.on.refusedJob':
-      'নম্বর মিলিয়ে আবার পাঠান, অথবা {name}-এর সঙ্গে কথা বলুন।',
-  's.pay.on.nonumber':
-      '{name} এখনো বিকাশ, নগদ বা ব্যাংক অ্যাকাউন্ট দেননি। মেসেজে চেয়ে নিন।',
-  's.pay.on.held':
-      'আপনি আগে ecomsbd-কে দিয়েছেন। আপনি পাস করলে ক্রিয়েটর টাকা পাবেন।',
-  's.pay.takenOff':
-      '{all} থেকে {off} বাদ, কারণ অর্ডার ফেরত এসেছে বা হিসাব ঠিক করা হয়েছে।',
-  's.pay.blocked':
-      '{until} না দেওয়া পর্যন্ত নতুন ক্রিয়েটর আপনার পণ্যে আসতে পারবে না।',
+  's.pay.on.refusedJob': 'নম্বর মিলিয়ে আবার পাঠান, অথবা {name}-এর সঙ্গে কথা বলুন।',
+  's.pay.on.nonumber': '{name} এখনো বিকাশ, নগদ বা ব্যাংক অ্যাকাউন্ট দেননি। মেসেজে চেয়ে নিন।',
+  's.pay.on.held': 'আপনি আগে ecomsbd-কে দিয়েছেন। আপনি পাস করলে ক্রিয়েটর টাকা পাবেন।',
+  's.pay.takenOff': '{all} থেকে {off} বাদ, কারণ অর্ডার ফেরত এসেছে বা হিসাব ঠিক করা হয়েছে।',
+  's.pay.blocked': '{until} না দেওয়া পর্যন্ত নতুন ক্রিয়েটর আপনার পণ্যে আসতে পারবে না।',
   's.pay.until.one': '{name}-এর {sum}',
   's.pay.until.many': 'দেরি হওয়া {n}টি পেমেন্ট, মোট {sum},',
   's.pay.until.bill': 'ecomsbd বিলের {sum}',
@@ -1929,8 +1786,7 @@ const sellerFinalBn = <String, String>{
   's.pay.nonePaid': 'এখনো কোনো ক্রিয়েটরকে টাকা দেননি',
   's.pay.nonePaidHint': 'প্রতিটি পেমেন্ট TrxID আর রসিদসহ এখানে থাকবে।',
   's.pay.noProblems': 'পেমেন্টে কোনো সমস্যা নেই',
-  's.pay.noProblemsHint':
-      'কোনো ক্রিয়েটর টাকা পাননি বললে সবার আগে এখানে দেখবেন।',
+  's.pay.noProblemsHint': 'কোনো ক্রিয়েটর টাকা পাননি বললে সবার আগে এখানে দেখবেন।',
   's.pay.panel': '{name}-কে {sum} দিন',
   's.pay.step1': '১. টাকা পাঠান',
   's.pay.step2': '২. আমাদের জানান',
@@ -1943,10 +1799,8 @@ const sellerFinalBn = <String, String>{
   's.pay.bank': 'ব্যাংক',
   's.pay.account': 'অ্যাকাউন্টের নাম',
   's.pay.branch': 'শাখা',
-  's.pay.use.BKASH':
-      'বিকাশ অ্যাপে "সেন্ড মানি" করুন। পাঠানোর আগে শেষের সংখ্যাগুলো মিলিয়ে নিন।',
-  's.pay.use.NAGAD':
-      'নগদ অ্যাপে "সেন্ড মানি" করুন। পাঠানোর আগে শেষের সংখ্যাগুলো মিলিয়ে নিন।',
+  's.pay.use.BKASH': 'বিকাশ অ্যাপে "সেন্ড মানি" করুন। পাঠানোর আগে শেষের সংখ্যাগুলো মিলিয়ে নিন।',
+  's.pay.use.NAGAD': 'নগদ অ্যাপে "সেন্ড মানি" করুন। পাঠানোর আগে শেষের সংখ্যাগুলো মিলিয়ে নিন।',
   's.pay.use.BANK': 'ব্যাংকের অ্যাপ বা শাখা থেকে পাঠান। নামটি হুবহু মিলতে হবে।',
   's.pay.trx.BKASH': 'বিকাশের মেসেজে আসা TrxID',
   's.pay.trx.NAGAD': 'নগদের মেসেজে আসা TrxID',
@@ -1973,8 +1827,7 @@ const sellerFinalBn = <String, String>{
   's.pay.sent': '{sum} পাঠিয়েছি',
   's.pay.sending': 'পাঠানো হচ্ছে',
   's.pay.done': '{name} দেখে জানাবেন',
-  's.pay.doneWeek':
-      '{sum} পেয়েছেন কি না জানাতে {name}-এর হাতে ৭ দিন আছে। কিছু না বললে টাকা পেয়েছেন ধরা হবে।',
+  's.pay.doneWeek': '{sum} পেয়েছেন কি না জানাতে {name}-এর হাতে ৭ দিন আছে। কিছু না বললে টাকা পেয়েছেন ধরা হবে।',
   's.pay.doneJob': '{name} মিলিয়ে দেখে {sum} এসেছে কি না জানাবেন।',
   's.pay.free': 'নতুন ক্রিয়েটর আবার আপনার পণ্যে আসতে পারবে।',
   's.pay.next': 'পরের জন, {name} {sum}',
@@ -1985,14 +1838,12 @@ const sellerFinalBn = <String, String>{
   's.pay.seeJob': 'কাজটি দেখুন',
   's.pay.change': 'TrxID বদলান',
   's.pay.changeGo': 'নতুন TrxID রাখুন',
-  's.pay.changeHint':
-      '{name} আবার জানতে পারবেন, আর মিলিয়ে দেখতে আরও ৭ দিন পাবেন।',
+  's.pay.changeHint': '{name} আবার জানতে পারবেন, আর মিলিয়ে দেখতে আরও ৭ দিন পাবেন।',
   's.pay.changed': 'রাখা হয়েছে। {name}-কে জানানো হয়েছে।',
   's.pay.talk': '{name}-এর সঙ্গে কথা বলুন',
   's.pay.message': '{name}-কে মেসেজ দিন',
   's.pay.a.field': 'আপনার উত্তর',
-  's.pay.a.example':
-      'যেমন: বিকেল ৩টায় আমার অন্য নম্বর থেকে পাঠিয়েছি। TrxID ঠিক আছে।',
+  's.pay.a.example': 'যেমন: বিকেল ৩টায় আমার অন্য নম্বর থেকে পাঠিয়েছি। TrxID ঠিক আছে।',
   's.pay.a.send': 'উত্তর পাঠান',
   's.pay.a.sent': 'উত্তর পাঠানো হয়েছে। {name} দেখবেন, আমাদের টিমও পড়বে।',
   's.pay.a.you': 'আপনি',
@@ -2005,22 +1856,19 @@ const sellerFinalBn = <String, String>{
   's.pay.r.how': 'কীভাবে',
   's.pay.r.sum': 'টাকা',
   's.pay.r.print': 'প্রিন্ট বা PDF করুন',
-  's.pay.r.note':
-      'দোকান সরাসরি ক্রিয়েটরকে টাকা দিয়েছে। ecomsbd হিসাব রেখেছে।',
+  's.pay.r.note': 'দোকান সরাসরি ক্রিয়েটরকে টাকা দিয়েছে। ecomsbd হিসাব রেখেছে।',
   's.pay.notFound': 'এই পেমেন্ট এখানে আর নেই',
   's.pay.owner': 'আপনার রোলে দোকানের টাকার হিসাব দেখা যায় না',
   's.bill.of': '{month} মাসের ecomsbd বিল',
   's.bill.due': '{day}-এর মধ্যে দিন',
-  's.bill.late':
-      '{n} দিন দেরি। বিল না দেওয়া পর্যন্ত নতুন ক্রিয়েটর আসতে পারবে না।',
+  's.bill.late': '{n} দিন দেরি। বিল না দেওয়া পর্যন্ত নতুন ক্রিয়েটর আসতে পারবে না।',
   's.bill.checking': 'আপনার পেমেন্ট মিলিয়ে দেখছি।',
   's.bill.soFar': 'এ মাসে এ পর্যন্ত। বিল আসবে {day}, এরপর {n} দিন সময় পাবেন।',
   's.bill.none': 'এ মাসে এ পর্যন্ত কিছু দিতে হবে না',
   's.bill.rate': '{plan} প্ল্যানে ফি ক্রিয়েটরের আয়ের {rate}, ভ্যাটসহ।',
   's.bill.cheaper': 'কোন প্ল্যানে খরচ কম দেখুন',
   's.bill.empty': 'এখনো কোনো বিল নেই',
-  's.bill.emptyHint':
-      'মাসের ১ তারিখে আগের মাসে ক্রিয়েটরদের যা দিয়েছেন তার বিল আসে।',
+  's.bill.emptyHint': 'মাসের ১ তারিখে আগের মাসে ক্রিয়েটরদের যা দিয়েছেন তার বিল আসে।',
   's.bill.is.OPEN': 'দিতে হবে',
   's.bill.is.SUBMITTED': 'মিলিয়ে দেখছি',
   's.bill.is.PAID': 'দেওয়া হয়েছে',
@@ -2092,13 +1940,11 @@ const sellerFinalBn = <String, String>{
   's.msg.delivered': '{days} দিনে {n}টি ডেলিভারি',
   's.msg.next': 'পরের পেমেন্ট {sum}',
   's.msg.latePay': '{sum} দিতে {n} দিন দেরি',
-  's.msg.safe':
-      'কাজ আর টাকার কথা এখানেই বলুন। সমস্যা হলে আমরা সাহায্য করতে পারব।',
+  's.msg.safe': 'কাজ আর টাকার কথা এখানেই বলুন। সমস্যা হলে আমরা সাহায্য করতে পারব।',
   's.msg.offer': 'অন্য কমিশন দিতে চান?',
   's.msg.offerGo': 'অফার পাঠান',
   's.msg.offerRate': 'কমিশন, শতকরা',
-  's.an.sub':
-      'ক্রিয়েটররা কত বিক্রি এনে দিচ্ছেন। শুধু ডেলিভারি হওয়া অর্ডার বিক্রি ধরা হয়।',
+  's.an.sub': 'ক্রিয়েটররা কত বিক্রি এনে দিচ্ছেন। শুধু ডেলিভারি হওয়া অর্ডার বিক্রি ধরা হয়।',
   's.an.period': 'সময়',
   's.an.days': '{n} দিন',
   's.an.product': 'পণ্য',
@@ -2160,8 +2006,7 @@ const sellerFinalBn = <String, String>{
   's.an.codeBody': 'কোডে {code}% আর লিংকে {link}% পৌঁছায়।',
   's.an.tell': 'ক্রিয়েটরদের জানান',
   's.an.district': '{place}-এ মাত্র {pct}% পৌঁছায়',
-  's.an.districtBody':
-      'আপনার গড় {pct}%। সেখানে অগ্রিম নিলে বা অন্য কুরিয়ার দিলে কাজ হতে পারে।',
+  's.an.districtBody': 'আপনার গড় {pct}%। সেখানে অগ্রিম নিলে বা অন্য কুরিয়ার দিলে কাজ হতে পারে।',
   's.an.open': '{name} দেখুন',
   's.an.creators': 'কে কত বেচল',
   's.an.creator': 'ক্রিয়েটর',
@@ -2179,8 +2024,7 @@ const sellerFinalBn = <String, String>{
   's.an.arrive': '{pct} পৌঁছায়',
   's.an.advance': '{place}-এ মাত্র {pct}% পৌঁছায়। সেখানে অগ্রিম নিলে ভালো।',
   's.an.when': 'ক্রেতারা কখন অর্ডার করেন',
-  's.an.best':
-      '{day} {time} সবচেয়ে বেশি অর্ডার আসে। ক্রিয়েটরদের {hour}টার আগে পোস্ট দিতে বলুন।',
+  's.an.best': '{day} {time} সবচেয়ে বেশি অর্ডার আসে। ক্রিয়েটরদের {hour}টার আগে পোস্ট দিতে বলুন।',
   's.an.bestLater': '২০টি অর্ডার হলে সেরা সময় দেখা যাবে।',
   's.an.cell': '{n}টি অর্ডার',
   's.an.wd.sat': 'শনি',
@@ -2233,8 +2077,7 @@ const sellerFinalBn = <String, String>{
   's.an.yourStars': 'আপনি ৫-এ {n} স্টার দিয়েছেন।',
   's.an.theirOrders': 'এই অর্ডারগুলো দেখুন',
   's.an.first': 'ক্রিয়েটরের প্রথম অর্ডার থেকে হিসাব শুরু',
-  's.an.firstBody':
-      'তখন এখানে দেখবেন কে বেচেন, কমিশনের প্রতি টাকায় কত বিক্রি হয় আর ক্রেতারা কখন অর্ডার করেন।',
+  's.an.firstBody': 'তখন এখানে দেখবেন কে বেচেন, কমিশনের প্রতি টাকায় কত বিক্রি হয় আর ক্রেতারা কখন অর্ডার করেন।',
   's.an.post': 'পণ্য পোস্ট করুন',
   's.set.g.work': 'ক্রিয়েটরদের সাথে কাজ',
   's.set.g.plan': 'প্ল্যান ও ফি',
@@ -2247,8 +2090,7 @@ const sellerFinalBn = <String, String>{
   's.set.usual': 'সাধারণ কমিশন',
   's.set.usualHint': 'পণ্য দেওয়ার সময় এটাই বসে। প্রতিবার বদলানো যায়।',
   's.set.start': 'ভেরিফায়েড ক্রিয়েটর সাথে সাথে শুরু করতে পারেন',
-  's.set.startHint':
-      'বন্ধ রাখলে প্রত্যেককে আপনি নিজে হ্যাঁ বলবেন। নতুন পণ্যে এটা চলে।',
+  's.set.startHint': 'বন্ধ রাখলে প্রত্যেককে আপনি নিজে হ্যাঁ বলবেন। নতুন পণ্যে এটা চলে।',
   's.set.note': 'প্রতিটি পেমেন্টে নোট',
   's.set.noteHint': 'ক্রিয়েটররা পাওনার পাশে এটা দেখেন।',
   's.set.noteExample': 'আমরা প্রতি রবিবার বিকাশে টাকা দিই',
@@ -2289,8 +2131,7 @@ const sellerFinalBn = <String, String>{
   's.set.hour.afternoon': 'বিকেল {h}টা',
   's.set.hour.evening': 'সন্ধ্যা {h}টা',
   's.set.tell': 'কখন জানাব',
-  's.set.cat.MARKET':
-      'ক্রিয়েটর কিছু চাইলে, ভিডিও পাঠালে বা টাকা দেওয়ার দিন এলে',
+  's.set.cat.MARKET': 'ক্রিয়েটর কিছু চাইলে, ভিডিও পাঠালে বা টাকা দেওয়ার দিন এলে',
   's.set.cat.ORDERS': 'নতুন অর্ডার এলে',
   's.set.cat.MONEY': 'কুরিয়ার টাকা দিলে বা দেরি করলে',
   's.set.cat.RECONCILIATION': 'কুরিয়ারের টাকা না মিললে',
@@ -2315,40 +2156,30 @@ const sellerFinalBn = <String, String>{
 
 /// What a shop reads where the Studio has its own word (D2): see `seller-words.ts` on the web.
 const shopWordsEn = <String, String>{
-  'deal.inbox.protection':
-      'Keep the work and the payments on ecomsbd: holds, disputes and verified numbers only work here.',
-  'deal.inbox.system.CONTRACT_STARTED':
-      'You can start selling together. Links and code are ready.',
-  'deal.offAir.SELLER':
-      "This product is not live now. New clicks on this creator's link do not count until it is back.",
+  'deal.inbox.offerHint': 'Only the commission changes. The other terms stay as on the product.',
+  'deal.inbox.protection': 'Keep the work and the payments on ecomsbd: holds, disputes and verified numbers only work here.',
+  'deal.inbox.system.CONTRACT_STARTED': 'You can start selling together. Links and code are ready.',
+  'deal.offAir.SELLER': "This product is not live now. New clicks on this creator's link do not count until it is back.",
   'deal.seller.contractsEmpty': 'No creator has started to sell yet.',
   'deal.share.noFiles': 'This product has no photos yet.',
   'dispute.kind.CONTENT_BREACH': 'Content against what was agreed',
   'earn.state.STATEMENTED': 'On a payment list',
-  'empty.joiningBody':
-      'The network is new: creators join every day. Invite the ones you already work with; they get their own Studio and your products.',
-  'fee.bonus':
-      'Every {amount} you pay creators in a month gives {sms} SMS and {calls} calls the next month, up to {smsCap} SMS and {callsCap} calls.',
+  'empty.joiningBody': 'The network is new: creators join every day. Invite the ones you already work with; they get their own Studio and your products.',
+  'fee.bonus': 'Every {amount} you pay creators in a month gives {sms} SMS and {calls} calls the next month, up to {smsCap} SMS and {callsCap} calls.',
   'fee.bonusTitle': 'Working with creators gives you more',
-  'fee.creatorsFreePayout':
-      'Creators pay no fee on what you pay them. ecomsbd keeps {payout} when they withdraw their ecomsbd balance.',
-  'fee.later':
-      'If that changes, we tell you {days} days before. Every month would then start with {sms} free SMS and {calls} free calls, work with creators would add more, and packs would be sold here.',
-  'fee.onlyPayout':
-      'Our fee is {rate} on top of what a creator earns, VAT included. ecomsbd keeps {payout} when a creator withdraws their ecomsbd balance.',
+  'fee.creatorsFreePayout': 'Creators pay no fee on what you pay them. ecomsbd keeps {payout} when they withdraw their ecomsbd balance.',
+  'fee.later': 'If that changes, we tell you {days} days before. Every month would then start with {sms} free SMS and {calls} free calls, work with creators would add more, and packs would be sold here.',
+  'fee.onlyPayout': 'Our fee is {rate} on top of what a creator earns, VAT included. ecomsbd keeps {payout} when a creator withdraws their ecomsbd balance.',
   'fee.saved': 'Code saved. It is used on your next product or job.',
   'fee.source.AD_BONUS': 'Bonus from your work with creators',
   'fee.upTo': '{name}: saves up to {amount} here.',
   'hire.d.changesAsked': 'You asked:',
-  'hire.d.checkSeller':
-      'Confirm the post by {date}; if not, it counts as confirmed.',
-  'hire.d.dash.hint':
-      'Verified views, clicks on each job’s link, orders and spend.',
+  'hire.d.checkSeller': 'Confirm the post by {date}; if not, it counts as confirmed.',
+  'hire.d.dash.hint': 'Verified views, clicks on each job’s link, orders and spend.',
   'hire.d.dash.none': 'Results show here once a job is paid for.',
   'hire.d.dash.total': 'All jobs',
   'hire.d.dispute': 'Report a problem',
-  'hire.d.disputeHint':
-      'The money of this job stays held until support decides.',
+  'hire.d.disputeHint': 'The money of this job stays held until support decides.',
   'hire.d.gross': 'Creator earned',
   'hire.d.keepLive': 'It stays up until {date}.',
   'hire.d.lateFrom': 'From {date} you may cancel with a full refund.',
@@ -2356,40 +2187,33 @@ const shopWordsEn = <String, String>{
   'hire.d.reviewBy': 'Answer by {date}; if not, the draft is approved.',
   'hire.d.revisionsLeft': 'Free changes left: {n}',
   'hire.d.settled': 'What it came to',
-  'hire.g.cardHint':
-      'An image of this job’s results to share. The shop must agree first.',
+  'hire.g.cardHint': 'An image of this job’s results to share. The shop must agree first.',
   'hire.i.learned': 'Adjusted with finished jobs',
   'hire.i.onTime': '{done} of {of} jobs on time',
   'hire.rc.format': 'What they make',
   'hire.w.action.cancel': 'Cancel the job',
   'hire.w.hires': 'Jobs',
   'hire.w.noHires': 'No jobs yet.',
-  'hire.w.problem.above_direct_max':
-      'Too large for a job without protected payment.',
+  'hire.w.problem.above_direct_max': 'Too large for a job without protected payment.',
   'hire.w.problem.seller_overdue': 'First pay the creators you owe.',
   'hire.w.unprotectedOk': 'I understand this job is unprotected.',
   'lp.copyLink': 'Copy product page link',
   'lp.noCreators': 'No creator sells this yet. Invite a few who fit.',
   'lp.open': 'Open product',
   'ls.effect.checking': 'Checking what this changes for creators…',
-  'ls.effect.failed':
-      'We could not check what this changes for creators. You can still save: better terms apply at once, and lower ones give them the notice first.',
+  'ls.effect.failed': 'We could not check what this changes for creators. You can still save: better terms apply at once, and lower ones give them the notice first.',
   'ls.held': 'Your product is waiting for a quick check before it goes live.',
   'ls.part.dates': 'the dates it is on sale',
   'ls.published': 'Your product is live.',
-  'mkt.join.body':
-      'Creators promote your products; you pay commission only on delivered orders. Read and accept the marketplace terms to put products up.',
-  'money.payToMissing':
-      'The creator has not added a receive number yet. Ask them in the chat.',
+  'mkt.join.body': 'Creators promote your products; you pay commission only on delivered orders. Read and accept the marketplace terms to put products up.',
+  'money.payToMissing': 'The creator has not added a receive number yet. Ask them in the chat.',
   'ms.dealNone': 'Not selling together yet',
   'ms.dealOn': 'Sells your product',
-  'ms.safe':
-      'Keep the work and the payments inside ecomsbd. We can only help with what happens here.',
+  'ms.safe': 'Keep the work and the payments inside ecomsbd. We can only help with what happens here.',
   'mv.auto.NEW_LISTING': 'New product',
   'mv.c.listing': 'Your product (optional)',
   'mv.c.listingNone': 'No product',
-  'mv.h.knowBody':
-      'Send them your link. They are approved sooner and come straight to your products.',
+  'mv.h.knowBody': 'Send them your link. They are approved sooner and come straight to your products.',
   'mv.h.listings': 'Your products',
   'mv.h.noListings': 'No product yet. Post one and creators can apply.',
   'mv.i.body': 'Pick the product you want {name} to sell.',
@@ -2398,135 +2222,100 @@ const shopWordsEn = <String, String>{
   'mv.m.for': 'For your product',
   'mv.msg.body': 'Pick the product you want to talk to {name} about.',
   'mv.msg.none': 'You need a live product to message {name}.',
-  'mv.p.contact':
-      'Phone and email stay hidden until you work together. Chat works right away.',
-  'mv.p.freeStartBody':
-      'A commission starts from a product: you pay when a parcel is delivered.',
-  'mv.p.noRates':
-      'No packages yet. Invite them to a product, or send a message.',
+  'mv.p.contact': 'Phone and email stay hidden until you work together. Chat works right away.',
+  'mv.p.freeStartBody': 'A commission starts from a product: you pay when a parcel is delivered.',
+  'mv.p.noRates': 'No packages yet. Invite them to a product, or send a message.',
   'mv.sp.last': 'The last {n} weekly payments',
   'mv.sp.onTime': 'payments on time',
-  'mv.x.inviteIs':
-      'Invite asks a creator to sell your product for commission; it does not book a package.',
+  'mv.x.inviteIs': 'Invite asks a creator to sell your product for commission; it does not book a package.',
   'mv.x.post': 'Post a product',
-  'net.requestBody':
-      'Explore creators, open full profiles and save shortlists now. To invite, hire, message or put products up, ask support for network access.',
+  'net.requestBody': 'Explore creators, open full profiles and save shortlists now. To invite, hire, message or put products up, ask support for network access.',
   'notif.cat.MARKET': 'Work with creators',
   'ov.goHires': 'Go to your work',
   'ov.none': 'Pick a job or a product first',
-  'ov.noneHint':
-      'Overlays are made for one job or product: open it and press Make overlays.',
-  'plan.breakEven':
-      '{name} pays for itself when you pay creators {amount} a month.',
+  'ov.noneHint': 'Overlays are made for one job or product: open it and press Make overlays.',
+  'plan.breakEven': '{name} pays for itself when you pay creators {amount} a month.',
   'plan.calcExample': 'An example: you paid no creator in the last 30 days.',
   'plan.fee': '{rate} fee on what creators earn',
   'plan.saveLine': 'On {name} the fee here would be {fee} (save {save}).',
   'priv.shopHires': 'Briefs and jobs with creators',
-  'sf.empty.following':
-      'Follow creators from their cards to see their new posts here.',
-  'sf.empty.for_you':
-      'No matches yet. Post a product and fill in your shop page to get better matches.',
+  'sf.empty.following': 'Follow creators from their cards to see their new posts here.',
+  'sf.empty.for_you': 'No matches yet. Post a product and fill in your shop page to get better matches.',
   'sf.field.posts': '2 posts added to your products',
-  'trust.badge.how.PAYS_ON_TIME':
-      '{done} of {needed} payments made within {days} days',
+  'trust.badge.how.PAYS_ON_TIME': '{done} of {needed} payments made within {days} days',
   'trust.badge.how.PAYS_ON_TIME.overdue': 'Withheld while a payment is late.',
-  'trust.deal.notYet':
-      'You can review when the work ends, or 14 days after the first payment.',
-  'trust.reviews.pendingEmpty':
-      'Nothing to review. A job opens for reviews when it is paid. A product opens when a creator stops selling it, or 14 days after the first payment.',
-  'trust.seller.subtitle':
-      'Creators review the work with you; badges come from how you pay, deliver and reply.',
+  'trust.deal.notYet': 'You can review when the work ends, or 14 days after the first payment.',
+  'trust.reviews.pendingEmpty': 'Nothing to review. A job opens for reviews when it is paid. A product opens when a creator stops selling it, or 14 days after the first payment.',
+  'trust.seller.subtitle': 'Creators review the work with you; badges come from how you pay, deliver and reply.',
 };
 
 const shopWordsBn = <String, String>{
-  'deal.inbox.protection':
-      'কাজ ও পেমেন্ট ecomsbd-তেই রাখুন: হোল্ড, বিরোধ নিষ্পত্তি ও যাচাই করা পরিসংখ্যান শুধু এখানেই কাজ করে।',
-  'deal.inbox.system.CONTRACT_STARTED':
-      'এখন একসাথে বিক্রি শুরু করতে পারেন। লিংক ও কোড তৈরি।',
-  'deal.offAir.SELLER':
-      'এই পণ্য এখন চালু নেই। আবার চালু না হওয়া পর্যন্ত এই ক্রিয়েটরের লিংকের নতুন ক্লিক গোনা হবে না।',
+  'deal.inbox.offerHint': 'শুধু কমিশন বদলায়। বাকি শর্ত পণ্যে যেমন আছে তেমনই থাকে।',
+  'deal.inbox.protection': 'কাজ ও পেমেন্ট ecomsbd-তেই রাখুন: হোল্ড, বিরোধ নিষ্পত্তি ও যাচাই করা পরিসংখ্যান শুধু এখানেই কাজ করে।',
+  'deal.inbox.system.CONTRACT_STARTED': 'এখন একসাথে বিক্রি শুরু করতে পারেন। লিংক ও কোড তৈরি।',
+  'deal.offAir.SELLER': 'এই পণ্য এখন চালু নেই। আবার চালু না হওয়া পর্যন্ত এই ক্রিয়েটরের লিংকের নতুন ক্লিক গোনা হবে না।',
   'deal.seller.contractsEmpty': 'এখনো কোনো ক্রিয়েটর বিক্রি শুরু করেননি।',
   'deal.share.noFiles': 'এই পণ্যে এখনো ছবি নেই।',
   'dispute.kind.CONTENT_BREACH': 'যা ঠিক হয়েছিল তার বাইরের কনটেন্ট',
   'earn.state.STATEMENTED': 'পাওনার তালিকায়',
-  'empty.joiningBody':
-      'নেটওয়ার্কটি নতুন: প্রতিদিন ক্রিয়েটর যোগ দিচ্ছেন। যাঁদের সাথে আগে থেকে কাজ করেন তাঁদের ডাকুন; তাঁরা নিজের স্টুডিও আর আপনার পণ্য পাবেন।',
-  'fee.bonus':
-      'এক মাসে ক্রিয়েটরদের প্রতি {amount} দিলে পরের মাসে {sms}টি এসএমএস আর {calls}টি কল পাবেন। সর্বোচ্চ {smsCap}টি এসএমএস আর {callsCap}টি কল।',
+  'empty.joiningBody': 'নেটওয়ার্কটি নতুন: প্রতিদিন ক্রিয়েটর যোগ দিচ্ছেন। যাঁদের সাথে আগে থেকে কাজ করেন তাঁদের ডাকুন; তাঁরা নিজের স্টুডিও আর আপনার পণ্য পাবেন।',
+  'fee.bonus': 'এক মাসে ক্রিয়েটরদের প্রতি {amount} দিলে পরের মাসে {sms}টি এসএমএস আর {calls}টি কল পাবেন। সর্বোচ্চ {smsCap}টি এসএমএস আর {callsCap}টি কল।',
   'fee.bonusTitle': 'ক্রিয়েটরদের সাথে কাজ করলে আরও পাবেন',
-  'fee.creatorsFreePayout':
-      'আপনি যা দেন তার ওপর ক্রিয়েটরের কোনো ফি নেই। ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} ফি কাটা হয়।',
-  'fee.later':
-      'এটা বদলালে {days} দিন আগে জানাব। তখন প্রতি মাসে {sms}টি এসএমএস আর {calls}টি কল ফ্রি থাকবে, ক্রিয়েটরদের সাথে কাজ করলে আরও পাবেন, আর এখানে প্যাক কেনা যাবে।',
-  'fee.onlyPayout':
-      'আমাদের ফি ক্রিয়েটরের আয়ের উপর {rate}, ভ্যাট সহ। ক্রিয়েটর ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} ফি কাটা হয়।',
+  'fee.creatorsFreePayout': 'আপনি যা দেন তার ওপর ক্রিয়েটরের কোনো ফি নেই। ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} ফি কাটা হয়।',
+  'fee.later': 'এটা বদলালে {days} দিন আগে জানাব। তখন প্রতি মাসে {sms}টি এসএমএস আর {calls}টি কল ফ্রি থাকবে, ক্রিয়েটরদের সাথে কাজ করলে আরও পাবেন, আর এখানে প্যাক কেনা যাবে।',
+  'fee.onlyPayout': 'আমাদের ফি ক্রিয়েটরের আয়ের উপর {rate}, ভ্যাট সহ। ক্রিয়েটর ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} ফি কাটা হয়।',
   'fee.saved': 'কোড রাখা হয়েছে। আপনার পরের পণ্য বা কাজে লাগবে।',
   'fee.source.AD_BONUS': 'ক্রিয়েটরদের সাথে কাজের বোনাস',
   'fee.upTo': '{name}: এখানে সর্বোচ্চ {amount} বাঁচবে।',
   'hire.d.changesAsked': 'আপনি চেয়েছেন:',
-  'hire.d.checkSeller':
-      '{date}-এর মধ্যে পোস্টটি নিশ্চিত করুন; না করলে নিশ্চিত ধরা হবে।',
+  'hire.d.checkSeller': '{date}-এর মধ্যে পোস্টটি নিশ্চিত করুন; না করলে নিশ্চিত ধরা হবে।',
   'hire.d.dash.hint': 'যাচাই করা ভিউ, প্রতিটি কাজের লিংকে ক্লিক, অর্ডার ও খরচ।',
   'hire.d.dash.total': 'সব কাজ',
   'hire.d.dispute': 'সমস্যা জানান',
   'hire.d.disputeHint': 'সাপোর্টের সিদ্ধান্ত পর্যন্ত এই কাজের টাকা আটকে থাকবে।',
   'hire.d.gross': 'ক্রিয়েটরের আয়',
   'hire.d.keepLive': 'পোস্ট {date} পর্যন্ত থাকবে।',
-  'hire.d.lateFrom':
-      '{date} থেকে পুরো টাকা ফেরত নিয়ে কাজটি বাতিল করতে পারবেন।',
+  'hire.d.lateFrom': '{date} থেকে পুরো টাকা ফেরত নিয়ে কাজটি বাতিল করতে পারবেন।',
   'hire.d.recheckOn': 'আমরা {date}-এ পোস্টটি আবার দেখব',
   'hire.d.reviewBy': '{date}-এর মধ্যে জানান; না জানালে অনুমোদিত হবে।',
   'hire.d.revisionsLeft': 'ফ্রি বদল বাকি: {n}',
   'hire.d.settled': 'মোট হিসাব',
-  'hire.g.cardHint':
-      'শেয়ার করার জন্য এই কাজের ফলাফলের ছবি। আগে দোকানের সম্মতি লাগবে।',
-  'hire.i.acceptInside':
-      'এই সীমার মধ্যের দামে {pct}% বার কাজ দেওয়া হয়েছে ({n}টি দাম)।',
+  'hire.g.cardHint': 'শেয়ার করার জন্য এই কাজের ফলাফলের ছবি। আগে দোকানের সম্মতি লাগবে।',
+  'hire.i.acceptInside': 'এই সীমার মধ্যের দামে {pct}% বার কাজ দেওয়া হয়েছে ({n}টি দাম)।',
   'hire.i.learned': 'শেষ হওয়া কাজ দিয়ে ঠিক করা',
   'hire.i.onTime': '{of}টি কাজের {done}টি সময়মতো',
-  'hire.i.teamEdit':
-      'যাঁকে চান না তাঁর টিক তুলে দিন, তারপর নিচের দাম থেকে একজন একজন করে কাজ দিন।',
+  'hire.i.teamEdit': 'যাঁকে চান না তাঁর টিক তুলে দিন, তারপর নিচের দাম থেকে একজন একজন করে কাজ দিন।',
   'hire.rc.format': 'যা বানাবেন',
   'hire.w.action.cancel': 'কাজ বাতিল করুন',
   'hire.w.action.hire': 'কাজ দিন',
   'hire.w.bidState.ACCEPTED': 'কাজ পেয়েছেন',
-  'hire.w.campaignsHint':
-      'ব্রিফ দিন, দাম মিলিয়ে দেখুন, ক্রিয়েটরদের পেইড কাজ দিন।',
+  'hire.w.campaignsHint': 'ব্রিফ দিন, দাম মিলিয়ে দেখুন, ক্রিয়েটরদের পেইড কাজ দিন।',
   'hire.w.confirmHire': 'এখনই কাজ দিন',
-  'hire.w.draftTooEarly':
-      'পেইড কাজ দেওয়ার আগেই ড্রাফটের দিন শেষ হয়ে যাবে। {date}-এর পরের একটি তারিখ বেছে নিন।',
+  'hire.w.draftTooEarly': 'পেইড কাজ দেওয়ার আগেই ড্রাফটের দিন শেষ হয়ে যাবে। {date}-এর পরের একটি তারিখ বেছে নিন।',
   'hire.w.hires': 'কাজ',
   'hire.w.noHires': 'এখনো কোনো কাজ নেই।',
   'hire.w.notYet': 'পেইড কাজ এখনো দিতে পারবেন না, তাই পেইড কাজটি ড্রাফট থাকবে।',
-  'hire.w.problem.above_direct_max':
-      'সুরক্ষিত পেমেন্ট ছাড়া এত বড় অঙ্কের কাজ দেওয়া যায় না।',
-  'hire.w.problem.creator_level':
-      'এই ক্রিয়েটরকে শুধু সুরক্ষিত পেমেন্টে কাজ দেওয়া যায়।',
-  'hire.w.problem.seller_new':
-      'ecomsbd-এ ৩০ দিন হলে সুরক্ষা ছাড়া কাজ দেওয়া যায়।',
+  'hire.w.problem.above_direct_max': 'সুরক্ষিত পেমেন্ট ছাড়া এত বড় অঙ্কের কাজ দেওয়া যায় না।',
+  'hire.w.problem.creator_level': 'এই ক্রিয়েটরকে শুধু সুরক্ষিত পেমেন্টে কাজ দেওয়া যায়।',
+  'hire.w.problem.seller_new': 'ecomsbd-এ ৩০ দিন হলে সুরক্ষা ছাড়া কাজ দেওয়া যায়।',
   'hire.w.problem.seller_overdue': 'আগে ক্রিয়েটরদের বকেয়া টাকা দিন।',
   'hire.w.unprotectedOk': 'আমি বুঝেছি এই কাজে সুরক্ষা নেই।',
   'lp.copyLink': 'পণ্যের পেজের লিংক কপি করুন',
-  'lp.noCreators':
-      'এখনো কোনো ক্রিয়েটর এটি বিক্রি করছেন না। মানানসই কয়েকজনকে ডাকুন।',
+  'lp.noCreators': 'এখনো কোনো ক্রিয়েটর এটি বিক্রি করছেন না। মানানসই কয়েকজনকে ডাকুন।',
   'lp.open': 'পণ্য খুলুন',
   'ls.effect.checking': 'ক্রিয়েটরদের জন্য কী বদলাবে, দেখা হচ্ছে…',
   'ls.held': 'চালুর আগে আপনার পণ্য একটি ছোট যাচাইয়ের অপেক্ষায়।',
   'ls.part.dates': 'বিক্রির মেয়াদ',
   'ls.published': 'আপনার পণ্য চালু হয়েছে।',
-  'mkt.join.body':
-      'ক্রিয়েটররা আপনার পণ্য প্রচার করবেন; কমিশন দেবেন শুধু ডেলিভারি হওয়া অর্ডারে। পণ্য দিতে মার্কেটপ্লেসের শর্ত পড়ে মেনে নিন।',
-  'money.payToMissing':
-      'ক্রিয়েটর এখনো টাকা নেওয়ার নম্বর দেননি। চ্যাটে জিজ্ঞেস করুন।',
+  'mkt.join.body': 'ক্রিয়েটররা আপনার পণ্য প্রচার করবেন; কমিশন দেবেন শুধু ডেলিভারি হওয়া অর্ডারে। পণ্য দিতে মার্কেটপ্লেসের শর্ত পড়ে মেনে নিন।',
+  'money.payToMissing': 'ক্রিয়েটর এখনো টাকা নেওয়ার নম্বর দেননি। চ্যাটে জিজ্ঞেস করুন।',
   'ms.dealNone': 'এখনো একসাথে বিক্রি শুরু হয়নি',
   'ms.dealOn': 'আপনার পণ্য বিক্রি করেন',
-  'ms.safe':
-      'কাজ ও টাকার কথা ecomsbd এর ভেতরেই রাখুন। বাইরের কিছুতে আমরা সাহায্য করতে পারি না।',
+  'ms.safe': 'কাজ ও টাকার কথা ecomsbd এর ভেতরেই রাখুন। বাইরের কিছুতে আমরা সাহায্য করতে পারি না।',
   'mv.auto.NEW_LISTING': 'নতুন পণ্য',
   'mv.c.listing': 'আপনার পণ্য (না দিলেও চলে)',
   'mv.c.listingNone': 'পণ্য ছাড়া',
-  'mv.h.knowBody':
-      'লিংক পাঠান। তাঁরা আগে অনুমোদন পাবেন, সরাসরি আপনার পণ্যে আসবেন।',
+  'mv.h.knowBody': 'লিংক পাঠান। তাঁরা আগে অনুমোদন পাবেন, সরাসরি আপনার পণ্যে আসবেন।',
   'mv.h.listings': 'আপনার পণ্য',
   'mv.h.noListings': 'এখনো পণ্য নেই। একটি দিলে ক্রিয়েটররা আবেদন করতে পারবেন।',
   'mv.i.body': '{name} কোন পণ্য বিক্রি করবেন, বেছে নিন।',
@@ -2535,44 +2324,31 @@ const shopWordsBn = <String, String>{
   'mv.m.for': 'আপনার পণ্য:',
   'mv.msg.body': '{name}-এর সাথে কোন পণ্য নিয়ে কথা বলবেন, বেছে নিন।',
   'mv.msg.none': '{name}কে মেসেজ দিতে আপনার একটি চালু পণ্য লাগবে।',
-  'mv.p.contact':
-      'একসাথে কাজ শুরু না হওয়া পর্যন্ত ফোন ও ইমেইল লুকানো থাকে। চ্যাট এখনই করা যায়।',
-  'mv.p.freeStartBody':
-      'কমিশনের কাজ পণ্য দিয়ে শুরু হয়: পার্সেল ডেলিভারি হলে টাকা দেবেন।',
+  'mv.p.contact': 'একসাথে কাজ শুরু না হওয়া পর্যন্ত ফোন ও ইমেইল লুকানো থাকে। চ্যাট এখনই করা যায়।',
+  'mv.p.freeStartBody': 'কমিশনের কাজ পণ্য দিয়ে শুরু হয়: পার্সেল ডেলিভারি হলে টাকা দেবেন।',
   'mv.p.hire': '{price} দিয়ে {name}কে কাজ দিন',
   'mv.p.hireMost': '{name}কে কাজ দিন',
   'mv.p.noRates': 'এখনো কোনো প্যাকেজ নেই। পণ্য বেচতে ডাকুন, বা মেসেজ দিন।',
   'mv.sp.last': 'শেষ {n}টি সাপ্তাহিক পেমেন্ট',
   'mv.sp.onTime': 'পেমেন্ট সময়মতো',
-  'mv.x.inviteIs':
-      'ইনভাইট মানে কমিশনে আপনার পণ্য বিক্রি করতে ডাকা; এতে কোনো প্যাকেজ বুক হয় না।',
+  'mv.x.inviteIs': 'ইনভাইট মানে কমিশনে আপনার পণ্য বিক্রি করতে ডাকা; এতে কোনো প্যাকেজ বুক হয় না।',
   'mv.x.post': 'পণ্য দিন',
-  'net.requestBody':
-      'এখনই ক্রিয়েটর খুঁজুন, পুরো প্রোফাইল দেখুন আর শর্টলিস্ট রাখুন। ইনভাইট করতে, কাজ দিতে, মেসেজ বা পণ্য দিতে সাপোর্টের কাছে নেটওয়ার্ক অ্যাক্সেস চান।',
+  'net.requestBody': 'এখনই ক্রিয়েটর খুঁজুন, পুরো প্রোফাইল দেখুন আর শর্টলিস্ট রাখুন। ইনভাইট করতে, কাজ দিতে, মেসেজ বা পণ্য দিতে সাপোর্টের কাছে নেটওয়ার্ক অ্যাক্সেস চান।',
   'notif.cat.MARKET': 'ক্রিয়েটরদের সাথে কাজ',
   'ov.goHires': 'কাজে যান',
   'ov.none': 'আগে একটি কাজ বা পণ্য বাছুন',
-  'ov.noneHint':
-      'ওভারলে একটি কাজ বা পণ্যের জন্য বানানো হয়: সেটি খুলে ওভারলে বানান চাপুন।',
-  'plan.breakEven':
-      'মাসে ক্রিয়েটরদের {amount} দিলে {name} নিজের খরচ তুলে নেয়।',
+  'ov.noneHint': 'ওভারলে একটি কাজ বা পণ্যের জন্য বানানো হয়: সেটি খুলে ওভারলে বানান চাপুন।',
+  'plan.breakEven': 'মাসে ক্রিয়েটরদের {amount} দিলে {name} নিজের খরচ তুলে নেয়।',
   'plan.calcExample': 'একটি উদাহরণ: গত ৩০ দিনে কোনো ক্রিয়েটরকে টাকা দেননি।',
   'plan.fee': 'ক্রিয়েটরের আয়ের ওপর {rate} ফি',
   'plan.saveLine': '{name}-এ এখানে ফি হতো {fee} ({save} সাশ্রয়)।',
   'priv.shopHires': 'ক্রিয়েটরদের ব্রিফ ও কাজ',
-  'sf.empty.following':
-      'কার্ড থেকে ক্রিয়েটর ফলো করুন, তাঁদের নতুন পোস্ট এখানে আসবে।',
-  'sf.empty.for_you':
-      'এখনো মিল নেই। একটি পণ্য দিন ও দোকানের পেজ পূরণ করুন, আরও ভালো মিল পাবেন।',
+  'sf.empty.following': 'কার্ড থেকে ক্রিয়েটর ফলো করুন, তাঁদের নতুন পোস্ট এখানে আসবে।',
+  'sf.empty.for_you': 'এখনো মিল নেই। একটি পণ্য দিন ও দোকানের পেজ পূরণ করুন, আরও ভালো মিল পাবেন।',
   'sf.field.posts': 'আপনার পণ্যে যোগ করা ২টি পোস্ট',
-  'trust.badge.how.PAYS_ON_TIME':
-      '{needed}টির মধ্যে {done}টি পেমেন্ট {days} দিনের মধ্যে',
-  'trust.badge.how.PAYS_ON_TIME.overdue':
-      'কোনো পেমেন্টে দেরি থাকলে এটি দেখানো হয় না।',
-  'trust.deal.notYet':
-      'কাজ শেষ হলে, বা প্রথম পেমেন্টের ১৪ দিন পর রিভিউ দেওয়া যায়।',
-  'trust.reviews.pendingEmpty':
-      'রিভিউ দেওয়ার কিছু নেই। কাজের টাকা মিটে গেলে রিভিউ দেওয়া যায়। পণ্যের বেলায় ক্রিয়েটর বিক্রি বন্ধ করলে, বা প্রথম পেমেন্টের ১৪ দিন পর।',
-  'trust.seller.subtitle':
-      'ক্রিয়েটররা আপনার সাথে কাজের রিভিউ দেন; পেমেন্ট, ডেলিভারি ও উত্তরের গতি থেকে ব্যাজ আসে।',
+  'trust.badge.how.PAYS_ON_TIME': '{needed}টির মধ্যে {done}টি পেমেন্ট {days} দিনের মধ্যে',
+  'trust.badge.how.PAYS_ON_TIME.overdue': 'কোনো পেমেন্টে দেরি থাকলে এটি দেখানো হয় না।',
+  'trust.deal.notYet': 'কাজ শেষ হলে, বা প্রথম পেমেন্টের ১৪ দিন পর রিভিউ দেওয়া যায়।',
+  'trust.reviews.pendingEmpty': 'রিভিউ দেওয়ার কিছু নেই। কাজের টাকা মিটে গেলে রিভিউ দেওয়া যায়। পণ্যের বেলায় ক্রিয়েটর বিক্রি বন্ধ করলে, বা প্রথম পেমেন্টের ১৪ দিন পর।',
+  'trust.seller.subtitle': 'ক্রিয়েটররা আপনার সাথে কাজের রিভিউ দেন; পেমেন্ট, ডেলিভারি ও উত্তরের গতি থেকে ব্যাজ আসে।',
 };

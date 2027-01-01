@@ -6,8 +6,8 @@ some out on TikTok's page: the rest works and the screen says what is missing. W
 
 **Status (2026-12-30):** TikTok approved the production app: Live in the portal since 2026-12-30
 02:24 (portal time) with the four permissions. The API and the worker run with
-`TIKTOK_MODE=production` since 06:14 UTC that day. `social_tiktok_enabled` has no row for
-everyone: creators are let in one step at a time ("After TikTok approves the app", below).
+`TIKTOK_MODE=production` since 06:14 UTC that day. `social_tiktok_enabled` is on for everyone
+since 09:07 UTC: the owner chose that over the slower steps under "After TikTok approves the app".
 `verified_views` and `shop_sees_numbers` stay `false`.
 
 First real sign-in through the production app: 2026-12-30 06:45 UTC, one normal creator workspace.

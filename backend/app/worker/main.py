@@ -49,7 +49,7 @@ from app.couriers.jobs import (
 )
 from app.couriers.live_verification import record_courier_live_verifications
 from app.creator_profiles.growth import creator_growth_nightly
-from app.creator_profiles.jobs import portfolio_sync
+from app.creator_profiles.jobs import portfolio_sync, social_sync
 from app.credits.jobs import ad_bonus_monthly
 from app.db.session import dispose_engine, get_engine
 from app.db.tenancy import install_tenancy_guards
@@ -362,6 +362,8 @@ class WorkerSettings:
         cron(social_token_refresh, minute={41}, timeout=300),
         # V6: recent items and stats of proven channels: 01:30 Dhaka.
         cron(portfolio_sync, hour={19}, minute=30, timeout=1200),
+        # Connected accounts: followers, likes and the newest posts: hourly, off the night's run.
+        cron(social_sync, minute={13}, timeout=1200),
         # V6: API readings of published posts (live checks run in hires_sla): every 30 minutes.
         cron(metrics_snapshot, minute={11, 41}, timeout=600),
         # TikTok: the numbers of followed videos, for the screens only: every 5 minutes.

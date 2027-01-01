@@ -39,7 +39,8 @@ hire disputes follow the hire's rules).
 | `YOUTUBE_API_KEY` unset | YouTube adapter unavailable (`YOUTUBE_API_KEY_REQUIRED`); posts need the seller's confirmation |
 | `YOUTUBE_DAILY_UNIT_BUDGET` | Units a Dhaka day for all V6 YouTube calls (default 5,000; the snapshot share 3,000, portfolio 2,000) |
 | `SOCIAL_TOKEN_ENC_KEY` unset | No OAuth connection can be made; `social_token_refresh` skips |
-| `META_APP_ID/SECRET`, `TIKTOK_CLIENT_KEY/SECRET` unset | Those platforms answer their `*_REQUIRED` code |
+| `META_APP_ID/SECRET` (Facebook), `INSTAGRAM_APP_ID/SECRET`, `TIKTOK_CLIENT_KEY/SECRET` unset | Those platforms answer their `*_REQUIRED` code |
+| `YOUTUBE_OAUTH_CLIENT_ID/SECRET` unset | No signing in with Google; a channel is proven with a code instead |
 | `TIKTOK_MODE` | `sandbox` (default): test workspaces only, through the Sandbox app. `production`: everyone else too (`v6_adapter_tiktok.md`) |
 | Pricing Book (`/v1/admin/pricing`; no longer a setting) | Fees of new hires only (each hire freezes its own) |
 | `HIRE_DIRECT_MAX_PAISA` | The most an unprotected hire may be (default ৳10,000) |

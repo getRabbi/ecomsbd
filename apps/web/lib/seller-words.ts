@@ -6,6 +6,7 @@
  */
 export const sellerWordsEn: Record<string, string> = {
   'acct.export.HIRES': 'Briefs and jobs with creators',
+  'deal.inbox.offerHint': 'Only the commission changes. The other terms stay as on the product.',
   'deal.inbox.protection': 'Keep the work and the payments on ecomsbd: holds, disputes and verified numbers only work here.',
   'deal.inbox.system.CONTRACT_STARTED': 'You can start selling together. Links and code are ready.',
   'deal.offAir.SELLER': "This product is not live now. New clicks on this creator's link do not count until it is back.",
@@ -125,6 +126,7 @@ export const sellerWordsEn: Record<string, string> = {
 
 export const sellerWordsBn: Record<string, string> = {
   'acct.export.HIRES': 'ক্রিয়েটরদের ব্রিফ ও কাজ',
+  'deal.inbox.offerHint': 'শুধু কমিশন বদলায়। বাকি শর্ত পণ্যে যেমন আছে তেমনই থাকে।',
   'deal.inbox.protection': 'কাজ ও পেমেন্ট ecomsbd-তেই রাখুন: হোল্ড, বিরোধ নিষ্পত্তি ও যাচাই করা পরিসংখ্যান শুধু এখানেই কাজ করে।',
   'deal.inbox.system.CONTRACT_STARTED': 'এখন একসাথে বিক্রি শুরু করতে পারেন। লিংক ও কোড তৈরি।',
   'deal.offAir.SELLER': 'এই পণ্য এখন চালু নেই। আবার চালু না হওয়া পর্যন্ত এই ক্রিয়েটরের লিংকের নতুন ক্লিক গোনা হবে না।',

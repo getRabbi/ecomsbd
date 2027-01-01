@@ -895,7 +895,16 @@ class Settings(BaseSettings):
     youtube_api_key: SecretStr | None = None
     #: YouTube units a day for every V6 job together (default quota 10,000; §1.4).
     youtube_daily_unit_budget: int = Field(default=5000, ge=0, le=10_000)
-    #: ``social_meta_enabled`` reuses META_APP_ID / META_APP_SECRET (the WhatsApp app above).
+    #: "Connect with Google" for YouTube: the web client whose redirect is
+    #: ``/v1/social/oauth/google/callback`` (both or neither). It only proves whose channel it
+    #: is. Without it a channel is proven with a code in its description.
+    youtube_oauth_client_id: str | None = None
+    youtube_oauth_client_secret: SecretStr | None = None
+    #: ``social_meta_enabled``: Facebook Pages reuse META_APP_ID / META_APP_SECRET (the WhatsApp
+    #: app above). Instagram Login has its own id and secret in the same Meta app (both or
+    #: neither): App Dashboard, Instagram, "API setup with Instagram login".
+    instagram_app_id: str | None = None
+    instagram_app_secret: SecretStr | None = None
     #: Which TikTok app creators connect through. ``sandbox`` (the default): only
     #: workspaces marked as test (``tenants.is_test``) connect, through the Sandbox app.
     #: ``production``: everyone else connects through the approved app too. A test
@@ -1015,6 +1024,10 @@ class Settings(BaseSettings):
         "cloudflare_analytics_account_id",
         "ai_market_model",
         "youtube_api_key",
+        "youtube_oauth_client_id",
+        "youtube_oauth_client_secret",
+        "instagram_app_id",
+        "instagram_app_secret",
         "tiktok_client_key",
         "tiktok_client_secret",
         "tiktok_sandbox_client_key",
@@ -1492,6 +1505,10 @@ class Settings(BaseSettings):
             problems.append("DISCOVERY_DB_SOFT_LIMIT_MB must be below DISCOVERY_DB_HARD_LIMIT_MB")
         if (self.cloudflare_account_id is None) != (self.cloudflare_ai_api_token is None):
             problems.append("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_API_TOKEN go together")
+        if (self.youtube_oauth_client_id is None) != (self.youtube_oauth_client_secret is None):
+            problems.append("set both YOUTUBE_OAUTH_CLIENT_ID and _SECRET, or neither")
+        if (self.instagram_app_id is None) != (self.instagram_app_secret is None):
+            problems.append("set both INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET, or neither")
         if (self.tiktok_client_key is None) != (self.tiktok_client_secret is None):
             problems.append("TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET go together")
         if (self.tiktok_sandbox_client_key is None) != (self.tiktok_sandbox_client_secret is None):

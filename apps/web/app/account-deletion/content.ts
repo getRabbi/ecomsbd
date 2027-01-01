@@ -22,7 +22,7 @@ export const deletionContent = {
       'Customer profile names, phone details, addresses and notes are anonymised; specified CRM free text and message content/recipient details are cleared.',
       'Shop sessions and memberships are revoked, device push tokens are removed, and the shop name and pickup contact/address are cleared.',
       'Import/export files stored in R2 are removed. For members with no other active shop membership, account contact details are cleared and the linked Supabase authentication identity is deleted.',
-      'For creators, ecomsbd’s access at TikTok is given up, and the connected accounts with their access keys, the proven channels and the portfolio with the numbers of its videos are deleted. To delete only the TikTok data, use Disconnect in the creator studio under Channels; the account stays.'
+      'For creators, ecomsbd’s access at TikTok is given up, its access at Facebook too, and the connected accounts with their access keys, the proven channels and the portfolio with the numbers of its videos are deleted. To delete only the data of one connected account (TikTok, Facebook, Instagram or YouTube), use Disconnect in the creator studio under Channels; the ecomsbd account stays.'
     ],
     retainedTitle: 'What may remain and why',
     retained: [
@@ -60,7 +60,7 @@ export const deletionContent = {
       'ক্রেতার প্রোফাইলের নাম, ফোনের তথ্য, ঠিকানা ও নোট পরিচয়মুক্ত করা হয়; নির্দিষ্ট CRM লেখা এবং বার্তার বিষয়বস্তু/প্রাপকের তথ্য পরিষ্কার করা হয়।',
       'দোকানের সেশন ও সদস্যপদ প্রত্যাহার, ডিভাইসের পুশ টোকেন অপসারণ এবং দোকানের নাম ও পিকআপের যোগাযোগ/ঠিকানা পরিষ্কার করা হয়।',
       'R2-তে থাকা আমদানি/এক্সপোর্ট ফাইল সরানো হয়। অন্য কোনো সক্রিয় দোকানে সদস্যপদ না থাকা সদস্যদের অ্যাকাউন্টের যোগাযোগের তথ্য পরিষ্কার এবং সংযুক্ত Supabase পরিচয় যাচাইয়ের অ্যাকাউন্ট মুছে ফেলা হয়।',
-      'ক্রিয়েটরের ক্ষেত্রে TikTok-এ ecomsbd-এর অনুমতি ছেড়ে দেওয়া হয় এবং অ্যাক্সেস কী-সহ কানেক্ট করা অ্যাকাউন্ট, প্রমাণিত চ্যানেল ও ভিডিওর সংখ্যাসহ পোর্টফোলিও মুছে ফেলা হয়। শুধু TikTok-এর তথ্য মুছতে ক্রিয়েটর স্টুডিওর চ্যানেল পাতায় ডিসকানেক্ট ব্যবহার করুন; অ্যাকাউন্ট থেকে যাবে।'
+      'ক্রিয়েটরের ক্ষেত্রে TikTok-এ ecomsbd-এর অনুমতি ছেড়ে দেওয়া হয়, Facebook-এর অনুমতিও, এবং অ্যাক্সেস কী-সহ কানেক্ট করা অ্যাকাউন্ট, প্রমাণিত চ্যানেল ও ভিডিওর সংখ্যাসহ পোর্টফোলিও মুছে ফেলা হয়। শুধু একটি কানেক্ট করা অ্যাকাউন্টের (TikTok, Facebook, Instagram বা YouTube) তথ্য মুছতে ক্রিয়েটর স্টুডিওর চ্যানেল পাতায় ডিসকানেক্ট ব্যবহার করুন; ecomsbd অ্যাকাউন্ট থেকে যাবে।'
     ],
     retainedTitle: 'যা থাকতে পারে এবং কেন',
     retained: [

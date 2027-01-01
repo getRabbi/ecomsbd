@@ -2,8 +2,7 @@
 
 Each instance is bound to one creator :class:`~app.social.port.Connection`
 (its decrypted token). Verified level L2 once the platform's review passes;
-until then the manifests say ``verified_views: false`` and live use is
-``BLOCKED: META_APP_REVIEW_REQUIRED`` / ``BLOCKED: TIKTOK_APP_APPROVAL_REQUIRED``.
+until then the manifests say ``verified_views: false`` (nothing is paid by these views).
 A TikTok connection made through the Sandbox app reads at ``T2``, which pays nothing.
 Tests run on recorded fixtures only.
 
@@ -20,16 +19,25 @@ import hashlib
 import json
 import re
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, ClassVar
 from urllib.parse import parse_qs, urljoin, urlsplit
 
 import httpx
 
 from app.core.clock import utc_now
 from app.social.models import ConnectionEnvironment
-from app.social.oauth import GRAPH, TIKTOK_API, tiktok_profile, tiktok_user_fields
+from app.social.oauth import (
+    GRAPH,
+    INSTAGRAM_GRAPH,
+    INSTAGRAM_USER_FIELDS,
+    TIKTOK_API,
+    instagram_profile,
+    tiktok_profile,
+    tiktok_user_fields,
+)
 from app.social.port import (
     SANDBOX_LEVEL,
     ChannelStats,
@@ -189,8 +197,33 @@ def _when(value: Any) -> datetime | None:
     return None
 
 
+def _count(value: Any) -> int | None:
+    """A count the platform gave, or ``None`` (hidden likes, no permission): never a 0 it
+    did not say."""
+    number = _int(value)
+    return number if number is not None and number >= 0 else None
+
+
 def _hash(item: Any) -> str:
     return hashlib.sha256(json.dumps(item, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _first_line(text: Any) -> str | None:
+    """A caption's first line stands in for the title these posts do not have."""
+    lines = str(text or "").strip().splitlines()
+    return lines[0].strip()[:200] or None if lines else None
+
+
+def _newest(readings: Iterable[StatsReading], limit: int) -> list[StatsReading]:
+    def when(reading: StatsReading) -> float:
+        return reading.published_at.timestamp() if reading.published_at else 0.0
+
+    return sorted(readings, key=when, reverse=True)[:limit]
+
+
+#: Graph error codes (Facebook and Instagram): too many calls, and a missing permission.
+_META_BUSY = frozenset({4, 17, 32, 613})
+_META_NO_PERMISSION = frozenset({3, 10, 200, 283})
 
 
 class _Connected:
@@ -238,8 +271,11 @@ class _Connected:
             raise TokenExpiredError(f"{self.code} token no longer valid")
         if response.status_code == 401:
             raise TokenExpiredError(f"{self.code} token no longer valid")
-        if response.status_code == 429:
+        reason = error.get("code") if isinstance(error, dict) else None
+        if response.status_code == 429 or reason in _META_BUSY:
             raise PlatformUnavailableError(f"{self.code} rate limited", reason="RATE_LIMITED")
+        if reason in _META_NO_PERMISSION:
+            raise ScopeMissingError(f"{self.code}: this permission was not given")
         if response.status_code != 200:
             raise PlatformUnavailableError(
                 f"{self.code} answered {response.status_code}",
@@ -248,11 +284,122 @@ class _Connected:
         return data if isinstance(data, dict) else {}
 
 
-class MetaPageAdapter(_Connected):
-    code = "facebook_page"
+class _Meta(_Connected):
+    """What Facebook and Instagram share: the token goes in the query, a post's own numbers
+    and its insights are two things, and insights may be missing for one post only."""
+
+    host = GRAPH
+    #: The insight that counts as "views", best first, by kind of post.
+    view_metrics: ClassVar[dict[str, tuple[str, ...]]] = {}
+    insights_edge = "insights"
+    #: What is asked of a post, and the part the documentation promises for this login.
+    fields = ""
+    core_fields = ""
 
     def _params(self, **kw: str) -> dict[str, str]:
         return {**kw, "access_token": self.conn.access_token}
+
+    def _views(self, kind: str, insights: Any) -> int | None:
+        found: dict[str, int | None] = {}
+        for metric in (insights or {}).get("data") or []:
+            values = metric.get("values") or [{}]
+            total = (metric.get("total_value") or {}).get("value")
+            found[str(metric.get("name"))] = _count(values[-1].get("value", total))
+        names = self.view_metrics.get(kind) or self.view_metrics["video"]
+        return next((found[n] for n in names if found.get(n) is not None), None)
+
+    async def _insights(self, ref: ContentRef) -> dict[str, Any]:
+        """One post's insights; empty when the platform has none for it (too old, posted
+        before the account was a professional one) or the permission was left out."""
+        names = self.view_metrics.get(ref.kind) or self.view_metrics["video"]
+        try:
+            return await self._call(
+                "GET",
+                f"{self.host}/{ref.content_id}/{self.insights_edge}",
+                params=self._params(metric=",".join(names)),
+            )
+        except ScopeMissingError:
+            return {}
+        except PlatformUnavailableError as exc:
+            if exc.reason in ("HTTP_400", "HTTP_404"):
+                return {}
+            raise
+
+    def _reading(self, ref: ContentRef, item: dict[str, Any], insights: Any) -> StatsReading:
+        raise NotImplementedError
+
+    async def _post(self, content_id: str) -> dict[str, Any] | None:
+        """One post, or ``None`` when the platform no longer shows it to this account."""
+        for fields in (self.fields, self.core_fields):
+            try:
+                return await self._call(
+                    "GET", f"{self.host}/{content_id}", params=self._params(fields=fields)
+                )
+            except PlatformUnavailableError as exc:
+                if exc.reason not in ("HTTP_400", "HTTP_404"):
+                    raise
+        return None
+
+    async def read_stats(
+        self, refs: list[ContentRef], *, purpose: str = "snapshots"
+    ) -> list[StatsReading]:
+        out: list[StatsReading] = []
+        for ref in refs:
+            item = await self._post(ref.content_id)
+            if item is None:
+                out.append(StatsReading(ref=ref, read_at=utc_now(), available=False))
+            else:
+                out.append(self._reading(ref, item, await self._insights(ref)))
+        return out
+
+    async def _posts(self, edge: str, kind: str, limit: int) -> list[StatsReading]:
+        """The newest posts of the account with their numbers, in one call where the platform
+        allows it. One post without insights, or one field this kind of login does not have,
+        refuses the whole call: then less is asked."""
+        names = ",".join(self.view_metrics.get(kind) or self.view_metrics["video"])
+        insights = f"{self.insights_edge}.metric({names}){{name,values,total_value}}"
+        size = str(max(1, min(50, limit)))
+        url = f"{self.host}/{self.conn.external_account_id}/{edge}"
+        data: dict[str, Any] = {}
+        refused: SocialError | None = None
+        together = True
+        for fields in (f"{self.fields},{insights}", self.fields, self.core_fields):
+            try:
+                data = await self._call("GET", url, params=self._params(fields=fields, limit=size))
+                refused = None
+                break
+            except (ScopeMissingError, PlatformUnavailableError) as exc:
+                if getattr(exc, "reason", "HTTP_400") != "HTTP_400":
+                    raise
+                refused, together = exc, False
+        if refused is not None:
+            raise refused
+        out: list[StatsReading] = []
+        for item in data.get("data") or []:
+            if not isinstance(item, dict) or not item.get("id"):
+                continue
+            ref = self._item_ref(item, kind)
+            found = item.get(self.insights_edge) if together else await self._insights(ref)
+            out.append(self._reading(ref, item, found))
+        return out[:limit]
+
+    def _item_ref(self, item: dict[str, Any], kind: str) -> ContentRef:
+        raise NotImplementedError
+
+
+class MetaPageAdapter(_Meta):
+    code = "facebook_page"
+    insights_edge = "video_insights"
+    # Plays with replays are what Facebook itself shows as a Reel's views.
+    view_metrics: ClassVar[dict[str, tuple[str, ...]]] = {
+        "video": ("total_video_views",),
+        "reel": ("fb_reels_total_plays", "blue_reels_play_count"),
+    }
+    core_fields = (
+        "id,from,description,created_time,picture,"
+        "likes.summary(true).limit(0),comments.summary(true).limit(0)"
+    )
+    fields = f"{core_fields},title,length,permalink_url"
 
     async def resolve(self, url: str) -> ContentRef:
         kind, ident = parse_facebook_url(url)
@@ -267,193 +414,142 @@ class MetaPageAdapter(_Connected):
         owner = (item.get("from") or {}).get("id")
         return ContentRef(self.code, ident, kind, url, str(owner) if owner else None)
 
-    async def read_stats(
-        self, refs: list[ContentRef], *, purpose: str = "snapshots"
-    ) -> list[StatsReading]:
-        out: list[StatsReading] = []
-        for ref in refs:
-            try:
-                meta = await self._call(
-                    "GET",
-                    f"{GRAPH}/{ref.content_id}",
-                    params=self._params(
-                        fields="id,from,title,description,created_time,"
-                        "likes.summary(true).limit(0),comments.summary(true).limit(0)"
-                    ),
-                )
-                insights = await self._call(
-                    "GET",
-                    f"{GRAPH}/{ref.content_id}/video_insights",
-                    params=self._params(metric="total_video_views"),
-                )
-            except PlatformUnavailableError as exc:
-                if exc.reason in ("HTTP_400", "HTTP_404"):
-                    out.append(StatsReading(ref=ref, read_at=utc_now(), available=False))
-                    continue
-                raise
-            views = None
-            for metric in insights.get("data") or []:
-                if metric.get("name") == "total_video_views":
-                    values = metric.get("values") or [{}]
-                    views = _int(values[-1].get("value"))
-            out.append(
-                StatsReading(
-                    ref=ref,
-                    read_at=utc_now(),
-                    available=True,
-                    views=views,
-                    likes=_int(((meta.get("likes") or {}).get("summary") or {}).get("total_count")),
-                    comments=_int(
-                        ((meta.get("comments") or {}).get("summary") or {}).get("total_count")
-                    ),
-                    channel_id=(meta.get("from") or {}).get("id"),
-                    title=meta.get("title"),
-                    published_at=_when(meta.get("created_time")),
-                    description=meta.get("description"),
-                    raw_hash=_hash({"insights": insights.get("data"), "id": meta.get("id")}),
-                )
-            )
-        return out
+    def _item_ref(self, item: dict[str, Any], kind: str) -> ContentRef:
+        link = str(item.get("permalink_url") or f"/{item['id']}")
+        url = link if link.startswith("https://") else "https://www.facebook.com" + link
+        return ContentRef(self.code, str(item["id"]), kind, url, self.conn.external_account_id)
+
+    def _reading(self, ref: ContentRef, item: dict[str, Any], insights: Any) -> StatsReading:
+        def total(edge: str) -> int | None:
+            return _count(((item.get(edge) or {}).get("summary") or {}).get("total_count"))
+
+        length = item.get("length")
+        return StatsReading(
+            ref=ref,
+            read_at=utc_now(),
+            available=True,
+            views=self._views(ref.kind, insights),
+            likes=total("likes"),
+            comments=total("comments"),
+            channel_id=(item.get("from") or {}).get("id") or ref.channel_id,
+            title=item.get("title") or _first_line(item.get("description")),
+            published_at=_when(item.get("created_time")),
+            description=item.get("description"),
+            raw_hash=_hash({"insights": (insights or {}).get("data"), "id": item.get("id")}),
+            duration_seconds=round(length) if isinstance(length, int | float) else None,
+            cover_url=_https_or_none(item.get("picture")),
+        )
 
     async def channel_profile(self, conn: Connection | None, channel_id: str) -> ChannelStats:
         page = await self._call(
             "GET",
             f"{GRAPH}/{channel_id}",
-            params=self._params(fields="id,name,username,followers_count,about,picture{url}"),
+            params=self._params(fields="id,name,username,followers_count,about,link,picture{url}"),
         )
         return ChannelStats(
             platform=self.code,
             channel_id=str(page.get("id")),
             title=page.get("name"),
             handle=page.get("username"),
-            followers=_int(page.get("followers_count")),
+            followers=_count(page.get("followers_count")),
             description=page.get("about"),
-            thumbnail_url=((page.get("picture") or {}).get("data") or {}).get("url"),
+            thumbnail_url=_https_or_none(
+                ((page.get("picture") or {}).get("data") or {}).get("url")
+            ),
+            profile_url=_https_or_none(page.get("link")),
         )
+
+    async def recent_readings(self, channel_id: str, limit: int) -> list[StatsReading]:
+        """The Page's newest videos and Reels with their numbers, newest first."""
+        found: dict[str, StatsReading] = {}
+        refused: SocialError | None = None
+        # A Reel can be in both lists: the Reel's own numbers win.
+        for edge, kind in (("videos", "video"), ("video_reels", "reel")):
+            try:
+                for reading in await self._posts(edge, kind, limit):
+                    found[reading.ref.content_id] = reading
+            except (ScopeMissingError, PlatformUnavailableError) as exc:
+                if getattr(exc, "reason", "HTTP_400") != "HTTP_400":
+                    raise
+                refused = exc
+        if refused is not None and not found:
+            raise refused
+        return _newest(found.values(), limit)
 
     async def recent_items(
         self, conn: Connection | None, channel_id: str, limit: int
     ) -> list[ContentRef]:
-        data = await self._call(
-            "GET",
-            f"{GRAPH}/{channel_id}/videos",
-            params=self._params(fields="id,permalink_url", limit=str(max(1, min(50, limit)))),
-        )
-        return [
-            ContentRef(
-                self.code,
-                str(v["id"]),
-                "video",
-                "https://www.facebook.com" + str(v.get("permalink_url") or ""),
-                channel_id,
-            )
-            for v in data.get("data") or []
-            if v.get("id")
-        ][:limit]
+        return [r.ref for r in await self.recent_readings(channel_id, limit)]
 
 
-class InstagramAdapter(_Connected):
+class InstagramAdapter(_Meta):
+    """Instagram API with Instagram Login (``graph.instagram.com``)."""
+
     code = "instagram"
-
-    def _params(self, **kw: str) -> dict[str, str]:
-        return {**kw, "access_token": self.conn.access_token}
-
-    async def _media(self, limit: int = 50) -> list[dict[str, Any]]:
-        data = await self._call(
-            "GET",
-            f"{GRAPH}/{self.conn.external_account_id}/media",
-            params=self._params(
-                fields="id,shortcode,permalink,media_type,timestamp",
-                limit=str(max(1, min(50, limit))),
-            ),
-        )
-        return [m for m in data.get("data") or [] if isinstance(m, dict)]
+    host = INSTAGRAM_GRAPH
+    view_metrics: ClassVar[dict[str, tuple[str, ...]]] = {"video": ("views",)}
+    core_fields = (
+        "id,shortcode,permalink,media_type,timestamp,like_count,comments_count,"
+        "thumbnail_url,media_url"
+    )
+    fields = f"{core_fields},caption"
 
     async def resolve(self, url: str) -> ContentRef:
         kind, ident = parse_instagram_url(url)
         account = self.conn.external_account_id
         if kind == "account":
             return ContentRef(self.code, account, "channel", url, account)
-        for media in await self._media():
+        data = await self._call(
+            "GET",
+            f"{self.host}/{account}/media",
+            params=self._params(fields="id,shortcode,permalink,media_type", limit="50"),
+        )
+        for media in data.get("data") or []:
             if media.get("shortcode") == ident or f"/{ident}/" in str(media.get("permalink")):
                 return ContentRef(self.code, str(media["id"]), kind, url, account)
         raise ContentNotFoundError("this post is not on the Instagram account you connected")
 
-    async def read_stats(
-        self, refs: list[ContentRef], *, purpose: str = "snapshots"
-    ) -> list[StatsReading]:
-        out: list[StatsReading] = []
-        for ref in refs:
-            try:
-                meta = await self._call(
-                    "GET",
-                    f"{GRAPH}/{ref.content_id}",
-                    params=self._params(
-                        fields="id,owner,caption,like_count,comments_count,timestamp"
-                    ),
-                )
-                insights = await self._call(
-                    "GET", f"{GRAPH}/{ref.content_id}/insights", params=self._params(metric="views")
-                )
-            except PlatformUnavailableError as exc:
-                if exc.reason in ("HTTP_400", "HTTP_404"):
-                    out.append(StatsReading(ref=ref, read_at=utc_now(), available=False))
-                    continue
-                raise
-            views = None
-            for metric in insights.get("data") or []:
-                if metric.get("name") == "views":
-                    values = metric.get("values") or [{}]
-                    views = _int(values[-1].get("value"))
-            out.append(
-                StatsReading(
-                    ref=ref,
-                    read_at=utc_now(),
-                    available=True,
-                    views=views,
-                    likes=_int(meta.get("like_count")),
-                    comments=_int(meta.get("comments_count")),
-                    channel_id=(meta.get("owner") or {}).get("id"),
-                    published_at=_when(meta.get("timestamp")),
-                    description=meta.get("caption"),
-                    raw_hash=_hash({"insights": insights.get("data"), "id": meta.get("id")}),
-                )
-            )
-        return out
+    def _item_ref(self, item: dict[str, Any], kind: str) -> ContentRef:
+        return ContentRef(
+            self.code,
+            str(item["id"]),
+            "reel" if item.get("media_type") == "VIDEO" else "post",
+            str(item.get("permalink") or ""),
+            self.conn.external_account_id,
+        )
+
+    def _reading(self, ref: ContentRef, item: dict[str, Any], insights: Any) -> StatsReading:
+        video = item.get("media_type") == "VIDEO"
+        return StatsReading(
+            ref=ref,
+            read_at=utc_now(),
+            available=True,
+            views=self._views(ref.kind, insights),
+            likes=_count(item.get("like_count")),
+            comments=_count(item.get("comments_count")),
+            # The id was answered with this account's own token.
+            channel_id=self.conn.external_account_id,
+            title=_first_line(item.get("caption")),
+            published_at=_when(item.get("timestamp")),
+            description=item.get("caption"),
+            raw_hash=_hash({"insights": (insights or {}).get("data"), "id": item.get("id")}),
+            # A Reel's media_url is the film itself; only a photo's is a picture.
+            cover_url=_https_or_none(item.get("thumbnail_url") if video else item.get("media_url")),
+        )
 
     async def channel_profile(self, conn: Connection | None, channel_id: str) -> ChannelStats:
         user = await self._call(
-            "GET",
-            f"{GRAPH}/{channel_id}",
-            params=self._params(
-                fields="id,username,followers_count,media_count,biography,profile_picture_url"
-            ),
+            "GET", f"{self.host}/me", params=self._params(fields=INSTAGRAM_USER_FIELDS)
         )
-        return ChannelStats(
-            platform=self.code,
-            channel_id=str(user.get("id")),
-            title=user.get("username"),
-            handle=user.get("username"),
-            followers=_int(user.get("followers_count")),
-            video_count=_int(user.get("media_count")),
-            description=user.get("biography"),
-            thumbnail_url=user.get("profile_picture_url"),
-        )
+        return instagram_profile(user, channel_id)
+
+    async def recent_readings(self, channel_id: str, limit: int) -> list[StatsReading]:
+        return await self._posts("media", "video", limit)
 
     async def recent_items(
         self, conn: Connection | None, channel_id: str, limit: int
     ) -> list[ContentRef]:
-        return [
-            ContentRef(
-                self.code,
-                str(m["id"]),
-                "reel" if m.get("media_type") == "VIDEO" else "post",
-                str(m.get("permalink") or ""),
-                channel_id,
-            )
-            for m in await self._media(limit)
-            if m.get("id")
-        ][:limit]
+        return [r.ref for r in await self.recent_readings(channel_id, limit)]
 
 
 @dataclass(frozen=True, slots=True)
@@ -610,12 +706,6 @@ class TikTokAdapter(_Connected):
 
 def _videos(data: dict[str, Any]) -> list[dict[str, Any]]:
     return [v for v in data.get("videos") or [] if isinstance(v, dict)]
-
-
-def _count(value: Any) -> int | None:
-    """A count TikTok gave, or ``None``: never a 0 it did not say."""
-    number = _int(value)
-    return number if number is not None and number >= 0 else None
 
 
 def _https_or_none(value: Any) -> str | None:

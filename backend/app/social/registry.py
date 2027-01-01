@@ -5,8 +5,8 @@ otherwise :class:`PlatformUnavailableError` carries the reason (``FLAG_OFF`` or
 the manifest's ``blocked_code``, e.g. ``YOUTUBE_API_KEY_REQUIRED``). Tests and
 local runs install doubles with :func:`override`.
 
-TikTok answers per workspace (``tenant_id``): its flag may be on for one workspace, and a
-test workspace uses the Sandbox app (:mod:`app.social.tiktok`).
+With a ``tenant_id`` the flag is that workspace's, so a platform can be on for one workspace
+before it is on for all. A test workspace uses TikTok's Sandbox app (:mod:`app.social.tiktok`).
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.config import Settings
+from app.social.oauth import login_configured
 from app.social.port import (
     PLATFORM_CODES,
     Connection,
@@ -59,8 +60,8 @@ def _configured(code: str, settings: Settings) -> bool:
     if code == "youtube":
         return settings.youtube_api_key is not None
     if code in ("facebook_page", "instagram"):
-        # Live use waits for Meta App Review (BLOCKED: META_APP_REVIEW_REQUIRED).
-        return settings.meta_app_id is not None and settings.meta_app_secret is not None
+        # Until Meta's App Review only people with a role on the app get through the login.
+        return login_configured(code, settings) and settings.social_token_enc_key is not None
     # Live use waits for TikTok app approval (BLOCKED: TIKTOK_APP_APPROVAL_REQUIRED).
     from app.social.tiktok import is_configured
 
@@ -79,8 +80,7 @@ async def platform_for(
     if code not in PLATFORM_CODES:
         raise UnsupportedUrlError(f"unknown platform {code}")
     manifest = get_manifest(code)
-    workspace = tenant_id if code == "tiktok" else None
-    if not await FeatureFlagService(db).is_enabled(FlagKey(manifest.flag), tenant_id=workspace):
+    if not await FeatureFlagService(db).is_enabled(FlagKey(manifest.flag), tenant_id=tenant_id):
         raise PlatformUnavailableError(f"{code} is off", reason="FLAG_OFF")
     if code in _OVERRIDES:
         return _OVERRIDES[code]
@@ -114,25 +114,25 @@ def cpm_supported(manifest: PlatformManifest, *, connection_live: bool) -> bool:
 async def status(
     db: AsyncSession, settings: Settings, *, tenant_id: uuid.UUID | None = None
 ) -> list[dict[str, Any]]:
-    """Every platform's manifest and whether it serves now (admin + creator screens). With a
-    workspace, TikTok's entry is about that workspace."""
+    """Every platform's manifest and whether it serves now (admin + creator screens), for one
+    workspace when it is given. ``login``: the creator can connect by signing in there."""
     flags = FeatureFlagService(db)
     out = []
     for code in PLATFORM_CODES:
         manifest = get_manifest(code)
-        workspace = tenant_id if code == "tiktok" else None
-        on = await flags.is_enabled(FlagKey(manifest.flag), tenant_id=workspace)
+        on = await flags.is_enabled(FlagKey(manifest.flag), tenant_id=tenant_id)
         configured = _configured(code, settings)
-        if workspace is not None and code not in _OVERRIDES:
+        if code == "tiktok" and tenant_id is not None and code not in _OVERRIDES:
             from app.social.tiktok import environment_for
 
-            configured = await environment_for(db, settings, workspace) is not None
+            configured = await environment_for(db, settings, tenant_id) is not None
         out.append(
             {
                 **manifest.as_dict(),
                 "flag_on": on,
                 "configured": configured,
                 "available": on and configured,
+                "login": on and configured and login_configured(code, settings),
                 "blocked": None if configured else manifest.blocked_code,
             }
         )

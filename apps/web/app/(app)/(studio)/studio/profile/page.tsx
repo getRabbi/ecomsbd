@@ -178,6 +178,7 @@ function OwnLinks({ channels, run }: { channels: ChannelView[]; run: (work: () =
   return (
     <details className="sf-more" data-testid="own-links">
       <summary>{t('pf.links')}</summary>
+      <p className="sf-soft">{t('sc.byHandHint')}</p>
       {channels.map((channel) => (
         <div className="row" key={channel.id}>
           <span>

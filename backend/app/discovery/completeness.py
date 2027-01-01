@@ -78,6 +78,7 @@ async def creator_completeness(
     """The creator's meter and how many follow them, in one round trip."""
     from app.creators.models import CreatorChannel, CreatorProfile, MarketFollow
     from app.market.deal_models import MarketContractPost
+    from app.social.models import ChannelStatus, SocialChannel
     from app.tenants.models import Tenant
 
     def counted(model: Any, where: Any) -> Any:
@@ -88,7 +89,15 @@ async def creator_completeness(
             await db.execute(
                 sa.select(
                     CreatorProfile,
-                    counted(CreatorChannel, CreatorChannel.tenant_id == tenant_id),
+                    # Typed in by hand, or connected by signing in.
+                    counted(CreatorChannel, CreatorChannel.tenant_id == tenant_id)
+                    + counted(
+                        SocialChannel,
+                        sa.and_(
+                            SocialChannel.tenant_id == tenant_id,
+                            SocialChannel.status == ChannelStatus.VERIFIED,
+                        ),
+                    ),
                     counted(MarketContractPost, MarketContractPost.creator_tenant_id == tenant_id),
                     counted(MarketFollow, MarketFollow.followee_tenant_id == tenant_id),
                 )

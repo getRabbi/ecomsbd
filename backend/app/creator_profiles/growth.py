@@ -43,7 +43,7 @@ from app.market.visibility import profile_shown
 from app.reviews.counted import counted
 from app.reviews.nightly import hire_ratings
 from app.reviews.trust import PUBLIC_MIN_REVIEWS
-from app.social.port import withheld_from_shops
+from app.social.port import manifests
 from app.tenants.models import test_tenant_ids
 
 __all__ = [
@@ -110,11 +110,10 @@ def badges_for(f: Facts) -> list[str]:
 
 
 def has_verified_views(stats: list[dict[str, Any]]) -> bool:
-    """Views read from a platform that lets shops rely on them (not TikTok, for now)."""
+    """Views from a platform whose manifest says they are verified (YouTube, for now)."""
+    verified = {code for code, manifest in manifests().items() if manifest.verified_views}
     return any(
-        s.get("source") in _VERIFIED
-        and s.get("median_views")
-        and not withheld_from_shops(s.get("platform"))
+        s.get("source") in _VERIFIED and s.get("median_views") and s.get("platform") in verified
         for s in stats or []
     )
 

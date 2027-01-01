@@ -98,6 +98,7 @@ from app.api.v1 import (
     site_public,
     sms_settings,
     social,
+    social_accounts,
     social_tiktok,
     sync,
     team,
@@ -270,6 +271,7 @@ api_router.include_router(promotions.router, dependencies=SELLER_ONLY)
 api_router.include_router(promotions.admin_router)
 # V6 (spec §6.4).
 api_router.include_router(social.creator_router, dependencies=CREATOR_ONLY)
+api_router.include_router(social_accounts.router, dependencies=CREATOR_ONLY)
 api_router.include_router(social_tiktok.router, dependencies=CREATOR_ONLY)
 api_router.include_router(social.admin_router)
 api_router.include_router(channel_profile.creator_router, dependencies=CREATOR_ONLY)
