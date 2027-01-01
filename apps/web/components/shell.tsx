@@ -33,7 +33,8 @@ import { navPath, personaLinks } from '@/lib/personas';
 import { parentOf, sectionTabsOf } from '@/lib/section-nav';
 import { useNavCounts, type NavCounts } from '@/lib/seller-counts';
 import { readPref, useMediaQuery, usePersistedFlag, writePref } from '@/lib/prefs';
-import { ShopWords, useSession } from '@/lib/session';
+import { useSession } from '@/lib/session';
+import { ShopWords } from '@/lib/shop-words';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
 

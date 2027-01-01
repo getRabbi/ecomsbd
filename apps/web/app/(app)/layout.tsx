@@ -8,6 +8,7 @@ import { Toaster } from '@/components/glass/toast';
 import { LogoLoader } from '@/components/Loader';
 import { RealtimeBridge } from '@/components/RealtimeBridge';
 import { ShopGate } from '@/components/ShopSetup';
+import { translate } from '@/lib/i18n';
 import { SessionProvider, useSession } from '@/lib/session';
 import { ShopProvider, useShop } from '@/lib/shop';
 
@@ -26,7 +27,7 @@ import { ShopProvider, useShop } from '@/lib/shop';
  */
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <SessionProvider>
+    <SessionProvider say={translate}>
       <AppFrame>{children}</AppFrame>
     </SessionProvider>
   );

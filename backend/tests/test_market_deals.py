@@ -898,6 +898,7 @@ async def test_click_flood_is_flagged(client: AsyncClient, settings, monkeypatch
 
 async def test_storefront_lists_live_deals_with_their_order_link(client: AsyncClient) -> None:
     from app.market.projections import sync_creator
+    from app.site import config as site_config
 
     shop = await _seller(client)
     listing = await _live(client, shop)
@@ -908,6 +909,12 @@ async def test_storefront_lists_live_deals_with_their_order_link(client: AsyncCl
 
         await sync_listing(db, uuid.UUID(listing["id"]))
         await sync_creator(db, uuid.UUID(str(creator["tenant_id"])))
+        # One open deal is enough for the site's link; a closed market has none.
+        assert (await site_config._counts(db, True))[1] is True
+        assert await site_config._counts(db, False) == (
+            {"live_deals": None, "creators": None},
+            False,
+        )
     page = await client.get(f"/v1/public/market/creators/{creator['handle']}")
     assert page.status_code == 200, page.text
     items = page.json()["items"]

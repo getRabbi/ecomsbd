@@ -64,9 +64,9 @@ export function initialShopValues(shop: ShopDetails | null): ShopFormValues {
   };
 }
 
-/** A Bangladeshi mobile number in any of the forms sellers type. */
+/** A Bangladeshi mobile number in any of the forms sellers type, Bangla digits too. */
 export function looksLikeBdMobile(value: string): boolean {
-  const compact = value.replace(/[\s\-().]/g, '');
+  const compact = value.replace(/[\s\-().]/g, '').replace(/[০-৯]/g, (digit) => String('০১২৩৪৫৬৭৮৯'.indexOf(digit)));
   return /^(?:\+?88)?01[3-9]\d{8}$/.test(compact);
 }
 

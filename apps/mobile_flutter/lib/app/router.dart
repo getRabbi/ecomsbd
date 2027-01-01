@@ -8,7 +8,7 @@ import '../features/auth/email_auth_screen.dart';
 import '../features/auth/verification_screen.dart';
 import '../features/auth/otp_verify_screen.dart';
 import '../features/auth/phone_login_screen.dart';
-import '../features/onboarding/shop_setup_screen.dart';
+import '../features/onboarding/first_steps_screen.dart';
 import '../features/shell/main_shell.dart';
 import '../features/splash/splash_screen.dart';
 import '../features/billing/workstation_screen.dart';
@@ -181,12 +181,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             clearError();
             context.go(Routes.forgotPassword);
           },
+          // The rules above send each account on from Home.
+          onDone: () => context.go(Routes.home),
         ),
       ),
       GoRoute(
         path: Routes.verificationPending,
-        builder: (context, state) =>
-            VerificationScreen(onContinue: () => context.go(Routes.login)),
+        builder: (context, state) => VerificationScreen(
+          onContinue: () => context.go(Routes.login),
+          onRegister: () => context.go(Routes.register),
+        ),
       ),
       GoRoute(
         path: Routes.emailLink,
@@ -249,7 +253,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.onboarding,
         builder: (context, state) =>
-            ShopSetupScreen(onComplete: () => context.go(Routes.home)),
+            FirstStepsScreen(onComplete: () => context.go(Routes.home)),
       ),
       GoRoute(
         path: Routes.home,

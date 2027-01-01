@@ -13,26 +13,35 @@ import type { Plan, PlanNext } from './plans.ts';
 
 export type SignupState = 'OPEN' | 'ALLOWLIST' | 'CLOSED';
 export type VerifiedPlatform = 'youtube' | 'facebook' | 'instagram' | 'tiktok';
-/** The Pricing Book's public part (`pricing`): the only numbers the site may show. */
-export interface SitePricing {
+/** The numbers of one version of the Pricing Book that the site prints. */
+export interface SitePrices {
   seller_fee_bps: number;
   creator_fee_bps: number;
   /** Kept from what a creator withdraws from the ecomsbd balance; 0 from an older API. */
   payout_fee_bps: number;
-  vat_bps: number;
   benefits: { metered: boolean; sms_segments: number; auto_calls: number };
   ad_bonus: { sms_per_1000: number; calls_per_1000: number; sms_cap: number; calls_cap: number };
   /** Plans (PLANS_PROMPT.md): Free and the plans on sale, cheapest first; [] from an older API. */
   plans: Plan[];
   /** SMS and call packs on sale: code, kind, units, price. */
   packs: { code: string; kind: 'SMS' | 'CALLS'; name_en: string; name_bn: string; units: number; price_paisa: number }[];
-  /** The version that waits for its day, for the "From {date}" banner. */
-  next: PlanNext | null;
+}
+
+/** The Pricing Book's public part (`pricing`): the only numbers the site may show. */
+export interface SitePricing extends SitePrices {
+  vat_bps: number;
+  /**
+   * The version that waits for its day: the "From {date}" line before it, and the prices of the
+   * page from that moment on (`lib/site-price.ts`), even when the API does not answer.
+   */
+  next: (SitePrices & PlanNext) | null;
 }
 
 /** An offer that runs now and is advertised (`offers`). */
 export interface SiteOffer {
   id: string;
+  /** `WELCOME_DEAL` is the one the homepage names. */
+  type?: string;
   name_en: string;
   name_bn: string;
   rule_en: string;
@@ -45,6 +54,8 @@ export interface SiteConfig {
     /** The public network: /deals, storefronts, /go links. */
     public: boolean;
     creator_signup: SignupState;
+    /** At least one deal is open to take now: only then does a link to the deals show (D5). */
+    open_deals: boolean;
   };
   hire: {
     enabled: boolean;
@@ -161,7 +172,7 @@ export function featureStates(c: Omit<SiteConfig, 'status'>, raw?: unknown): Rec
 }
 
 const OFF_BASE: Omit<SiteConfig, 'status'> = {
-  market: { public: false, creator_signup: 'CLOSED' },
+  market: { public: false, creator_signup: 'CLOSED', open_deals: false },
   hire: { enabled: false, campaigns: false, direct: false, swarm: false, cpm: false, explore: false },
   money: { escrow_live: false, online_payments: false },
   disputes: false,
@@ -203,7 +214,12 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
     : 'CLOSED';
   const hireOn = bool(hire.enabled);
   const base: Omit<SiteConfig, 'status'> = {
-    market: { public: bool(market.public), creator_signup: signup },
+    market: {
+      public: bool(market.public),
+      creator_signup: signup,
+      // An older API says it only through the count, which it withholds below five.
+      open_deals: bool(market.public) && (bool(market.open_deals) || count(counts.live_deals) !== null),
+    },
     hire: {
       enabled: hireOn,
       campaigns: hireOn && bool(hire.campaigns),
@@ -245,15 +261,17 @@ function numbers<K extends string>(value: unknown, keys: readonly K[]): Record<K
   return out;
 }
 
+const BENEFITS = ['sms_segments', 'auto_calls'] as const;
+const BONUS = ['sms_per_1000', 'calls_per_1000', 'sms_cap', 'calls_cap'] as const;
+
 function parsePricing(value: unknown): SitePricing | null {
   const rates = numbers(value, ['seller_fee_bps', 'creator_fee_bps', 'vat_bps'] as const);
   const given = (value ?? {}) as Record<string, Record<string, unknown> | undefined>;
-  const benefits = numbers(given.benefits, ['sms_segments', 'auto_calls'] as const);
-  const bonus = numbers(given.ad_bonus, ['sms_per_1000', 'calls_per_1000', 'sms_cap', 'calls_cap'] as const);
+  const benefits = numbers(given.benefits, BENEFITS);
+  const bonus = numbers(given.ad_bonus, BONUS);
   if (!rates || !benefits || !bonus || Math.max(rates.seller_fee_bps, rates.creator_fee_bps) > 10_000) return null;
   const raw = (value ?? {}) as Record<string, unknown>;
-  const next = raw.next as Record<string, unknown> | null | undefined;
-  return {
+  const now: Omit<SitePricing, 'next'> = {
     ...rates,
     // On its own: an API without it still has a whole price.
     payout_fee_bps: whole(raw.payout_fee_bps) ?? 0,
@@ -261,10 +279,27 @@ function parsePricing(value: unknown): SitePricing | null {
     ad_bonus: bonus,
     plans: parsePlans(raw.plans),
     packs: Array.isArray(raw.packs) ? raw.packs.filter(isPack) : [],
-    next:
-      next && typeof next.effective_from === 'string' && whole(next.seller_fee_bps) !== null
-        ? { effective_from: next.effective_from, seller_fee_bps: next.seller_fee_bps as number, plans: parsePlans(next.plans) }
-        : null,
+  };
+  return { ...now, next: parseNext(raw.next, now) };
+}
+
+/** The version that waits. What an older API does not say about it stays as it is today. */
+function parseNext(value: unknown, now: SitePrices): SitePricing['next'] {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  const fee = whole(raw.seller_fee_bps);
+  if (typeof raw.effective_from !== 'string' || Number.isNaN(Date.parse(raw.effective_from)) || fee === null || fee > 10_000) return null;
+  const benefits = numbers(raw.benefits, BENEFITS) ?? now.benefits;
+  const metered = (raw.benefits as Record<string, unknown> | undefined)?.metered ?? raw.metered ?? now.benefits.metered;
+  return {
+    effective_from: raw.effective_from,
+    seller_fee_bps: fee,
+    creator_fee_bps: whole(raw.creator_fee_bps) ?? now.creator_fee_bps,
+    payout_fee_bps: whole(raw.payout_fee_bps) ?? now.payout_fee_bps,
+    benefits: { sms_segments: benefits.sms_segments, auto_calls: benefits.auto_calls, metered: metered === true },
+    ad_bonus: numbers(raw.ad_bonus, BONUS) ?? now.ad_bonus,
+    plans: parsePlans(raw.plans),
+    packs: Array.isArray(raw.packs) ? raw.packs.filter(isPack) : now.packs,
   };
 }
 
@@ -413,13 +448,20 @@ export function ctaPosition(value: string | null | undefined): CtaPosition | nul
 /** The sign-up links on the workspace origin; the role is preselected there and switchable. */
 export const APP_ORIGIN = 'https://app.ecomsbd.com';
 
-export function signupHref(role: 'seller' | 'creator', next?: string): string {
-  const params = new URLSearchParams({ as: role });
-  if (next) params.set('next', next);
-  return `${APP_ORIGIN}/signup?${params.toString()}`;
+/** The language of the page the link is on: the app opens in the same one (`lib/lang-param.ts`). */
+export type SiteLang = 'en' | 'bn';
+
+/** Any address in the app. Every link from the site to the app is made here, so none forgets the language. */
+export function appHref(path: string, lang: SiteLang, params: Record<string, string> = {}): string {
+  return `${APP_ORIGIN}${path}?${new URLSearchParams({ ...params, lang }).toString()}`;
 }
 
-export const loginHref = `${APP_ORIGIN}/sign-in`;
+/** Without a role the sign-up page asks for it first. */
+export function signupHref(role: 'seller' | 'creator' | null, lang: SiteLang, next?: string): string {
+  return appHref('/signup', lang, { ...(role ? { as: role } : {}), ...(next ? { next } : {}) });
+}
+
+export const loginHref = (lang: SiteLang): string => appHref('/sign-in', lang);
 
 // ------------------------------------------------- creator directory ---
 
@@ -455,14 +497,14 @@ export function directoryQuery(search: Record<string, string | string[] | undefi
 }
 
 /** A creator's sign-up link; an invite (`?ref=`) travels to the Studio (WP-M6.3). */
-export function creatorSignupHref(ref?: string | null): string {
-  return signupHref('creator', studioHref('', ref));
+export function creatorSignupHref(lang: SiteLang, ref?: string | null): string {
+  return signupHref('creator', lang, studioHref('', ref));
 }
 
 /**
  * "Request access" for an EARLY_ACCESS seller feature: sign up (or sign in) as
  * a seller, then Seller Home records the request (`POST /v1/early-access`).
  */
-export function requestAccessHref(feature: FeatureKey): string {
-  return signupHref('seller', `/home?access=${feature}`);
+export function requestAccessHref(feature: FeatureKey, lang: SiteLang): string {
+  return signupHref('seller', lang, `/home?access=${feature}`);
 }

@@ -1,6 +1,7 @@
 import type { IconName } from '../components/icons';
 import type { StringKey } from './i18n';
 import type { WorkspaceKind } from './me';
+import { navPath } from './personas.ts';
 
 /**
  * The menus of the three apps, and the Workstation's tools.
@@ -274,6 +275,14 @@ export function safeNextPath(value: string | null | undefined): string | null {
     return null;
   }
   return value;
+}
+
+/** The menu's name for a path ("Payments"), for "Log in to go back to …"; null for a first page. */
+export function pageName(path: string): StringKey | null {
+  const pathname = navPath(path.split(/[?#]/)[0]!);
+  const items = [...NETWORK_NAV, ...STUDIO_NAV, ...NAV].flatMap((group) => group.items);
+  const href = activeHref(pathname, items.map((item) => item.href));
+  return href === null || ['/home', '/studio', '/dashboard'].includes(href) ? null : items.find((item) => item.href === href)!.labelKey;
 }
 
 /** The section a path belongs to — where a shop switch should land. */

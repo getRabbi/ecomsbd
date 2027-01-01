@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { Suspense, useState, type FormEvent } from 'react';
 
 import { ChipPicker } from '@/components/market/ChipPicker';
-import { StudioOnboarding } from '@/components/market/StudioOnboarding';
+import { SetupCard } from '@/components/setup/SetupCard';
 import { IntroCard } from '@/components/market-v2/IntroCard';
 import { Icon } from '@/components/icons';
 import { useNetworkAccess } from '@/components/network/Access';
@@ -103,10 +103,10 @@ function Profile() {
             {t('mkt.profile.private')}
           </p>
         ) : null}
-        {/* The first questions of a new Studio; Home's setup line leads here. */}
+        {/* Until the four first steps are done: where the creator stopped, and back in. */}
         {data && basics ? (
           <div id="start">
-            <StudioOnboarding key={data.next_step} profile={data} onChanged={() => (profile.reload(), access.reload())} />
+            <SetupCard next={data.next_step} />
           </div>
         ) : null}
         {!data && !profile.error ? <Holding height={520} /> : null}

@@ -96,17 +96,17 @@ void main() {
     await tester.tap(find.text('open menu'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Sign out'),
+      find.text('Log out'),
       300,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.tap(find.text('Sign out'));
+    await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
 
     controller.finish.complete();
     await tester.pumpAndSettle();
 
     expect(find.text('login page'), findsOneWidget);
-    expect(find.text('Sign out'), findsNothing);
+    expect(find.text('Log out'), findsNothing);
   });
 }

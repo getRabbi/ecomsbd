@@ -1241,14 +1241,6 @@ kbd {
   outline-offset: 1px;
 }
 
-/* A one-time code: large, spaced and centred so it is easy to check against the email. */
-.input--code {
-  font-size: 1.375rem;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.35em;
-  text-align: center;
-}
-
 .input--search {
   min-width: 280px;
 }
@@ -1477,23 +1469,6 @@ kbd {
   color: var(--bad);
   font-size: 12px;
   margin: 0 0 10px;
-}
-
-.authdivider {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 16px 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.authdivider::before,
-.authdivider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--stroke);
 }
 
 .row {
@@ -1990,149 +1965,19 @@ fieldset.formgrid {
   font-size: 13px;
 }
 
-/* -------------------------------------------------------------- sign in --- */
-
-.auth {
-  display: grid;
-  grid-template-columns: minmax(380px, 5fr) 7fr;
-  min-height: 100vh;
-  background: var(--surface);
-}
-
-.auth__brand {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 32px;
-  padding: 44px 52px;
-  overflow: hidden;
-  color: #fff;
-  background:
-    radial-gradient(120% 70% at 100% 0%, rgba(255, 69, 0, 0.22), transparent 55%),
-    radial-gradient(90% 60% at 0% 100%, rgba(104, 171, 255, 0.16), transparent 60%),
-    linear-gradient(165deg, #2c5e8d 0%, #12385f 28%, #091d34 64%, #06111f 100%);
-}
-
-.auth__brandtop {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.auth__brandname {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.auth__headline {
-  max-width: 420px;
-  margin: 0 0 22px;
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-
-.auth__points {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 14.5px;
-  color: rgba(255, 255, 255, 0.86);
-}
-
-.auth__points li {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.auth__tick {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  margin-top: 1px;
-  border-radius: 999px;
-  background: rgba(255, 69, 0, 0.22);
-  color: var(--brand-on-dark);
-}
-
-.auth__brandfoot {
-  margin: 0;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.55);
-}
-
-.auth__panel {
-  display: flex;
-  flex-direction: column;
+/* Where the courier picks up, asked at the first parcel. */
+.pickupask {
   min-width: 0;
-  padding: 20px 28px;
-}
-
-.auth__top {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-.auth__mobilebrand {
-  display: none;
-  align-items: center;
-  gap: 8px;
-  margin-right: auto;
-  font-weight: 700;
-}
-
-.auth__form {
-  width: min(400px, 100%);
-  margin: auto;
-  padding: 32px 0;
-}
-
-.auth__title {
-  margin: 0 0 4px;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.auth__subtitle {
-  margin: 0 0 20px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.auth__providers {
-  display: grid;
-  gap: 10px;
-}
-
-.auth__back {
-  margin-top: 16px;
-}
-
-.auth__footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px;
-}
-
-.authtabs {
-  display: inline-flex;
-  gap: 2px;
-  margin-bottom: 22px;
-  padding: 3px;
-  border: 1px solid var(--stroke);
-  border-radius: 10px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius);
   background: var(--surface-2);
+}
+
+.pickupask legend {
+  padding: 0 4px;
+  font-weight: 650;
 }
 
 /* WP-S4: the header's persona switch (Seller | Creator). */
@@ -2211,41 +2056,6 @@ fieldset.formgrid {
   margin: 0;
 }
 
-/* WP-S4: the role picker on sign-up (seller or creator, switchable). */
-.roles {
-  display: grid;
-  gap: 8px;
-  margin: 0 0 16px;
-  padding: 0;
-  border: 0;
-}
-
-.roles__option {
-  display: grid;
-  grid-template-columns: 18px 1fr;
-  gap: 10px;
-  align-items: start;
-  padding: 10px 12px;
-  border: 1px solid var(--stroke-strong);
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-.roles__option:has(input:checked) {
-  border-color: var(--brand);
-  background: var(--brand-soft);
-}
-
-.roles__option input {
-  margin-top: 3px;
-  accent-color: var(--brand);
-}
-
-.roles__option > span {
-  display: grid;
-  gap: 2px;
-}
-
 /* R2 R1: "I sell products" / "I create content" when no role is known. */
 .choicecard {
   display: grid;
@@ -2266,40 +2076,6 @@ fieldset.formgrid {
 .choicecard:focus-visible {
   border-color: var(--brand);
   background: var(--brand-soft);
-}
-
-.authtab {
-  padding: 6px 14px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 650;
-}
-
-.authtab[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow-sm);
-}
-
-@media (max-width: 899px) {
-  .auth {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .auth__brand {
-    display: none;
-  }
-
-  .auth__mobilebrand {
-    display: inline-flex;
-  }
-
-  .auth__panel {
-    padding: 16px;
-  }
 }
 
 /* ------------------------------------------------------ command palette --- */

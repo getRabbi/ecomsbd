@@ -222,10 +222,9 @@ const sellerOpsEn = <String, String>{
   'conn.attentionTitle': 'Needs your attention',
   'conn.setUpOnWeb': 'Set up on web',
   'conn.setUpOnWebNote':
-      'Connecting {provider} needs a sign-in or keys, so it is done in ecomsbd on the web. It shows here once connected.',
+      'Connecting {provider} needs a login or keys, so it is done in ecomsbd on the web. It shows here once connected.',
   'conn.ownerConnects': 'Only the shop owner can connect this.',
-  'conn.reconnectNote':
-      'Sign in again on ecomsbd web to keep orders coming in.',
+  'conn.reconnectNote': 'Log in again on ecomsbd web to keep orders coming in.',
   'conn.approvalPending': 'Awaiting approval',
   'conn.approvalNote':
       'ecomsbd is waiting for {approver} to approve its app. Nothing is wrong with your account, and there is nothing to do yet.',
@@ -537,9 +536,9 @@ const sellerOpsBn = <String, String>{
   'conn.attentionTitle': 'যেগুলো দেখা দরকার',
   'conn.setUpOnWeb': 'ওয়েবে সেটআপ করুন',
   'conn.setUpOnWebNote':
-      '{provider} যুক্ত করতে লগইন বা কী লাগে, তাই এটি ecomsbd ওয়েবে করতে হয়। যুক্ত হলে এখানে দেখাবে।',
+      '{provider} যুক্ত করতে লগ ইন বা কী লাগে, তাই এটি ecomsbd ওয়েবে করতে হয়। যুক্ত হলে এখানে দেখাবে।',
   'conn.ownerConnects': 'শুধু শপের মালিক এটি যুক্ত করতে পারেন।',
-  'conn.reconnectNote': 'অর্ডার আসা চালু রাখতে ecomsbd ওয়েবে আবার লগইন করুন।',
+  'conn.reconnectNote': 'অর্ডার আসা চালু রাখতে ecomsbd ওয়েবে আবার লগ ইন করুন।',
   'conn.approvalPending': 'অনুমোদনের অপেক্ষায়',
   'conn.approvalNote':
       'ecomsbd-এর অ্যাপ অনুমোদনের জন্য {approver}-এর অপেক্ষায় আছে। আপনার অ্যাকাউন্টে কোনো সমস্যা নেই, এখন কিছু করার দরকার নেই।',

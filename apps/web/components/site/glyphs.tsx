@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 const PATHS = {
   arrow: <path d="M5 12h14m-6-6 6 6-6 6" />,
   caret: <path d="m6 9 6 6 6-6" />,
+  next: <path d="m9 6 6 6-6 6" />,
   down: <path d="M12 5v14m-6-6 6 6 6-6" />,
   search: (
     <>

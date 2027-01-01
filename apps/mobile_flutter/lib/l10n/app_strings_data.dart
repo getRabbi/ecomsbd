@@ -47,6 +47,7 @@ import 'hire_growth_strings.dart';
 import 'hire_intel_strings.dart';
 import 'hire_review_strings.dart';
 import 'listings_strings.dart';
+import 'login_strings.dart';
 import 'analytics_strings.dart';
 import 'market_strings.dart';
 import 'network_strings.dart';
@@ -102,6 +103,7 @@ final Map<String, String> banglaStrings = <String, String>{
   ..._commonBn,
   ..._authBn,
   ..._onboardingBn,
+  ...loginBn,
   ..._homeBn,
   ..._ordersBn,
   ..._moneyBn,
@@ -172,6 +174,7 @@ final Map<String, String> englishStrings = <String, String>{
   ..._commonEn,
   ..._authEn,
   ..._onboardingEn,
+  ...loginEn,
   ..._homeEn,
   ..._ordersEn,
   ..._moneyEn,
@@ -203,12 +206,12 @@ const Map<String, String> _commonEn = <String, String>{
   'common.retry': 'Retry',
   'common.cancel': 'Cancel',
   'imp.rowNumber': 'Row {n}',
-  'sec.signOutDevice': 'Sign out {device}?',
+  'sec.signOutDevice': 'Log out {device}?',
   'common.close': 'Close',
   'common.back': 'Back',
   'common.open': 'Open',
   'common.loadMore': 'Load more',
-  'common.signOut': 'Sign out',
+  'common.signOut': 'Log out',
   'common.loading': 'Loading…',
   'common.optional': 'Optional',
   'common.yourShop': 'Your shop',
@@ -303,12 +306,12 @@ const Map<String, String> _commonBn = <String, String>{
   'common.retry': 'আবার',
   'common.cancel': 'বাতিল',
   'imp.rowNumber': 'সারি {n}',
-  'sec.signOutDevice': '{device} থেকে সাইন আউট করবেন?',
+  'sec.signOutDevice': '{device} থেকে লগ আউট করবেন?',
   'common.close': 'বন্ধ করুন',
   'common.back': 'পেছনে',
   'common.open': 'খুলুন',
   'common.loadMore': 'আরও দেখুন',
-  'common.signOut': 'সাইন আউট',
+  'common.signOut': 'লগ আউট',
   'common.loading': 'লোড হচ্ছে…',
   'common.optional': 'ঐচ্ছিক',
   'common.yourShop': 'আপনার শপ',
@@ -401,60 +404,13 @@ const Map<String, String> _commonBn = <String, String>{
 // --------------------------------------------------------------------------- //
 
 const Map<String, String> _authEn = <String, String>{
-  'auth.welcomeBack': 'Welcome back',
-  'auth.createAccount': 'Create account',
-  'auth.forgotPassword': 'Forgot password',
-  'auth.resetPassword': 'Reset password',
-  'auth.checkYourEmail': 'Check your email',
-  'auth.passwordUpdated': 'Password updated',
-  'auth.resetSentBody':
-      'If an account uses this email, you’ll receive a password reset link. '
-      'Open it to choose a new password, then return here to sign in.',
-  'auth.resetDoneBody':
-      'Your password has been reset. Sign in with your new password.',
-  'auth.resetLinkIncomplete':
-      'This reset link is incomplete. Request a new one.',
-  'auth.backToSignIn': 'Back to Sign In',
-  'auth.continueWithGoogle': 'Continue with Google',
-  'auth.continueWithApple': 'Continue with Apple',
-  'auth.orSignInWithEmail': 'or sign in with email',
-  'auth.forgotIntro':
-      'Enter your account email to request a password reset link.',
-  'auth.email': 'Email',
-  'auth.emailInvalid': 'Enter a valid email address.',
-  'auth.password': 'Password',
-  'auth.newPassword': 'New password',
-  'auth.confirmPassword': 'Confirm password',
-  'auth.passwordRule': 'Use 10–200 characters.',
-  'auth.enterPassword': 'Enter your password.',
-  'auth.passwordsMismatch': 'Passwords do not match.',
-  'auth.showPassword': 'Show password',
-  'auth.hidePassword': 'Hide password',
-  'auth.signIn': 'Sign In',
-  'auth.sendResetLink': 'Send reset link',
-  'auth.signInWithPhone': 'Sign in with phone',
+  'auth.signInWithPhone': 'Log in with phone',
 
   'auth.verifyTitle': 'Verify your email',
   'auth.verifiedTitle': 'Email verified',
   'auth.verifiedBody':
       'Your email address is verified. You can continue to ecomsbd.',
   'auth.verifyButton': 'Verify email',
-  'auth.verifyCheckBody':
-      'We sent a verification code to {email}. Enter it below to finish '
-      'creating your account. Check your spam folder too.',
-  'auth.codeLabel': 'Verification code',
-  'auth.codeHelp':
-      'It is in the email from ecomsbd (no-reply@ecomsbd.com). Never share '
-      'this code with anyone.',
-  'auth.verifyCodeButton': 'Verify and continue',
-  'auth.yourEmailAddress': 'your email address',
-  'auth.resendVerification': 'Send a new code',
-  'auth.resendIn': 'Send a new code in {count} seconds',
-  'auth.resentNote':
-      'If verification is still pending, a new code is on its way to your '
-      'inbox.',
-  'auth.continueSetupNote':
-      'You can continue setting up your shop while you verify your email.',
   'auth.continueToShop': 'Continue to shop',
   'auth.chooseShop': 'Choose your shop',
 
@@ -473,57 +429,13 @@ const Map<String, String> _authEn = <String, String>{
 };
 
 const Map<String, String> _authBn = <String, String>{
-  'auth.welcomeBack': 'আবার স্বাগতম',
-  'auth.createAccount': 'অ্যাকাউন্ট তৈরি করুন',
-  'auth.forgotPassword': 'পাসওয়ার্ড ভুলে গেছেন',
-  'auth.resetPassword': 'পাসওয়ার্ড রিসেট করুন',
-  'auth.checkYourEmail': 'ইমেইল দেখুন',
-  'auth.passwordUpdated': 'পাসওয়ার্ড বদলে গেছে',
-  'auth.resetSentBody':
-      'এই ইমেইলে কোনো অ্যাকাউন্ট থাকলে পাসওয়ার্ড রিসেটের লিংক পাবেন। '
-      'লিংকে গিয়ে নতুন পাসওয়ার্ড দিন, তারপর এখানে এসে সাইন ইন করুন।',
-  'auth.resetDoneBody':
-      'আপনার পাসওয়ার্ড রিসেট হয়েছে। নতুন পাসওয়ার্ড দিয়ে সাইন ইন করুন।',
-  'auth.resetLinkIncomplete': 'এই রিসেট লিংকটি পুরো নয়। নতুন একটি লিংক নিন।',
-  'auth.backToSignIn': 'সাইন ইনে ফিরুন',
-  'auth.continueWithGoogle': 'Google দিয়ে চালিয়ে যান',
-  'auth.continueWithApple': 'Apple দিয়ে চালিয়ে যান',
-  'auth.orSignInWithEmail': 'অথবা ইমেইল দিয়ে সাইন ইন করুন',
-  'auth.forgotIntro': 'রিসেট লিংক পেতে আপনার অ্যাকাউন্টের ইমেইল দিন।',
-  'auth.email': 'ইমেইল',
-  'auth.emailInvalid': 'সঠিক ইমেইল দিন।',
-  'auth.password': 'পাসওয়ার্ড',
-  'auth.newPassword': 'নতুন পাসওয়ার্ড',
-  'auth.confirmPassword': 'পাসওয়ার্ড আবার দিন',
-  'auth.passwordRule': '১০–২০০ অক্ষরের মধ্যে দিন।',
-  'auth.enterPassword': 'পাসওয়ার্ড দিন।',
-  'auth.passwordsMismatch': 'দুটি পাসওয়ার্ড মিলছে না।',
-  'auth.showPassword': 'পাসওয়ার্ড দেখান',
-  'auth.hidePassword': 'পাসওয়ার্ড লুকান',
-  'auth.signIn': 'সাইন ইন',
-  'auth.sendResetLink': 'রিসেট লিংক পাঠান',
-  'auth.signInWithPhone': 'ফোন নম্বর দিয়ে সাইন ইন',
+  'auth.signInWithPhone': 'ফোন নম্বর দিয়ে লগ ইন',
 
   'auth.verifyTitle': 'ইমেইল ভেরিফাই করুন',
   'auth.verifiedTitle': 'ইমেইল ভেরিফাই হয়েছে',
   'auth.verifiedBody':
       'আপনার ইমেইল ভেরিফাই হয়েছে। এখন ecomsbd-তে চালিয়ে যেতে পারেন।',
   'auth.verifyButton': 'ইমেইল ভেরিফাই করুন',
-  'auth.verifyCheckBody':
-      '{email}-এ একটি ভেরিফিকেশন কোড পাঠানো হয়েছে। অ্যাকাউন্ট তৈরি শেষ '
-      'করতে কোডটি নিচে দিন। স্প্যাম ফোল্ডারও দেখে নিন।',
-  'auth.codeLabel': 'ভেরিফিকেশন কোড',
-  'auth.codeHelp':
-      'কোডটি ecomsbd-এর ইমেইলে আছে (no-reply@ecomsbd.com)। এই কোড কাউকে '
-      'বলবেন না।',
-  'auth.verifyCodeButton': 'ভেরিফাই করে এগিয়ে যান',
-  'auth.yourEmailAddress': 'আপনার ইমেইল',
-  'auth.resendVerification': 'নতুন কোড পাঠান',
-  'auth.resendIn': '{count} সেকেন্ড পরে নতুন কোড পাঠান',
-  'auth.resentNote':
-      'ভেরিফিকেশন এখনও বাকি থাকলে নতুন কোড আপনার ইনবক্সে যাচ্ছে।',
-  'auth.continueSetupNote':
-      'ইমেইল ভেরিফাই করার ফাঁকেই শপ সেটআপ চালিয়ে যেতে পারেন।',
   'auth.continueToShop': 'শপে চলুন',
   'auth.chooseShop': 'আপনার শপ বেছে নিন',
 
@@ -545,22 +457,6 @@ const Map<String, String> _authBn = <String, String>{
 // --------------------------------------------------------------------------- //
 
 const Map<String, String> _onboardingEn = <String, String>{
-  'onboarding.title': 'Create your shop',
-  'onboarding.subtitle':
-      'The name is enough to get started. You can add the rest later.',
-  'onboarding.shopName': 'Shop name',
-  'onboarding.shopNameRequired': 'Enter your shop name',
-  'onboarding.businessType': 'Business type',
-  'onboarding.pickupAddress': 'Pickup address',
-  'onboarding.district': 'District',
-  'onboarding.area': 'Area',
-  'onboarding.pickupPhone': 'Pickup contact number',
-  'onboarding.createShop': 'Create shop',
-  'onboarding.manualTitle': 'You do not have to add a courier yet',
-  'onboarding.manualBody':
-      'Orders, tracking and payout statements can all be run manually. Add the '
-      'API whenever you are ready.',
-  'onboarding.manualMode': 'Manual mode',
   'onboarding.category.CLOTHING': 'Clothing / fashion',
   'onboarding.category.ELECTRONICS': 'Electronics',
   'onboarding.category.COSMETICS': 'Cosmetics',
@@ -573,22 +469,6 @@ const Map<String, String> _onboardingEn = <String, String>{
 };
 
 const Map<String, String> _onboardingBn = <String, String>{
-  'onboarding.title': 'আপনার শপ তৈরি করুন',
-  'onboarding.subtitle':
-      'শুধু নামটা দিলেই শুরু করা যাবে। বাকি তথ্য পরেও যোগ করতে পারবেন।',
-  'onboarding.shopName': 'শপের নাম',
-  'onboarding.shopNameRequired': 'শপের নাম দিন',
-  'onboarding.businessType': 'ব্যবসার ধরন',
-  'onboarding.pickupAddress': 'পিকআপ ঠিকানা',
-  'onboarding.district': 'জেলা',
-  'onboarding.area': 'এলাকা',
-  'onboarding.pickupPhone': 'পিকআপ যোগাযোগ নম্বর',
-  'onboarding.createShop': 'শপ তৈরি করুন',
-  'onboarding.manualTitle': 'কুরিয়ার এখন যোগ করতে হবে না',
-  'onboarding.manualBody':
-      'অর্ডার, ট্র্যাকিং আর পেআউট স্টেটমেন্ট দিয়ে পুরো হিসাব ম্যানুয়ালি '
-      'চালানো যাবে। API পরে যুক্ত করলেই হবে।',
-  'onboarding.manualMode': 'ম্যানুয়াল মোড',
   'onboarding.category.CLOTHING': 'কাপড় / ফ্যাশন',
   'onboarding.category.ELECTRONICS': 'ইলেকট্রনিকস',
   'onboarding.category.COSMETICS': 'কসমেটিকস',
@@ -1088,10 +968,10 @@ const Map<String, String> _menuEn = <String, String>{
   'team.members': 'Members',
   'team.nameHint': 'So you can tell them apart',
   'team.nameOptional': 'Name (optional)',
-  'team.phoneHint': 'The number they sign in with',
+  'team.phoneHint': 'The number they log in with',
   'team.remove': 'Remove',
   'team.removeBody':
-      'They lose access immediately and are signed out everywhere. Orders they created stay exactly as they are, and you can invite them back later.',
+      'They lose access immediately and are logged out everywhere. Orders they created stay exactly as they are, and you can invite them back later.',
   'team.removeTitle': 'Remove {name}?',
   'team.role': 'Role',
   'team.roleFinance': 'Finance',
@@ -1169,10 +1049,10 @@ const Map<String, String> _menuBn = <String, String>{
   'team.members': 'সদস্য',
   'team.nameHint': 'যাতে চিনতে সুবিধা হয়',
   'team.nameOptional': 'নাম (ইচ্ছা হলে)',
-  'team.phoneHint': 'যে নম্বর দিয়ে তিনি লগইন করবেন',
+  'team.phoneHint': 'যে নম্বর দিয়ে তিনি লগ ইন করবেন',
   'team.remove': 'সরান',
   'team.removeBody':
-      'তিনি সাথে সাথেই অ্যাক্সেস হারাবেন আর সব জায়গা থেকে লগআউট হয়ে যাবেন। তাঁর তৈরি করা অর্ডার যেমন আছে তেমনই থাকবে, আর চাইলে পরে আবার যুক্ত করতে পারবেন।',
+      'তিনি সাথে সাথেই অ্যাক্সেস হারাবেন আর সব জায়গা থেকে লগ আউট হয়ে যাবেন। তাঁর তৈরি করা অর্ডার যেমন আছে তেমনই থাকবে, আর চাইলে পরে আবার যুক্ত করতে পারবেন।',
   'team.removeTitle': '{name}-কে সরাবেন?',
   'team.role': 'দায়িত্ব',
   'team.roleFinance': 'হিসাব',
@@ -1323,7 +1203,7 @@ const Map<String, String> _notifBn = <String, String>{
 
 const Map<String, String> _settingsEn = <String, String>{
   'settings.title': 'Settings',
-  'settings.signedInAs': 'Signed in as {role}',
+  'settings.signedInAs': 'Logged in as {role}',
   'settings.sectionLanguage': 'Language',
   'settings.sectionPlan': 'Plan',
   'settings.sectionCouriers': 'Couriers',
@@ -1336,7 +1216,7 @@ const Map<String, String> _settingsEn = <String, String>{
   'settings.connectSteadfast': 'Connect Steadfast to book from ecomsbd',
   'settings.courierDefault': 'Book, track and reconcile automatically',
   'settings.devices': 'Devices and sessions',
-  'settings.devicesSub': 'See where you are signed in, and sign out',
+  'settings.devicesSub': 'See where you are logged in, and log out',
   'settings.notifications': 'Notifications',
   'settings.notificationsSub': 'What we interrupt you about',
   'settings.privacy': 'Your data and privacy',
@@ -1350,7 +1230,7 @@ const Map<String, String> _settingsEn = <String, String>{
   'settings.checking': 'Checking…',
   'settings.couldNotReadQueue': 'Could not read the queue.',
   'settings.appVersion': 'App version',
-  'settings.signOutTitle': 'Sign out of this device?',
+  'settings.signOutTitle': 'Log out of this device?',
   'settings.signOutBody':
       'Anything waiting to sync will be sent first. You can sign back in with '
       'the same account.',
@@ -1362,7 +1242,7 @@ const Map<String, String> _settingsEn = <String, String>{
 
 const Map<String, String> _settingsBn = <String, String>{
   'settings.title': 'সেটিংস',
-  'settings.signedInAs': '{role} হিসেবে সাইন ইন করা',
+  'settings.signedInAs': '{role} হিসেবে লগ ইন করা',
   'settings.sectionLanguage': 'ভাষা',
   'settings.sectionPlan': 'প্ল্যান',
   'settings.sectionCouriers': 'কুরিয়ার',
@@ -1375,7 +1255,7 @@ const Map<String, String> _settingsBn = <String, String>{
   'settings.connectSteadfast': 'ecomsbd থেকে বুক করতে Steadfast যুক্ত করুন',
   'settings.courierDefault': 'বুকিং, ট্র্যাকিং আর হিসাব মেলানো নিজেই হবে',
   'settings.devices': 'ডিভাইস ও সেশন',
-  'settings.devicesSub': 'কোথায় কোথায় সাইন ইন আছেন দেখুন, সাইন আউট করুন',
+  'settings.devicesSub': 'কোথায় কোথায় লগ ইন আছেন দেখুন, লগ আউট করুন',
   'settings.notifications': 'নোটিফিকেশন',
   'settings.notificationsSub': 'কী কী বিষয়ে আপনাকে জানানো হবে',
   'settings.privacy': 'আপনার তথ্য ও প্রাইভেসি',
@@ -1388,10 +1268,10 @@ const Map<String, String> _settingsBn = <String, String>{
   'settings.checking': 'দেখা হচ্ছে…',
   'settings.couldNotReadQueue': 'অপেক্ষমাণ তালিকা পড়া যায়নি।',
   'settings.appVersion': 'অ্যাপ ভার্সন',
-  'settings.signOutTitle': 'এই ডিভাইস থেকে সাইন আউট করবেন?',
+  'settings.signOutTitle': 'এই ডিভাইস থেকে লগ আউট করবেন?',
   'settings.signOutBody':
       'সিঙ্কের অপেক্ষায় থাকা সবকিছু আগে পাঠিয়ে দেওয়া হবে। একই অ্যাকাউন্ট দিয়ে '
-      'আবার সাইন ইন করতে পারবেন।',
+      'আবার লগ ইন করতে পারবেন।',
   'settings.needsConnection':
       '{what} দেখতে ইন্টারনেট লাগবে। এর কিছুই এই ফোনে সেভ রাখা হয় না, কারণ '
       'পুরোনো তথ্য এখানে ভুল হতে পারে।',
@@ -1456,86 +1336,57 @@ const Map<String, String> _fieldsBn = <String, String>{
 // --------------------------------------------------------------------------- //
 
 const Map<String, String> _authErrEn = <String, String>{
-  'autherr.invalidCredentials':
-      'That email and password do not match. Please try again.',
-  'autherr.offline':
-      'No internet connection. Check your connection and try again.',
   'autherr.timeout':
       'The server is taking too long to respond. Please try again.',
   // Android collapses a dismissal, a rejected OAuth client and a failed
   // Google account reauth into the same code, so this copy names no
   // cause: observed on device as '[16] Account reauth failed' while the
   // OAuth client was correctly registered.
-  'autherr.googleIncomplete':
-      'Google sign-in did not finish. You can try again, or sign in '
-      'with your email.',
-  'autherr.googleCancelled': 'Google sign-in was cancelled. You can try again.',
-  'autherr.appleCancelled': 'Apple sign-in was cancelled. You can try again.',
   'autherr.googleUnavailable':
-      'Google sign-in is unavailable right now. Use email or try again later.',
+      'Google login is unavailable right now. Use email or try again later.',
   'autherr.appleUnavailable':
-      'Apple sign-in is unavailable on this device. Use Google or email.',
-  'autherr.codeInvalid':
-      'That code is wrong or has expired. Check the latest email, or send a new code.',
-  'autherr.emailNotVerified':
-      'Verify your email using the link in your inbox, then sign in.',
+      'Apple login is unavailable on this device. Use Google or email.',
   'autherr.emailAlreadyRegistered':
-      'An account already uses this email. Sign in or reset your password.',
+      'An account already uses this email. Log in or reset your password.',
   'autherr.identityLinkRefused':
-      'This sign-in method belongs to another account. Use your original '
-      'sign-in method.',
+      'This login method belongs to another account. Use your original '
+      'login method.',
   'autherr.linkExpired':
-      'This link or sign-in has expired. Request a new link or sign in again.',
+      'This link or login has expired. Request a new link or log in again.',
   'autherr.rateLimited':
       'Too many attempts. Please wait a while before trying again.',
   'autherr.validation':
       'Check your email and password. Use 10–200 characters and avoid common '
       'passwords.',
   'autherr.methodUnavailable':
-      'This sign-in method is unavailable right now. Please try another '
+      'This login method is unavailable right now. Please try another '
       'method.',
-  'autherr.forbidden': 'This account cannot sign in. Contact support for help.',
-  'autherr.generic': 'Sign-in could not be completed. Please try again.',
+  'autherr.forbidden': 'This account cannot log in. Contact support for help.',
   'autherr.diagnostic': 'Error code: {code}',
 };
 
 const Map<String, String> _authErrBn = <String, String>{
-  'autherr.invalidCredentials':
-      'এই ইমেইল আর পাসওয়ার্ড মিলছে না। আবার চেষ্টা করুন।',
-  'autherr.offline': 'ইন্টারনেট সংযোগ নেই। সংযোগ দেখে আবার চেষ্টা করুন।',
   'autherr.timeout': 'সার্ভার সাড়া দিতে দেরি করছে। একটু পরে আবার চেষ্টা করুন।',
-  'autherr.googleIncomplete':
-      'Google সাইন ইন শেষ হয়নি। আবার চেষ্টা করতে পারেন, বা ইমেইল দিয়ে '
-      'সাইন ইন করুন।',
-  'autherr.googleCancelled':
-      'Google সাইন ইন বাতিল হয়েছে। আবার চেষ্টা করতে পারেন।',
-  'autherr.appleCancelled':
-      'Apple সাইন ইন বাতিল হয়েছে। আবার চেষ্টা করতে পারেন।',
   'autherr.googleUnavailable':
-      'Google সাইন ইন এখন কাজ করছে না। ইমেইল দিয়ে করুন বা পরে চেষ্টা করুন।',
+      'Google লগ ইন এখন কাজ করছে না। ইমেইল দিয়ে করুন বা পরে চেষ্টা করুন।',
   'autherr.appleUnavailable':
-      'এই ফোনে Apple সাইন ইন কাজ করবে না। Google বা ইমেইল ব্যবহার করুন।',
-  'autherr.codeInvalid':
-      'কোডটি ভুল বা মেয়াদ শেষ। সর্বশেষ ইমেইলটি দেখুন, অথবা নতুন কোড পাঠান।',
-  'autherr.emailNotVerified':
-      'ইনবক্সের লিংক দিয়ে ইমেইল ভেরিফাই করে তারপর সাইন ইন করুন।',
+      'এই ফোনে Apple লগ ইন কাজ করবে না। Google বা ইমেইল ব্যবহার করুন।',
   'autherr.emailAlreadyRegistered':
-      'এই ইমেইলে একটি অ্যাকাউন্ট আছে। সাইন ইন করুন বা পাসওয়ার্ড রিসেট করুন।',
+      'এই ইমেইলে একটি অ্যাকাউন্ট আছে। লগ ইন করুন বা পাসওয়ার্ড রিসেট করুন।',
   'autherr.identityLinkRefused':
-      'এই সাইন ইন পদ্ধতি অন্য একটি অ্যাকাউন্টের। আগে যেভাবে সাইন ইন করতেন '
+      'এই লগ ইন পদ্ধতি অন্য একটি অ্যাকাউন্টের। আগে যেভাবে লগ ইন করতেন '
       'সেভাবেই করুন।',
   'autherr.linkExpired':
-      'এই লিংক বা সাইন ইনের সময় শেষ। নতুন লিংক নিন বা আবার সাইন ইন করুন।',
+      'এই লিংক বা লগ ইনের সময় শেষ। নতুন লিংক নিন বা আবার লগ ইন করুন।',
   'autherr.rateLimited':
       'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।',
   'autherr.validation':
       'ইমেইল আর পাসওয়ার্ড দেখে নিন। ১০–২০০ অক্ষর দিন, খুব সহজ পাসওয়ার্ড '
       'এড়িয়ে চলুন।',
   'autherr.methodUnavailable':
-      'এই সাইন ইন পদ্ধতি এখন কাজ করছে না। অন্য পদ্ধতি ব্যবহার করুন।',
+      'এই লগ ইন পদ্ধতি এখন কাজ করছে না। অন্য পদ্ধতি ব্যবহার করুন।',
   'autherr.forbidden':
-      'এই অ্যাকাউন্ট দিয়ে সাইন ইন করা যাবে না। সাপোর্টে যোগাযোগ করুন।',
-  'autherr.generic': 'সাইন ইন সম্পূর্ণ করা যায়নি। আবার চেষ্টা করুন।',
+      'এই অ্যাকাউন্ট দিয়ে লগ ইন করা যাবে না। সাপোর্টে যোগাযোগ করুন।',
   'autherr.diagnostic': 'ত্রুটির কোড: {code}',
 };
 
@@ -1620,19 +1471,19 @@ const Map<String, String> _secEn = <String, String>{
   'am.perUnit': 'Per unit of one product',
   'as.devices': 'Devices',
   'as.devicesBody':
-      'Every phone or tablet signed in to this shop. Signing one out takes effect immediately.',
-  'as.othersSignedOut': 'Every other device has been signed out.',
+      'Every phone or tablet logged in to this shop. Signing one out takes effect immediately.',
+  'as.othersSignedOut': 'Every other device has been logged out.',
   'as.receivesNotifications': 'Receives notifications',
   'as.lastUsed': 'Last used {when}',
   'as.signOutOneBody':
-      'That device will be signed out straight away and will stop receiving notifications. Anything it had not synced yet stays on it until someone signs in again.',
-  'as.signOutOthers': 'Sign out every other device',
+      'That device will be logged out straight away and will stop receiving notifications. Anything it had not synced yet stays on it until someone logs in again.',
+  'as.signOutOthers': 'Log out every other device',
   'as.signOutOthersBody':
-      'This phone stays signed in. Every other device will need to sign in again with your number.',
-  'as.signOutOthersTitle': 'Sign out every other device?',
+      'This phone stays logged in. Every other device will need to log in again with your number.',
+  'as.signOutOthersTitle': 'Log out every other device?',
   'as.signThemOut': 'Sign them out',
-  'as.signedOut': 'Signed out',
-  'as.signedOutDone': 'That device has been signed out.',
+  'as.signedOut': 'Logged out',
+  'as.signedOutDone': 'That device has been logged out.',
   'as.signingOut': 'Signing out…',
   'as.thisDevice': 'This device',
   'book.body':
@@ -1905,7 +1756,7 @@ const Map<String, String> _secEn = <String, String>{
   'common.save': 'Save',
   'common.saving': 'Saving…',
   'common.show': 'Show number',
-  'common.signOut': 'Sign out',
+  'common.signOut': 'Log out',
   'common.star': 'Star',
   'common.starred': 'Starred',
   'common.today': 'Today',
@@ -2431,20 +2282,20 @@ const Map<String, String> _secBn = <String, String>{
   'am.perUnit': 'একটি প্রোডাক্টের প্রতি পিসে',
   'as.devices': 'ডিভাইস',
   'as.devicesBody':
-      'এই শপে সাইন ইন করা প্রতিটি ফোন বা ট্যাব। কোনোটিকে সাইন আউট করলে সাথে সাথেই কাজ করে।',
-  'as.othersSignedOut': 'বাকি সব ডিভাইস সাইন আউট হয়ে গেছে।',
+      'এই শপে লগ ইন করা প্রতিটি ফোন বা ট্যাব। কোনোটিকে লগ আউট করলে সাথে সাথেই কাজ করে।',
+  'as.othersSignedOut': 'বাকি সব ডিভাইস লগ আউট হয়ে গেছে।',
   'as.receivesNotifications': 'নোটিফিকেশন পায়',
   'as.lastUsed': 'শেষ ব্যবহার {when}',
   'as.signOutOneBody':
-      'ওই ডিভাইসটি সাথে সাথে সাইন আউট হয়ে যাবে আর নোটিফিকেশন পাওয়া বন্ধ হবে। যা সিঙ্ক হয়নি সেটি কেউ আবার সাইন ইন না করা পর্যন্ত ওই ফোনেই থাকবে।',
-  'as.signOutOthers': 'বাকি সব ডিভাইস সাইন আউট করুন',
+      'ওই ডিভাইসটি সাথে সাথে লগ আউট হয়ে যাবে আর নোটিফিকেশন পাওয়া বন্ধ হবে। যা সিঙ্ক হয়নি সেটি কেউ আবার লগ ইন না করা পর্যন্ত ওই ফোনেই থাকবে।',
+  'as.signOutOthers': 'বাকি সব ডিভাইস লগ আউট করুন',
   'as.signOutOthersBody':
-      'এই ফোনটি সাইন ইন থাকবে। বাকি প্রতিটি ডিভাইসে আপনার নম্বর দিয়ে আবার সাইন ইন করতে হবে।',
-  'as.signOutOthersTitle': 'বাকি সব ডিভাইস সাইন আউট করবেন?',
-  'as.signThemOut': 'সাইন আউট করুন',
-  'as.signedOut': 'সাইন আউট করা',
-  'as.signedOutDone': 'ওই ডিভাইসটি সাইন আউট হয়ে গেছে।',
-  'as.signingOut': 'সাইন আউট হচ্ছে…',
+      'এই ফোনটি লগ ইন থাকবে। বাকি প্রতিটি ডিভাইসে আপনার নম্বর দিয়ে আবার লগ ইন করতে হবে।',
+  'as.signOutOthersTitle': 'বাকি সব ডিভাইস লগ আউট করবেন?',
+  'as.signThemOut': 'লগ আউট করুন',
+  'as.signedOut': 'লগ আউট করা',
+  'as.signedOutDone': 'ওই ডিভাইসটি লগ আউট হয়ে গেছে।',
+  'as.signingOut': 'লগ আউট হচ্ছে…',
   'as.thisDevice': 'এই ডিভাইস',
   'book.body':
       '{provider} যা যা পাবে একবার দেখে নিন। বুক হয়ে গেলে পার্সেল স্টক থেকে বাদ যাবে আর COD আসার তালিকায় যুক্ত হবে।',
@@ -2713,7 +2564,7 @@ const Map<String, String> _secBn = <String, String>{
   'common.save': 'সেভ করুন',
   'common.saving': 'সেভ হচ্ছে…',
   'common.show': 'নম্বর দেখুন',
-  'common.signOut': 'সাইন আউট',
+  'common.signOut': 'লগ আউট',
   'common.star': 'স্টার দিন',
   'common.starred': 'স্টার দেওয়া',
   'common.today': 'আজ',

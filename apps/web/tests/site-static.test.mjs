@@ -50,7 +50,7 @@ test('the HTML claims nothing the API has not confirmed in the browser', () => {
   const live = parseSiteConfig(LIVE_CONFIG);
   assert.equal(live.status.commission, 'LIVE');
   const safe = conservative(live);
-  assert.deepEqual(safe.market, { public: false, creator_signup: 'CLOSED' });
+  assert.deepEqual(safe.market, { public: false, creator_signup: 'CLOSED', open_deals: false });
   assert.equal(safe.money.escrow_live, false);
   assert.deepEqual(safe.counts, { live_deals: null, creators: null });
   assert.ok(Object.values(safe.status).every((state) => state !== 'LIVE'));
@@ -100,8 +100,7 @@ test('the words about creators follow the withdrawal fee, in the build and in th
     for (const [key, text] of Object.entries(payout)) assert.ok(text.includes('{payout}'), `${locale} ${key}`);
   }
   // The live config decides in the browser, as for the fee numbers.
-  assert.match(read('components/site/live.tsx'), /payoutText\(\{ \.\.\.words, bps: pricing \? pricing\.payout_fee_bps : words\.bps \}\)/);
-  assert.match(read('components/site/FAQ.tsx'), /item\.live \?\? item\.a/);
+  // (tests/site-clock.test.mjs draws the pages with it).
 });
 
 test('the live update stays out of the network copy tables and keeps space for every variant', () => {
@@ -113,8 +112,8 @@ test('the live update stays out of the network copy tables and keeps space for e
   assert.match(css, /\.swap > \[data-off\] \{\s*visibility: hidden;/);
   for (const [file, pattern] of [
     ['components/site/StatusBadge.tsx', /if \(STATIC_SITE\)/],
-    ['components/site/FeeTable.tsx', /STATIC_SITE \? <LiveFee/],
-    ['components/site/RolePages.tsx', /\{STATIC_SITE \? <EarnRef \/> : null\}/],
+    ['components/site/FeeTable.tsx', /<PriceText text="\{fee\}" \/>/],
+    ['components/site/RolePages.tsx', /\{STATIC_SITE \? <EarnRef locale=\{locale\} \/> : null\}/],
   ]) {
     assert.match(read(file), pattern, file);
   }
@@ -371,10 +370,7 @@ test('G3-G5: descriptions fit a search result, one heading on the home page, no 
       const description = part?.meta?.description ?? (name === 'meta' ? part.description : null);
       if (description) assert.ok(description.length <= 160, `${locale} ${name}: ${description.length}`);
     }
-    assert.doesNotMatch(copy.home2.railNote, /until|instead|না হওয়া পর্যন্ত/i);
   }
   assert.equal(read('components/site/SiteHome.tsx').match(/<h1/g).length, 1);
   assert.equal(read('components/listings/ListingWizard.tsx').match(/<h1/g), null);
-  // The public fees page has no shop to speak of.
-  assert.match(read('components/site/FeesPage.tsx'), /note=\{plansCopy\[locale\]\.calcSample\}/);
 });

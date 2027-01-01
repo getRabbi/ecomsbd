@@ -93,7 +93,7 @@ const en = {
   },
   cta: {
     start: 'Start free',
-    signIn: 'Sign in',
+    signIn: 'Log in',
     openApp: 'Open web app',
     openDashboard: 'Open dashboard',
   },
@@ -107,7 +107,7 @@ const en = {
     titleAccent: 'from one place.',
     lead: 'Orders, customers, courier delivery, COD payments, inventory and profit — managed together for Bangladesh’s online sellers.',
     points: ['Free during launch', 'No card needed', 'Browser + Android app'],
-    hint: 'New here? Choose “Create account” on the sign-in page, or continue with Google (or Apple, on the web).',
+    hint: 'New here? Choose “Create account” on the login page, or continue with Google (or Apple, on the web).',
     caption: 'Sample shop with illustrative figures.',
   },
   heroUi: {
@@ -308,7 +308,7 @@ const en = {
   },
   together: {
     title: 'One shop. Two screens. The same numbers.',
-    lead: 'Sign in with the same account on the web and on Android. Both work on the same shop and the same ecomsbd data, so there is nothing to sync and no second account.',
+    lead: 'Log in with the same account on the web and on Android. Both work on the same shop and the same ecomsbd data, so there is nothing to sync and no second account.',
     cols: [
       { title: 'Desktop', body: 'Deep work and complete operations: bulk booking, reconciliation, inventory, reports and team settings.' },
       { title: 'Mobile', body: 'Alerts and quick operations when you are away from the desk.' },
@@ -412,7 +412,7 @@ const en = {
       { title: 'Role-based team access', body: 'Invite staff and choose what each role can see and do, money figures included.' },
       { title: 'Shop-separated data', body: 'Each shop’s orders, customers and money records are kept apart from every other shop.' },
       { title: 'Audited sensitive actions', body: 'Important changes are recorded with who made them and when.' },
-      { title: 'Secure workspace', body: 'HTTPS throughout and signed-in access with email or Google, and Apple on the web.' },
+      { title: 'Secure workspace', body: 'HTTPS throughout and logged-in access with email or Google, and Apple on the web.' },
       { title: 'Encrypted credentials', body: 'Courier and connected-service credentials are encrypted and only shown back masked.' },
     ],
     link: 'Read the Privacy Policy',
@@ -520,7 +520,7 @@ const bn: SiteCopy = {
   },
   cta: {
     start: 'বিনামূল্যে শুরু করুন',
-    signIn: 'সাইন ইন',
+    signIn: 'লগ ইন',
     openApp: 'ওয়েব অ্যাপ খুলুন',
     openDashboard: 'ড্যাশবোর্ড খুলুন',
   },
@@ -534,7 +534,7 @@ const bn: SiteCopy = {
     titleAccent: 'এক জায়গা থেকে।',
     lead: 'অর্ডার, কাস্টমার, কুরিয়ার ডেলিভারি, COD পেমেন্ট, স্টক আর লাভ — বাংলাদেশের অনলাইন সেলারদের জন্য সব একসাথে।',
     points: ['লঞ্চের সময় বিনামূল্যে', 'কার্ড লাগবে না', 'ব্রাউজার + Android অ্যাপ'],
-    hint: 'নতুন? সাইন-ইন পাতায় “অ্যাকাউন্ট তৈরি করুন” বেছে নিন, অথবা Google দিয়ে (ওয়েবে Apple দিয়েও) চালিয়ে যান।',
+    hint: 'নতুন? লগ ইন পাতায় “অ্যাকাউন্ট তৈরি করুন” বেছে নিন, অথবা Google দিয়ে (ওয়েবে Apple দিয়েও) চালিয়ে যান।',
     caption: 'নমুনা দোকান, উদাহরণের জন্য দেওয়া সংখ্যা।',
   },
   heroUi: {
@@ -735,7 +735,7 @@ const bn: SiteCopy = {
   },
   together: {
     title: 'এক দোকান। দুই স্ক্রিন। একই সংখ্যা।',
-    lead: 'ওয়েব আর Android-এ একই অ্যাকাউন্টে সাইন ইন করুন। দুটোই একই দোকান আর একই ecomsbd ডেটায় কাজ করে — সিঙ্ক করার কিছু নেই, দ্বিতীয় অ্যাকাউন্টও লাগে না।',
+    lead: 'ওয়েব আর Android-এ একই অ্যাকাউন্টে লগ ইন করুন। দুটোই একই দোকান আর একই ecomsbd ডেটায় কাজ করে — সিঙ্ক করার কিছু নেই, দ্বিতীয় অ্যাকাউন্টও লাগে না।',
     cols: [
       { title: 'ডেস্কটপ', body: 'গভীর কাজ ও পূর্ণ পরিচালনা: বাল্ক বুকিং, মিলিয়ে দেখা, স্টক, রিপোর্ট আর টিম সেটিংস।' },
       { title: 'মোবাইল', body: 'ডেস্ক থেকে দূরে থাকলে সতর্কতা আর দ্রুত কাজ।' },
@@ -839,7 +839,7 @@ const bn: SiteCopy = {
       { title: 'রোল অনুযায়ী টিমের অ্যাক্সেস', body: 'স্টাফ যুক্ত করুন, প্রতিটি রোল কী দেখবে ও করবে ঠিক করুন — টাকার সংখ্যাসহ।' },
       { title: 'দোকান-ভিত্তিক আলাদা তথ্য', body: 'প্রতিটি দোকানের অর্ডার, কাস্টমার আর টাকার হিসাব অন্য সব দোকান থেকে আলাদা।' },
       { title: 'সংবেদনশীল কাজের রেকর্ড', body: 'গুরুত্বপূর্ণ পরিবর্তন কে করেছেন আর কখন — রেকর্ড থাকে।' },
-      { title: 'নিরাপদ ওয়ার্কস্পেস', body: 'সব জায়গায় HTTPS, আর ইমেইল বা Google দিয়ে সাইন-ইন করা অ্যাক্সেস (ওয়েবে Apple দিয়েও)।' },
+      { title: 'নিরাপদ ওয়ার্কস্পেস', body: 'সব জায়গায় HTTPS, আর ইমেইল বা Google দিয়ে লগ ইন করা অ্যাক্সেস (ওয়েবে Apple দিয়েও)।' },
       { title: 'এনক্রিপ্ট করা ক্রেডেনশিয়াল', body: 'কুরিয়ার ও যুক্ত সার্ভিসের ক্রেডেনশিয়াল এনক্রিপ্ট করা, আর শুধু আংশিক লুকানো অবস্থায় দেখানো হয়।' },
     ],
     link: 'গোপনীয়তা নীতি পড়ুন',

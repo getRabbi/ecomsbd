@@ -167,8 +167,8 @@ test('Seller Home and the Workstation home are wired to the API, with no mode re
   const dashboard = await read('../app/(app)/(workstation)/dashboard/page.tsx');
   assert.doesNotMatch(dashboard, /router\.replace\('\/home'\)/);
   const gate = await read('../components/ShopSetup.tsx');
-  // R1: the chooser handles no role; the shop form only ever shows to a seller, trimmed.
-  assert.match(gate, /<ShopForm mode="create" shop=\{null\} trimmed onDone/);
+  // R1: the chooser handles no role; the two shop questions only ever show to a seller.
+  assert.match(gate, /if \(role === 'SELLER'\) return <ShopSetupPage shop=\{null\}/);
 });
 
 test('the first screen is one read; the lower cards wait and a phone never asks for them', async () => {

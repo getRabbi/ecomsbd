@@ -147,7 +147,7 @@ async def _call(request: Request, path: str, query: str) -> tuple[int, Any]:
 def _require_bearer(request: Request) -> None:
     # Each part authenticates for itself; this only refuses an anonymous fan-out.
     if not request.headers.get("authorization", "").lower().startswith("bearer "):
-        raise AuthenticationError("Please sign in again.")
+        raise AuthenticationError("Please log in again.")
 
 
 #: One less than the API's database connections: a page never takes them all.

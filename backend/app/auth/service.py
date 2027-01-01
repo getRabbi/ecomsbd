@@ -266,9 +266,9 @@ class AuthService:
         """
         if not self._settings.phone_otp_login_enabled:
             raise AppError(
-                "Sign-in by SMS code is not available.",
+                "Login by SMS code is not available.",
                 code=ErrorCode.FEATURE_DISABLED,
-                message_bn="এসএমএস কোড দিয়ে লগইন এখন বন্ধ আছে।",
+                message_bn="এসএমএস কোড দিয়ে লগ ইন এখন বন্ধ আছে।",
             )
 
     async def request_otp(
@@ -933,7 +933,7 @@ class AuthService:
         the form. The flows that do not need to say — forgot-password and
         resend-verification — do not.
         """
-        self._require_auth_method(self._settings.email_password_auth_enabled, "Email sign-in")
+        self._require_auth_method(self._settings.email_password_auth_enabled, "Email login")
         normalized = self._require_email(email)
         validated = validate_password(password)
         ip_hash = self._hasher.ip_hash(client_ip)
@@ -943,7 +943,7 @@ class AuthService:
         existing = await self._find_identity(AuthProvider.PASSWORD, normalized)
         if existing is not None:
             raise AppError(
-                "An account already exists for this email. Sign in instead.",
+                "An account already exists for this email. Log in instead.",
                 code=ErrorCode.EMAIL_ALREADY_REGISTERED,
             )
 
@@ -995,8 +995,8 @@ class AuthService:
         device: DeviceInfo,
         client_ip: str | None,
     ) -> SignInResult:
-        """Sign in with an email and a password."""
-        self._require_auth_method(self._settings.email_password_auth_enabled, "Email sign-in")
+        """Log in with an email and a password."""
+        self._require_auth_method(self._settings.email_password_auth_enabled, "Email login")
         normalized = normalize_email(email)
         ip_hash = self._hasher.ip_hash(client_ip)
 
@@ -1067,7 +1067,7 @@ class AuthService:
             if provider is AuthProvider.GOOGLE
             else self._settings.apple_auth_enabled
         )
-        self._require_auth_method(enabled, f"{provider.title()} sign-in")
+        self._require_auth_method(enabled, f"{provider.title()} login")
 
         ip_hash = self._hasher.ip_hash(client_ip)
         asserted = await verifier.verify(id_token)
@@ -1413,7 +1413,7 @@ class AuthService:
             raise AppError(
                 f"{label} is not available.",
                 code=ErrorCode.FEATURE_DISABLED,
-                message_bn="এই সাইন-ইন পদ্ধতি এখন বন্ধ আছে।",
+                message_bn="এই লগ ইন পদ্ধতি এখন বন্ধ আছে।",
             )
 
     def _require_email(self, raw: str) -> str:

@@ -14,7 +14,9 @@ import {
 import { preconnect } from 'react-dom';
 
 import { config } from './config';
-import { type Locale, translate, type StringKey } from './i18n';
+import type { Locale, StringKey, translate } from './i18n';
+import { rememberKindForSite } from './kind-cookie';
+import { takeLang } from './lang-param';
 import { answersBelongTo } from './last-answers';
 import { getSupabase, signOutHere } from './supabase';
 
@@ -27,7 +29,7 @@ import { getSupabase, signOutHere } from './supabase';
  * someone whose session ended.
  */
 
-interface SessionState {
+export interface SessionState {
   session: Session | null;
   /** `true` until Supabase has restored the session from storage. */
   loading: boolean;
@@ -50,7 +52,7 @@ interface SessionState {
   endedByUser: boolean;
 }
 
-const SessionContext = createContext<SessionState | null>(null);
+export const SessionContext = createContext<SessionState | null>(null);
 
 const LOCALE_KEY = 'ecomsbd.locale';
 
@@ -71,6 +73,27 @@ function readStoredLocale(): Locale {
   return fallbackLocale;
 }
 
+/**
+ * D8: a link from ecomsbd.com says which language its reader uses (`?lang=bn`). Kept before the
+ * first draw, then taken out of the address. Google and Apple come back to an address without
+ * it, and the kept choice is what they find.
+ */
+function keepLinkedLocale(): void {
+  if (typeof window === 'undefined') return;
+  const { lang, search } = takeLang(window.location.search);
+  if (search === window.location.search) return;
+  if (lang) {
+    fallbackLocale = lang;
+    try {
+      window.localStorage.setItem(LOCALE_KEY, lang);
+    } catch {
+      // The in-memory value above holds for this visit.
+    }
+  }
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}${search}${window.location.hash}`);
+}
+keepLinkedLocale();
+
 //: Dispatched by `setLocale`. `storage` only fires in *other* tabs, so without
 //: this the tab that made the change would be the one tab that did not update.
 const LOCALE_EVENT = 'ecomsbd:locale';
@@ -84,7 +107,14 @@ function subscribeToLocale(onChange: () => void): () => void {
   };
 }
 
-export function SessionProvider({ children }: { children: ReactNode }) {
+/** Pages that bring their own words ask `t` for nothing. */
+const wordless: typeof translate = (_locale, key) => key;
+
+/**
+ * `say` is the app's dictionary (`translate`). The layout of the workspace hands it in;
+ * the login pages do not, so nobody loads 200 KB of the app's words to log in.
+ */
+export function SessionProvider({ children, say = wordless }: { children: ReactNode; say?: typeof translate }) {
   // Sent with the page itself: both connections (~0.6 s to the API) open while the scripts load.
   preconnect(new URL(config.supabaseUrl).origin, { crossOrigin: 'anonymous' });
   preconnect(new URL(config.apiBaseUrl).origin, { crossOrigin: 'anonymous' });
@@ -101,6 +131,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(({ data }) => {
       if (active) {
         answersBelongTo(data.session?.user.id ?? null);
+        // Nobody is logged in: the site must not offer "Open my shop" either.
+        if (!data.session) rememberKindForSite(null);
         setSession(data.session);
         setLoading(false);
       }
@@ -118,6 +150,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } else if (event === 'SIGNED_IN') {
         setEndedByUser(false);
       } else if (event === 'SIGNED_OUT') {
+        rememberKindForSite(null);
         setRecovery(false);
       }
     });
@@ -173,31 +206,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       loading,
       locale,
       setLocale,
-      t: (key, vars) => translate(locale, key, vars),
+      t: (key, vars) => say(locale, key, vars),
       signOut,
       recovery,
       endRecovery,
       endedByUser,
     }),
-    [session, loading, locale, setLocale, signOut, recovery, endRecovery, endedByUser],
+    [session, loading, locale, setLocale, say, signOut, recovery, endRecovery, endedByUser],
   );
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
-}
-
-/**
- * The same session in a shop's own words: where a creator reads "deal" or "hire", a shop reads
- * "product" or "job" (`seller-words.ts`). Seller screens bring the words; other pages fetch them.
- */
-export function ShopWords({ on, children }: { on: boolean; children: ReactNode }) {
-  const session = useSession();
-  const [words, setWords] = useState(false);
-  useEffect(() => {
-    if (on) void import('./seller-words-register').then(() => setWords(true), () => undefined);
-  }, [on]);
-  // The words may arrive after the first draw; the page is then written again.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const value = useMemo<SessionState>(() => (on ? { ...session, t: (key, vars) => translate(session.locale, key, vars, true) } : session), [on, session, words]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

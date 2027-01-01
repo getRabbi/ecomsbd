@@ -1,0 +1,489 @@
+/*
+ * The frame of every public page: the menu bar, the phone menu and the footer.
+ * The bar is white and solid everywhere: no blur and no change over a dark band (D6).
+ */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  max-width: 1240px;
+  min-height: calc(var(--header-h) - 1px);
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-right: 18px;
+  color: inherit;
+  font-size: 21px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.brand img {
+  display: block;
+  object-fit: contain;
+}
+
+.nav {
+  display: flex;
+  gap: 2px;
+  margin-right: auto;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.link:hover,
+.link[aria-current='page'],
+.link[data-here] {
+  background: #f1f2f7;
+  color: var(--ink);
+}
+
+.menu {
+  position: relative;
+}
+
+.menu > summary,
+.phone > summary {
+  list-style: none;
+}
+
+.menu > summary::-webkit-details-marker,
+.phone > summary::-webkit-details-marker {
+  display: none;
+}
+
+.caret {
+  transition: transform 0.15s ease;
+}
+
+.menu[open] .caret {
+  transform: rotate(180deg);
+}
+
+.panel {
+  position: absolute;
+  top: 52px;
+  left: 0;
+  display: grid;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 320px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 18px 44px rgba(18, 38, 64, 0.16);
+}
+
+.wide {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 560px;
+}
+
+.item {
+  display: block;
+  padding: 12px 14px;
+  border-radius: 11px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.item:hover {
+  background: var(--band);
+}
+
+.item strong {
+  display: block;
+  font-weight: 600;
+}
+
+.item > span {
+  color: var(--muted);
+  font-size: 14.5px;
+}
+
+.end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.lang {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: #eef0f5;
+}
+
+.lang a {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  color: var(--soft);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.lang a[aria-current] {
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* On an English page this one word was the only Bangla text and pulled the 42 KB Bengali face
+   onto the critical path. The system's own face draws it instead. */
+:global([data-site][lang='en']) .lang a[lang='bn'] {
+  font-family: system-ui, sans-serif;
+}
+
+.start,
+.open,
+.plain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.start {
+  background: var(--brand);
+  color: #fff;
+}
+
+.start:hover {
+  background: var(--brand-hover);
+}
+
+.open {
+  background: var(--navy);
+  color: #fff;
+}
+
+.open:hover {
+  background: #0c1b30;
+}
+
+.plain {
+  border: 1px solid #d8dbe5;
+  background: #fff;
+  color: var(--ink);
+}
+
+/* Who is reading: set on the page from the cookie `eb_kind` before the first paint. */
+.memberSeller,
+.memberCreator,
+:global([data-site][data-member]) .guest {
+  display: none;
+}
+
+:global([data-site][data-member='seller']) .memberSeller,
+:global([data-site][data-member='creator']) .memberCreator {
+  display: flex;
+}
+
+/* ---------------------------------------------------------- phone menu --- */
+
+.phone {
+  display: none;
+}
+
+.toggle {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 46px;
+  height: 46px;
+  border: 1px solid #d8dbe5;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.iconClose,
+.phone[open] .iconMenu {
+  display: none;
+}
+
+.phone[open] .iconClose {
+  display: block;
+}
+
+.sheet {
+  position: fixed;
+  inset: var(--header-h) 0 0;
+  z-index: 49;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  padding: 6px 18px calc(22px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+}
+
+.rows {
+  display: grid;
+}
+
+.rows a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  border-bottom: 1px solid #eceef4;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.rows a > span {
+  padding: 8px 0;
+  line-height: 1.35;
+}
+
+.rows strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.rows strong + span {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.rows a[aria-current] strong {
+  color: var(--brand-ink);
+}
+
+.rows svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.sheetLang {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheetEnd {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.sheetEnd a {
+  min-height: 54px;
+  border-radius: 14px;
+  font-size: 17px;
+}
+
+@media (max-width: 1080px) {
+  .nav,
+  .end > .lang,
+  .end > .start,
+  .end > .open {
+    display: none;
+  }
+
+  /* More words than the design's narrow bar has room for: a tablet keeps the button too. */
+  .phone {
+    display: block;
+  }
+
+  .row {
+    padding: 0 14px;
+  }
+
+  .brand {
+    gap: 9px;
+    margin-right: 0;
+    font-size: 20px;
+  }
+
+  .bar .brand img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .end {
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  .login {
+    color: var(--ink);
+  }
+
+  html:has(.phone[open]) {
+    overflow: hidden;
+  }
+}
+
+/* In `em`, so a visitor with larger text keeps a bar that fits; the menu holds the button too. */
+@media (max-width: 1080px) {
+  :global([data-site][data-member='seller']) .end > .memberSeller,
+  :global([data-site][data-member='creator']) .end > .memberCreator {
+    padding: 0 12px;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 24em) {
+  :global([data-site][data-member='seller']) .end > .memberSeller,
+  :global([data-site][data-member='creator']) .end > .memberCreator {
+    padding: 0 9px;
+  }
+}
+
+@media (max-width: 22.4em) {
+  :global([data-site][data-member='seller']) .end > .memberSeller,
+  :global([data-site][data-member='creator']) .end > .memberCreator {
+    display: none;
+  }
+}
+
+@media (min-width: 560px) and (max-width: 1080px) {
+  .end > .start {
+    display: flex;
+  }
+
+  :global([data-site][data-member]) .end > .start {
+    display: none;
+  }
+}
+
+/* -------------------------------------------------------------- footer --- */
+
+.footer {
+  background: #0f1d31;
+  color: #c9d3e0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.footIn {
+  box-sizing: border-box;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 44px 20px 26px;
+}
+
+.footGrid {
+  display: grid;
+  grid-template-columns: 2fr repeat(4, minmax(0, 1fr));
+  gap: 32px 40px;
+}
+
+.footBrand p {
+  max-width: 300px;
+  margin: 10px 0 0;
+}
+
+.footer .brand {
+  color: #fff;
+}
+
+.footer h2 {
+  margin: 0 0 9px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.footer ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer li a {
+  display: inline-block;
+  padding: 3px 0;
+  color: #dfe6ee;
+  text-decoration: none;
+}
+
+.footer a:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.footEnd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 24px;
+  margin: 34px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid #2c4362;
+  font-size: 15px;
+}
+
+.footPay {
+  display: block;
+  margin-top: 20px;
+}
+
+@media (max-width: 900px) {
+  .footGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 24px;
+  }
+
+  .footBrand {
+    grid-column: 1 / -1;
+  }
+
+  .footer li a {
+    padding: 9px 0;
+  }
+
+  .footer ul {
+    gap: 0;
+  }
+}

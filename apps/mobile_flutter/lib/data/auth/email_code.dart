@@ -7,8 +7,10 @@ import 'package:flutter/services.dart';
 /// tidies what was typed — Bangla digits become ASCII, spaces and dashes go —
 /// so a correct code pasted as "১২৩ ৪৫৬" is not refused for its shape.
 abstract final class EmailCode {
-  /// Supabase's email OTP length is set per project, between 6 and 10.
-  static const int minLength = 6;
+  /// The length set in this project (`docs/email-templates/README.md`).
+  static const int length = 8;
+
+  /// The longest Supabase can be set to: one digit too many is told, not cut off.
   static const int maxLength = 10;
 
   /// Supabase allows one confirmation email per address per minute.
@@ -32,11 +34,8 @@ abstract final class EmailCode {
     return value.length > maxLength ? value.substring(0, maxLength) : value;
   }
 
-  /// Whether [code] has a plausible length to send for checking.
-  static bool isComplete(String code) {
-    final length = normalize(code).length;
-    return length >= minLength && length <= maxLength;
-  }
+  /// Whether [code] has the length of a code; anything else is not sent.
+  static bool isComplete(String code) => normalize(code).length == length;
 }
 
 /// Keeps a code field to [EmailCode.normalize]d digits as the seller types.

@@ -166,9 +166,9 @@ def _invitation(row: PlatformAdmin, panel: str, settings: Settings) -> EmailMess
         text_body=(
             f"{row.label}, you can now open the ecomsbd staff panel ({row.role}).\n\n"
             f"Open it here: {link}\n"
-            f"Sign in with this e-mail address ({row.email}). Please keep the link to yourself.\n\n"
+            f"Log in with this e-mail address ({row.email}). Please keep the link to yourself.\n\n"
             "আপনি এখন ecomsbd স্টাফ প্যানেল খুলতে পারবেন। উপরের লিংকে গিয়ে এই ইমেইল দিয়ে "
-            "সাইন ইন করুন। লিংকটি কাউকে দেবেন না।"
+            "লগ ইন করুন। লিংকটি কাউকে দেবেন না।"
         ),
         reply_to=settings.support_email,
     )

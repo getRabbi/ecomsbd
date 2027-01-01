@@ -1,61 +1,52 @@
 import Link from 'next/link';
 
-import { marketLive, type SiteConfig } from '@/lib/site-config';
-import { siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
+import { sitePath, type SiteLocale } from '@/lib/site-copy';
+import { siteWords } from '@/lib/site-words';
 
-import s from './site.module.css';
+import f from './frame.module.css';
 
-/** WP-S2: the pieces the header, the menu sheet and the footer share. */
+/** The pieces the menu bar, the phone menu and the footer share. */
 
-export function navItems(locale: SiteLocale, config: SiteConfig): { href: string; label: string }[] {
-  const t = siteCopy[locale].nav;
-  return [
-    { href: '/sell', label: t.sellers },
-    { href: '/earn', label: t.creators },
-    { href: '/how-it-works', label: t.howItWorks },
-    { href: '/fees', label: t.fees },
-    ...(marketLive(config)
-      ? [
-          { href: '/deals', label: t.deals },
-          { href: '/explore', label: t.explore },
-        ]
-      : []),
-  ];
+/** Where the menu's lines lead. Each is a place with something to read, never an empty page (D5). */
+export const MENU = {
+  sell: '/sell',
+  workstation: '/sell#business',
+  hire: '/sell#stages',
+  plan: '/fees#calculator',
+  earn: '/earn',
+  verified: '/earn#verified',
+  deals: '/deals',
+  how: '/how-it-works',
+  fees: '/fees',
+} as const;
+
+/** `sitePath` for an address with a `#part`. */
+export function menuHref(key: keyof typeof MENU, locale: SiteLocale): string {
+  const [path, part] = MENU[key].split('#');
+  return `${sitePath(path!, locale)}${part ? `#${part}` : ''}`;
 }
 
-export function Brand({ locale }: { locale: SiteLocale }) {
+export function Brand({ locale, size = 36 }: { locale: SiteLocale; size?: number }) {
   return (
-    <Link prefetch={false} href={sitePath('/', locale)} className={s.brand}>
-      {/* A 96 px PNG shown at 28 px; no image optimiser on this plan. */}
+    <Link prefetch={false} href={sitePath('/', locale)} className={f.brand}>
+      {/* No image optimiser on this plan: a 96 px PNG. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/logo-mark.png" alt="" width={28} height={28} className={s.brandMark} />
+      <img src="/brand/logo-mark.v2.webp" alt="" width={size} height={size} />
       ecomsbd
     </Link>
   );
 }
 
+/** Two links, so the choice works without a script and search finds both languages. */
 export function LangSwitch({ locale, path }: { locale: SiteLocale; path: string }) {
-  const t = siteCopy[locale].nav;
+  const order = locale === 'bn' ? (['bn', 'en'] as const) : (['en', 'bn'] as const);
   return (
-    <span className={s.lang}>
-      <a
-        href={sitePath(path, 'bn')}
-        hrefLang="bn"
-        lang="bn"
-        aria-current={locale === 'bn'}
-        aria-label={locale === 'en' ? t.switchToLabel : undefined}
-      >
-        বাংলা
-      </a>
-      <a
-        href={sitePath(path, 'en')}
-        hrefLang="en"
-        lang="en"
-        aria-current={locale === 'en'}
-        aria-label={locale === 'bn' ? t.switchToLabel : undefined}
-      >
-        EN
-      </a>
+    <span className={f.lang} role="group" aria-label={siteWords[locale].menu.language}>
+      {order.map((lang) => (
+        <a key={lang} href={sitePath(path, lang)} hrefLang={lang} lang={lang} aria-current={lang === locale ? 'true' : undefined}>
+          {lang === 'bn' ? 'বাংলা' : 'EN'}
+        </a>
+      ))}
     </span>
   );
 }

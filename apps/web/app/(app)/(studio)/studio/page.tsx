@@ -61,7 +61,7 @@ export default function StudioPage() {
     <>
       <PageHeader title={t('mkt.studioTitle')} subtitle={t('mkt.studioSubtitle')} />
       <div className="content">
-        <BecomeCreator me={me} onSwitch={(id) => switchShop(id, '/studio')} />
+        <BecomeCreator me={me} onSwitch={switchShop} />
       </div>
     </>
   );
@@ -176,7 +176,7 @@ function BecomeCreator({
   onSwitch,
 }: {
   me: NonNullable<ReturnType<typeof useShop>['me']>;
-  onSwitch: (tenantId: string) => Promise<void>;
+  onSwitch: (tenantId: string, landOn: string) => Promise<void>;
 }) {
   const { t } = useSession();
   const [name, setName] = useState(me.display_name ?? '');
@@ -199,7 +199,7 @@ function BecomeCreator({
       });
       forgetRef(window.localStorage);
       forgetInvite(window.localStorage);
-      await onSwitch(created.tenant_id);
+      await onSwitch(created.tenant_id, '/studio/setup');
     } catch (caught) {
       setError(caught);
     } finally {
@@ -210,7 +210,7 @@ function BecomeCreator({
   if (owned) {
     return (
       <Card title={t('mkt.studio.createTitle')}>
-        <button type="button" className="btn btn--primary" onClick={() => void onSwitch(owned.id)}>
+        <button type="button" className="btn btn--primary" onClick={() => void onSwitch(owned.id, '/studio')}>
           {t('mkt.studio.switch')}
         </button>
       </Card>

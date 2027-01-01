@@ -6,18 +6,18 @@ import '../../l10n/app_strings.dart';
 /// Auth copy is selected by stable codes; raw server/SDK messages stay private.
 String authErrorMessage(BuildContext context, ApiError error) =>
     switch (error.code) {
-      'INVALID_CREDENTIALS' => context.tr('autherr.invalidCredentials'),
-      ApiErrorCode.offline => context.tr('autherr.offline'),
+      'INVALID_CREDENTIALS' => context.tr('login.mismatch'),
+      ApiErrorCode.offline => context.tr('login.offline'),
       ApiErrorCode.timeout => context.tr('autherr.timeout'),
       // Android cannot tell a dismissal from a rejected OAuth registration,
       // so this copy does not claim the seller cancelled anything.
-      'GOOGLE_INCOMPLETE' => context.tr('autherr.googleIncomplete'),
-      'GOOGLE_CANCELLED' => context.tr('autherr.googleCancelled'),
-      'APPLE_CANCELLED' => context.tr('autherr.appleCancelled'),
+      'GOOGLE_INCOMPLETE' ||
+      'GOOGLE_CANCELLED' => context.tr('login.googleStopped'),
+      'APPLE_CANCELLED' => context.tr('login.appleStopped'),
       'GOOGLE_UNAVAILABLE' => context.tr('autherr.googleUnavailable'),
       'APPLE_UNAVAILABLE' => context.tr('autherr.appleUnavailable'),
-      'EMAIL_NOT_VERIFIED' => context.tr('autherr.emailNotVerified'),
-      'CODE_INVALID' => context.tr('autherr.codeInvalid'),
+      'EMAIL_NOT_VERIFIED' => context.tr('code.oneLeft'),
+      'CODE_INVALID' => context.tr('code.wrong'),
       'EMAIL_ALREADY_REGISTERED' => context.tr(
         'autherr.emailAlreadyRegistered',
       ),
@@ -30,7 +30,7 @@ String authErrorMessage(BuildContext context, ApiError error) =>
       ApiErrorCode.featureDisabled || ApiErrorCode.serviceUnavailable =>
         context.tr('autherr.methodUnavailable'),
       ApiErrorCode.forbidden => context.tr('autherr.forbidden'),
-      _ => context.tr('autherr.generic'),
+      _ => context.tr('login.broken'),
     };
 
 /// The code shown under [error] so a tester can say where sign-in failed,

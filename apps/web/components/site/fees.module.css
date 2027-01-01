@@ -1,0 +1,602 @@
+/* /fees (final design: Fees, PhoneFees). Tokens from `site.module.css`. */
+
+.page {
+  padding-bottom: 80px;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.wrap {
+  box-sizing: border-box;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding-inline: 20px;
+}
+
+.block {
+  padding-top: 64px;
+}
+
+.block > h2 {
+  margin-bottom: 18px;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+:global([data-site][lang='bn']) .page h1,
+:global([data-site][lang='bn']) .block > h2 {
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+
+/* ------------------------------------------------------ the question --- */
+
+.head {
+  background: var(--navy);
+  color: #fff;
+}
+
+.head .wrap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 30px 72px;
+  padding-block: 56px;
+}
+
+/* The plans stand half over the dark band. */
+.head[data-pick] .wrap {
+  padding-bottom: 150px;
+}
+
+.head h1 {
+  font-size: 50px;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+:global([data-site][lang='bn']) .head h1 {
+  font-size: 44px;
+}
+
+.head h1 + p {
+  margin-top: 16px;
+  color: #dfe6ee;
+  font-size: 19px;
+  text-wrap: pretty;
+}
+
+.slider {
+  display: grid;
+}
+
+.slider label {
+  color: #c9d3e0;
+}
+
+.slider output,
+.slider strong {
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.slider input {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: #ff8a5c;
+  cursor: pointer;
+}
+
+/* -------------------------------------------------------------- plans --- */
+
+.plans {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  box-sizing: border-box;
+  max-width: 1240px;
+  margin: -110px auto 0;
+  padding-inline: 20px;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 28px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.plan[data-best] {
+  box-shadow: inset 0 0 0 3px var(--brand);
+}
+
+.plan h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.best:empty {
+  display: none;
+}
+
+.best {
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: #e5f5ee;
+  color: #0a6b4b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.price {
+  margin-top: 6px;
+}
+
+.price strong {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.price span {
+  color: var(--muted);
+}
+
+.price span:last-child {
+  display: block;
+}
+
+.cost {
+  margin-block: 18px;
+  padding: 15px 17px;
+  border-radius: 14px;
+  background: var(--band);
+}
+
+.cost span {
+  display: block;
+  color: var(--muted);
+}
+
+.cost strong {
+  display: block;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan ul {
+  margin-bottom: 22px;
+  padding: 0;
+  list-style: none;
+}
+
+.plan li {
+  display: flex;
+  gap: 11px;
+  padding-block: 7px;
+}
+
+.plan svg {
+  flex: none;
+  margin-top: 3px;
+  color: #0a6b4b;
+}
+
+.go,
+.plain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 54px;
+  margin-top: auto;
+  padding: 6px 16px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.go {
+  background: var(--brand);
+  color: #fff;
+}
+
+.go:hover {
+  background: var(--brand-hover);
+}
+
+.plain {
+  border-color: #d8dbe5;
+  background: #fff;
+  color: var(--ink);
+}
+
+.plain:hover {
+  border-color: var(--ink);
+}
+
+.available {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ------------------------------------------------- offers, and more --- */
+
+.offers,
+.more {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.offers > *,
+.more > *,
+.next {
+  padding: 22px 26px;
+  border-radius: 18px;
+  background: #e9f5f0;
+}
+
+.offers > :nth-child(even) {
+  background: #fff1ea;
+}
+
+.offers strong,
+.more strong,
+.next strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.more > * {
+  background: var(--band);
+}
+
+.more > div {
+  grid-column: 1 / -1;
+}
+
+.more dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.more dl > div {
+  display: flex;
+  flex: 1 1 170px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.more dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.next {
+  margin-bottom: 20px;
+  background: #fdf1dc;
+}
+
+/* ------------------------------------------------------------ examples --- */
+
+.examples {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.examples :is(th, td) {
+  padding: 11px 10px;
+  border-bottom: 1px solid #eceef4;
+  font-weight: 400;
+  text-align: right;
+}
+
+.examples thead :is(th, td) {
+  border-color: var(--line);
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.examples :is(th, td):first-child {
+  width: 34%;
+  padding-left: 0;
+  text-align: left;
+}
+
+.examples :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.examples strong {
+  font-weight: 600;
+}
+
+/* ----------------------------------------------------------- questions --- */
+
+.questions {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: 24px 72px;
+}
+
+.questions details {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+
+.questions summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 60px;
+  padding: 0;
+  font-size: 19px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.questions summary::-webkit-details-marker {
+  display: none;
+}
+
+.questions svg {
+  flex: none;
+  color: var(--brand-ink);
+  transition: transform 0.15s ease;
+}
+
+.questions details[open] svg {
+  transform: rotate(45deg);
+}
+
+.questions details > p {
+  max-width: none;
+  padding: 0 36px 20px 0;
+  color: var(--ink-2);
+}
+
+.startBar {
+  display: none;
+}
+
+/* ------------------------------------------------------- tablet, phone --- */
+
+@media (max-width: 960px) {
+  .head .wrap,
+  .plans,
+  .offers,
+  .more,
+  .questions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plans {
+    gap: 12px;
+  }
+
+  /* One plan, one look: its name and price on the left, the month's total on the right. */
+  .plan {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 14px;
+    padding: 18px;
+    border-radius: 18px;
+  }
+
+  .plan h2 {
+    font-size: 21px;
+  }
+
+  .price,
+  .plan ul {
+    grid-column: 1;
+    margin: 0;
+  }
+
+  .price strong {
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .price span:last-child,
+  .cost span:last-child,
+  .plan svg,
+  .plan .go,
+  .plan .plain {
+    display: none;
+  }
+
+  .cost {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    max-width: 150px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    text-align: right;
+  }
+
+  .cost strong {
+    font-size: 24px;
+    line-height: 1.3;
+  }
+
+  .cost span {
+    font-size: 14px;
+  }
+
+  .plan ul {
+    grid-column: 1 / -1;
+    color: var(--soft);
+  }
+
+  .plan li {
+    display: inline;
+    padding: 0;
+  }
+
+  .plan li + li::before {
+    content: ' · ';
+  }
+}
+
+@media (max-width: 700px) {
+  .page {
+    padding-bottom: 0;
+  }
+
+  .wrap,
+  .plans {
+    padding-inline: 18px;
+  }
+
+  .block {
+    padding-top: 40px;
+  }
+
+  .block > h2 {
+    margin-bottom: 12px;
+    font-size: 26px;
+  }
+
+  .head .wrap {
+    gap: 20px;
+    padding-block: 26px 30px;
+  }
+
+  .head[data-pick] .wrap {
+    padding-bottom: 110px;
+  }
+
+  .plans {
+    margin-top: -92px;
+  }
+
+  .head h1,
+  :global([data-site][lang='bn']) .head h1 {
+    font-size: 31px;
+  }
+
+  .head h1 + p {
+    margin-top: 8px;
+    font-size: 17px;
+  }
+
+  .slider output,
+  .slider strong {
+    font-size: 38px;
+  }
+
+  .offers > *,
+  .more > *,
+  .next {
+    padding: 16px 18px;
+  }
+
+  .offers,
+  .more {
+    gap: 12px;
+  }
+
+  /* Each example is a small list of its own: no table to push sideways. */
+  .examples thead {
+    display: none;
+  }
+
+  .examples :is(table, tbody, tr, th, td) {
+    display: block;
+    width: auto;
+  }
+
+  .examples tr {
+    margin-bottom: 12px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+  }
+
+  .examples :is(th, td),
+  .examples :is(th, td):first-child {
+    width: auto;
+    padding: 4px 0;
+    border: 0;
+  }
+
+  .examples tbody th {
+    font-weight: 600;
+  }
+
+  .examples td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .examples td::before {
+    content: attr(data-label);
+    color: var(--soft);
+  }
+
+  .questions summary {
+    font-size: 17px;
+  }
+
+  .startBar {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    display: block;
+    margin-top: 44px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: #fff;
+  }
+
+  .startBar .go {
+    border-radius: 14px;
+    font-weight: 700;
+  }
+}

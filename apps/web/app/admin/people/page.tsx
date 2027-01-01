@@ -55,7 +55,7 @@ export default function PeoplePage() {
 
   return (
     <>
-      <PageHead title="People" hint="They sign in with their e-mail address." />
+      <PageHead title="People" hint="They log in with their e-mail address." />
       {notice ? (
         <p className="card card__body" role="status" data-testid="people-notice">
           {notice}
@@ -132,7 +132,7 @@ export default function PeoplePage() {
                           label="Remove access"
                           least={3}
                           reasonLabel="Reason (audited)"
-                          warn={person.is_me ? 'This is you: you will be signed out of the panel.' : undefined}
+                          warn={person.is_me ? 'This is you: you will be logged out of the panel.' : undefined}
                           testId="person-revoke"
                           run={(reason) => post(person, 'revoke', { reason })}
                         />

@@ -122,7 +122,7 @@ async def authenticate_admin(
         # whatever address the panel's requests arrive from.
         tries.who = "login:" + hasher.token_hash(access.email or access.subject)
     elif settings.admin_access_required:
-        no_login = AuthenticationError("Sign in to the staff panel", code=ErrorCode.UNAUTHENTICATED)
+        no_login = AuthenticationError("Log in to the staff panel", code=ErrorCode.UNAUTHENTICATED)
         if token:
             await tries.turn_away_after_too_many()
             await tries.refuse(no_login, "token_without_login")

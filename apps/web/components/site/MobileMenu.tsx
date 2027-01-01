@@ -1,72 +1,72 @@
 import Link from 'next/link';
 
-import { loginHref, type SiteConfig } from '@/lib/site-config';
-import { siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
+import { loginHref } from '@/lib/site-config';
+import { LEGAL, type SiteLocale } from '@/lib/site-copy';
+import { siteWords } from '@/lib/site-words';
 
-import { creatorCta } from './Door';
 import { Glyph } from './glyphs';
+import { MemberLinks } from './Header';
 import { Disclosure } from './interactive';
-import { CREATOR_SIGNUP, SELLER_SIGNUP } from './links';
-import { LangSwitch } from './nav';
-import s from './site.module.css';
+import { creatorSignup, sellerSignup } from './links';
+import { OpenDeals } from './live';
+import { LangSwitch, MENU, menuHref } from './nav';
+import f from './frame.module.css';
 
 /**
- * WP-S2: the phone and tablet menu — a button that opens a full-height sheet
- * under the header with the page links, both role buttons, language and
- * Log in. A native `<details>` (closes on Escape, an outside tap or a link);
+ * The phone menu: a full page under the bar. A native `<details>` (closes on Escape or a link);
  * the page behind it does not scroll while it is open (CSS `:has`).
  */
-export function MobileMenu({
-  locale,
-  config,
-  path,
-  items,
-}: {
-  locale: SiteLocale;
-  config: SiteConfig;
-  path: string;
-  items: { href: string; label: string }[];
-}) {
-  const t = siteCopy[locale].nav;
+function Row({ href, title, line, here }: { href: string; title: string; line: string; here?: boolean }) {
+  return (
+    <Link prefetch={false} href={href} aria-current={here ? 'page' : undefined}>
+      <span>
+        <strong>{title}</strong>
+        <span>{line}</span>
+      </span>
+      <Glyph name="next" size={20} />
+    </Link>
+  );
+}
+
+export function MobileMenu({ locale, path }: { locale: SiteLocale; path: string }) {
+  const t = siteWords[locale].menu;
   return (
     <Disclosure
-      className={s.mobileNav}
-      summaryClassName={s.mobileToggle}
+      className={f.phone}
+      summaryClassName={f.toggle}
       label={t.menu}
       summary={
         <>
-          <Glyph name="menu" size={22} className={s.iconMenu} />
-          <Glyph name="close" size={22} className={s.iconClose} />
+          <Glyph name="menu" size={22} className={f.iconMenu} />
+          <Glyph name="close" size={22} className={f.iconClose} />
         </>
       }
     >
-      <div className={s.sheet}>
-        <nav className={s.sheetNav} aria-label={t.label}>
-          {items.map((item) => (
-            <Link
-              prefetch={false}
-              key={item.href}
-              href={sitePath(item.href, locale)}
-              aria-current={item.href === path ? 'page' : undefined}
-            >
-              {item.label}
-              <Glyph name="arrow" size={18} />
-            </Link>
-          ))}
+      <div className={f.sheet}>
+        <nav className={f.rows} aria-label={t.menu}>
+          <Row href={menuHref('sell', locale)} here={path === MENU.sell} {...t.phone.sell} />
+          <Row href={menuHref('workstation', locale)} {...t.workstation} />
+          <Row href={menuHref('earn', locale)} here={path === MENU.earn} {...t.phone.earn} />
+          <OpenDeals>
+            <Row href={menuHref('deals', locale)} here={path === MENU.deals} {...t.deals} />
+          </OpenDeals>
+          <Row href={menuHref('how', locale)} here={path === MENU.how} {...t.phone.how} />
+          <Row href={menuHref('fees', locale)} here={path === MENU.fees} {...t.phone.fees} />
+          <Row href={LEGAL.support[locale]} {...t.phone.support} />
         </nav>
-        <div className={s.sheetCtas}>
-          <a className={s.btn} href={SELLER_SIGNUP} data-cta="seller" data-cta-pos="header">
-            <Glyph name="store" size={20} />
-            {siteCopy[locale].hero.seller.cta}
-          </a>
-          <a className={s.btnDark} href={CREATOR_SIGNUP} data-cta="creator" data-cta-pos="header">
-            <Glyph name="play" size={20} />
-            {creatorCta(locale, config)}
-          </a>
-        </div>
-        <div className={s.sheetFoot}>
+        <div className={f.sheetLang}>
+          <span>{t.language}</span>
           <LangSwitch locale={locale} path={path} />
-          <a className={s.login} href={loginHref}>
+        </div>
+        <div className={f.sheetEnd}>
+          <MemberLinks locale={locale} className={f.open!} />
+          <a className={`${f.start} ${f.guest}`} href={sellerSignup(locale)} data-cta="seller" data-cta-pos="header">
+            {t.sellerCta}
+          </a>
+          <a className={`${f.open} ${f.guest}`} href={creatorSignup(locale)} data-cta="creator" data-cta-pos="header">
+            {t.creatorCta}
+          </a>
+          <a className={`${f.plain} ${f.guest}`} href={loginHref(locale)}>
             {t.login}
           </a>
         </div>

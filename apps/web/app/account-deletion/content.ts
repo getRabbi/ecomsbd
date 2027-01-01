@@ -1,7 +1,7 @@
 export const deletionContent = {
   en: {
     title: 'Delete your ecomsbd account',
-    intro: 'Request deletion of your account and associated personal data through the app or by email. You can send an email request without signing in or reinstalling the app.',
+    intro: 'Request deletion of your account and associated personal data through the app or by email. You can send an email request without logging in or reinstalling the app.',
     requestTitle: 'Request deletion by email',
     requestIntro: 'Email the operator of ecomsbd at the monitored address below. This option is available to shop owners and team members, including people who can no longer access their account.',
     emailAction: 'Email a deletion request',
@@ -9,7 +9,7 @@ export const deletionContent = {
     steps: [
       'Use the subject “ecomsbd account and data deletion request”. Send from your registered account email if possible.',
       'Include the email used for your ecomsbd account and the relevant shop name. State whether you want to delete a specific shop, your account across all shops, or particular personal data.',
-      'If you cannot use the registered email, explain that in your message. We may ask for information needed to verify your identity and authority before acting. Do not send passwords, sign-in codes, API keys or courier credentials.'
+      'If you cannot use the registered email, explain that in your message. We may ask for information needed to verify your identity and authority before acting. Do not send passwords, login codes, API keys or courier credentials.'
     ],
     review: 'We use your message and contact details to verify the request, coordinate its processing and respond. The operator will review the scope, explain any records that need to remain and the reasons, and confirm the outcome. A team member cannot authorise deletion of a shop they do not own; requests concerning that membership or personal account information can still be reviewed.',
     appTitle: 'Use the existing in-app option',
@@ -39,7 +39,7 @@ export const deletionContent = {
   },
   bn: {
     title: 'আপনার ecomsbd অ্যাকাউন্ট মুছে ফেলুন',
-    intro: 'অ্যাপ বা ইমেইলের মাধ্যমে আপনার অ্যাকাউন্ট ও সংশ্লিষ্ট ব্যক্তিগত তথ্য মুছে ফেলার অনুরোধ করুন। ইমেইলে অনুরোধ পাঠাতে সাইন-ইন বা অ্যাপ আবার ইনস্টল করার প্রয়োজন নেই।',
+    intro: 'অ্যাপ বা ইমেইলের মাধ্যমে আপনার অ্যাকাউন্ট ও সংশ্লিষ্ট ব্যক্তিগত তথ্য মুছে ফেলার অনুরোধ করুন। ইমেইলে অনুরোধ পাঠাতে লগ ইন বা অ্যাপ আবার ইনস্টল করার প্রয়োজন নেই।',
     requestTitle: 'ইমেইলে মুছে ফেলার অনুরোধ করুন',
     requestIntro: 'নিচের নিয়মিত দেখা হয় এমন ইমেইল ঠিকানায় ecomsbd-এর পরিচালককে লিখুন। দোকানের মালিক ও দলের সদস্যরা, অ্যাকাউন্টে আর প্রবেশ করতে না পারলেও, এই ব্যবস্থা ব্যবহার করতে পারেন।',
     emailAction: 'মুছে ফেলার অনুরোধ ইমেইল করুন',
@@ -47,7 +47,7 @@ export const deletionContent = {
     steps: [
       'ইমেইলের বিষয় লিখুন “ecomsbd account and data deletion request”। সম্ভব হলে অ্যাকাউন্টের নিবন্ধিত ইমেইল থেকে পাঠান।',
       'আপনার ecomsbd অ্যাকাউন্টে ব্যবহৃত ইমেইল ও সংশ্লিষ্ট দোকানের নাম দিন। নির্দিষ্ট দোকান, সব দোকান মিলিয়ে আপনার পুরো অ্যাকাউন্ট, নাকি নির্দিষ্ট ব্যক্তিগত তথ্য মুছতে চান, তা জানান।',
-      'নিবন্ধিত ইমেইল ব্যবহার করতে না পারলে বার্তায় তা জানান। ব্যবস্থা নেওয়ার আগে পরিচয় ও কর্তৃত্ব যাচাইয়ের জন্য প্রয়োজনীয় তথ্য চাইতে পারি। পাসওয়ার্ড, সাইন-ইন কোড, API key বা কুরিয়ারের ক্রেডেনশিয়াল পাঠাবেন না।'
+      'নিবন্ধিত ইমেইল ব্যবহার করতে না পারলে বার্তায় তা জানান। ব্যবস্থা নেওয়ার আগে পরিচয় ও কর্তৃত্ব যাচাইয়ের জন্য প্রয়োজনীয় তথ্য চাইতে পারি। পাসওয়ার্ড, লগ ইন কোড, API key বা কুরিয়ারের ক্রেডেনশিয়াল পাঠাবেন না।'
     ],
     review: 'অনুরোধ যাচাই, প্রক্রিয়াকরণের সমন্বয় ও উত্তর দেওয়ার জন্য আমরা আপনার বার্তা ও যোগাযোগের তথ্য ব্যবহার করি। পরিচালক অনুরোধের পরিধি পর্যালোচনা করবেন, কোন রেকর্ড রাখতে হবে ও কেন তা জানাবেন এবং ফলাফল নিশ্চিত করবেন। দলের সদস্য তাঁর মালিকানায় নেই এমন দোকান মুছে ফেলার অনুমতি দিতে পারেন না; তবে তাঁর সদস্যপদ বা ব্যক্তিগত অ্যাকাউন্টের তথ্যের অনুরোধ পর্যালোচনা করা যায়।',
     appTitle: 'অ্যাপের বিদ্যমান ব্যবস্থা ব্যবহার করুন',

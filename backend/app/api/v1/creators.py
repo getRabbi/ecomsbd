@@ -7,20 +7,54 @@ workspace starts REQUESTED (it builds its profile and waits for support) unless
 ``invite`` from a shop's link records the shop (fast track in the admin queue).
 One creator workspace per user: a second call is 409 ``MARKET_CREATOR_EXISTS``
 with the existing workspace's id, which the client switches to.
+
+``GET /v1/creators/handle`` says whether a name can be had, while it is typed and
+before there is a workspace to save it in.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, status
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field
 
 from app.api.deps import AuthServiceDep, CurrentPrincipal, DbSession, SettingsDep
 from app.api.v1.auth import _to_session_response
 from app.api.v1.schemas import SessionResponse, ShopSessionResponse
+from app.common.cache import RateLimiter
+from app.core.errors import RateLimitedError
+from app.creators.handles import normalize_handle
 from app.creators.service import CreatorService
 from app.network.service import invite_shop
 
 router = APIRouter(tags=["creators"])
+
+
+#: A pause of 400 ms between two questions leaves room for a long name and a few more tries.
+HANDLE_CHECKS_PER_MINUTE = 60
+
+
+class HandleAnswer(BaseModel):
+    handle: str
+    state: Literal["free", "format", "reserved", "taken"]
+
+
+@router.get("/creators/handle", response_model=HandleAnswer, summary="Can I have this name?")
+async def check_handle(
+    name: Annotated[str, Query(max_length=60)], principal: CurrentPrincipal, db: DbSession
+) -> HandleAnswer:
+    """Every name is public at ``ecomsbd.com/@name`` anyway; the limit is against lists of names."""
+    turn = await RateLimiter().hit(
+        "creator_handle_check",
+        str(principal.user_id),
+        limit=HANDLE_CHECKS_PER_MINUTE,
+        window_seconds=60,
+    )
+    if not turn.allowed:
+        raise RateLimitedError(retry_after_seconds=turn.retry_after_seconds)
+    state = await CreatorService(db).handle_state(name, principal.tenant_id)
+    return HandleAnswer.model_validate({"handle": normalize_handle(name), "state": state})
 
 
 class CreatorCreatePayload(BaseModel):

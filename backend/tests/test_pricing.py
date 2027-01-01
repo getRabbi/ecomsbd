@@ -468,6 +468,9 @@ async def test_a_withdrawal_fee_needs_notice_and_only_creators_hear_of_it(
     reset_site_config_cache()
     pricing = (await client.get("/v1/public/site-config")).json()["pricing"]
     assert pricing["payout_fee_bps"] == 0 and pricing["next"]["payout_fee_bps"] == 250
+    # The static site turns to the next version by itself on its day: all it prints is there.
+    for key in ("creator_fee_bps", "benefits", "ad_bonus", "packs"):
+        assert pricing["next"][key] == pricing[key]
 
     assert await _handle(OutboxTopic.PRICING_PUBLISHED) == 1
     await jobs.send_pricing_notices()

@@ -120,7 +120,7 @@ ApiError providerSignInError(
   final hasDetail = detail != null && detail.isNotEmpty;
   assert(() {
     if (hasDetail) {
-      debugPrint('${provider.name} sign-in failed [$suffix]: $detail');
+      debugPrint('${provider.name} login failed [$suffix]: $detail');
     }
     return true;
   }());

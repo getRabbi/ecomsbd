@@ -99,7 +99,7 @@ export async function adminRequest<T>(token: string | null, path: string, init: 
     redirect: 'manual',
     cache: 'no-store',
   });
-  if (response.type === 'opaqueredirect') throw new AdminApiError(401, 'Your sign-in has ended.');
+  if (response.type === 'opaqueredirect') throw new AdminApiError(401, 'Your login has ended.');
   if (!response.ok) {
     let message = `${response.status} ${response.statusText}`;
     try {

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { forgetShopCode, keptShopCode } from '@/components/login/arrival';
 import { Card, Chip, ErrorState, type Tone } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { taka } from '@/lib/fees';
@@ -39,7 +40,8 @@ export function Referral() {
   const overview = useApi<ReferralOverview>(canUse ? '/referrals' : null);
   const [busy, setBusy] = useState<'code' | 'apply' | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [entered, setEntered] = useState('');
+  // A code from an invite link that could not be used when the shop opened.
+  const [entered, setEntered] = useState(() => keptShopCode() ?? '');
   const [invalid, setInvalid] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -74,6 +76,7 @@ export function Referral() {
     try {
       await api.post('/referrals/apply', { code: cleanCode(entered) });
       setEntered('');
+      forgetShopCode();
       overview.reload();
     } catch (e) {
       setError(e);

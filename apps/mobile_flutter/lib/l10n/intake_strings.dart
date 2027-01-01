@@ -95,7 +95,7 @@ const intakeEn = <String, String>{
       'This chat is no longer on the phone (chats close 25 minutes after the '
       'last message).',
   'qo.nothing': 'No chat to show.',
-  'qo.signIn': 'Sign in to ecomsbd first.',
+  'qo.signIn': 'Log in to ecomsbd first.',
   'qo.openApp': 'Open ecomsbd',
   'qo.messages': 'Messages',
   'qo.checkMarked': 'Check the marked fields: the reader was not sure of them.',
@@ -243,7 +243,7 @@ const intakeBn = <String, String>{
   'qo.expired':
       'এই চ্যাট আর ফোনে নেই (শেষ মেসেজের ২৫ মিনিট পর চ্যাট বন্ধ হয়ে যায়)।',
   'qo.nothing': 'দেখানোর মতো চ্যাট নেই।',
-  'qo.signIn': 'আগে ecomsbd-এ সাইন ইন করুন।',
+  'qo.signIn': 'আগে ecomsbd-এ লগ ইন করুন।',
   'qo.openApp': 'ecomsbd খুলুন',
   'qo.messages': 'মেসেজ',
   'qo.checkMarked':

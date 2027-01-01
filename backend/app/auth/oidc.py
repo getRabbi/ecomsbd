@@ -128,7 +128,7 @@ class JwksCache:
             if now - cached[0] < self._ttl:
                 return cached[1]
             raise AuthenticationError(
-                "Sign-in provider keys are temporarily unavailable.",
+                "Login provider keys are temporarily unavailable.",
                 code=ErrorCode.SERVICE_UNAVAILABLE,
                 http_status=503,
             )
@@ -143,7 +143,7 @@ class JwksCache:
                     raise ValueError("invalid JWKS response")
         except Exception as exc:
             raise AuthenticationError(
-                "Could not reach the sign-in provider. Try again.",
+                "Could not reach the login provider. Try again.",
                 code=ErrorCode.SERVICE_UNAVAILABLE,
                 http_status=503,
             ) from exc
@@ -193,7 +193,7 @@ class OidcTokenVerifier:
     async def verify(self, id_token: str) -> OidcIdentity:
         if not self.is_configured:
             raise AuthenticationError(
-                f"{self.provider.title()} sign-in is not configured on this server.",
+                f"{self.provider.title()} login is not configured on this server.",
                 code=ErrorCode.FEATURE_DISABLED,
                 http_status=503,
             )
@@ -298,9 +298,9 @@ class OidcTokenVerifier:
         an account exists: every path through here happens before any lookup.
         """
         return AuthenticationError(
-            f"Could not verify this {self.provider.title()} sign-in: {reason}.",
+            f"Could not verify this {self.provider.title()} login: {reason}.",
             code=ErrorCode.INVALID_TOKEN,
-            message_bn="সাইন-ইন যাচাই করা যায়নি। আবার চেষ্টা করুন।",
+            message_bn="লগ ইন যাচাই করা যায়নি। আবার চেষ্টা করুন।",
         )
 
 

@@ -23,6 +23,7 @@ import {
   verifiedViews,
   workModes,
 } from '../lib/site-config.ts';
+import { feeWords } from '../lib/fee-words.ts';
 import { listOr, siteCopy } from '../lib/site-copy.ts';
 
 /**
@@ -163,9 +164,10 @@ test('verified views carry a status per platform, never live without verificatio
 });
 
 test('every sign-up link goes to the workspace origin with the role preselected', () => {
-  assert.equal(signupHref('seller', '/home'), 'https://app.ecomsbd.com/signup?as=seller&next=%2Fhome');
-  assert.equal(signupHref('creator', '/studio'), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio');
-  assert.equal(requestAccessHref('campaign'), 'https://app.ecomsbd.com/signup?as=seller&next=%2Fhome%3Faccess%3Dcampaign');
+  assert.equal(signupHref('seller', 'bn', '/home'), 'https://app.ecomsbd.com/signup?as=seller&next=%2Fhome&lang=bn');
+  assert.equal(signupHref('creator', 'en', '/studio'), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio&lang=en');
+  assert.equal(signupHref(null, 'bn'), 'https://app.ecomsbd.com/signup?lang=bn');
+  assert.equal(requestAccessHref('campaign', 'bn'), 'https://app.ecomsbd.com/signup?as=seller&next=%2Fhome%3Faccess%3Dcampaign&lang=bn');
 });
 
 test('no claims the business cannot back', () => {
@@ -198,19 +200,19 @@ test('a price is shown only when the whole Pricing Book answer is there', () => 
 test('the fees page takes every number from the site config', async () => {
   const page = await readFile(new URL('../components/site/FeesPage.tsx', import.meta.url), 'utf8');
   const table = await readFile(new URL('../components/site/FeeTable.tsx', import.meta.url), 'utf8');
-  const calc = await readFile(new URL('../components/site/FeeCalc.tsx', import.meta.url), 'utf8');
-  assert.match(table, /const pricing = config\.pricing;\n  if \(!pricing\) return null;/);
-  assert.match(page, /initialBps=\{config\.pricing\.seller_fee_bps\}/);
-  assert.match(calc, /useLiveConfig\(\)\?\.pricing\?\.seller_fee_bps \?\? initialBps/);
+  const numbers = await readFile(new URL('../components/site/FeeNumbers.tsx', import.meta.url), 'utf8');
+  assert.match(table, /if \(!config\.pricing\) return null;/);
+  assert.match(page, /<FeePlans t=\{t\}/);
+  assert.match(numbers, /const \{ locale, book \} = usePrices\(\);/);
   // No fee, price or free amount is typed into the words.
-  const words = strings([siteCopy.en.fees, siteCopy.en.feesPage, siteCopy.bn.fees, siteCopy.bn.feesPage, siteCopy.en.faq.fee, siteCopy.bn.faq.fee, siteCopy.en.payout, siteCopy.bn.payout]).join('\n');
+  const words = strings([siteCopy.en.fees, feeWords.en, siteCopy.bn.fees, feeWords.bn, siteCopy.en.faq.fee, siteCopy.bn.faq.fee, siteCopy.en.payout, siteCopy.bn.payout]).join('\n');
   assert.doesNotMatch(words, /[0-9০-৯]+\s?%|৳\s?[0-9০-৯]/);
 });
 
 test('the fee table carries one early-access note, not a badge per row', async () => {
   const fees = await readFile(new URL('../components/site/FeeTable.tsx', import.meta.url), 'utf8');
   assert.equal((fees.match(/<StatusBadge /g) ?? []).length, 1);
-  assert.match(fees, /earlyNote && !home \?/);
+  assert.match(fees, /earlyNote \? \(/);
 });
 
 // ------------------------------------------------------------ WP-S3 ---
@@ -218,13 +220,13 @@ test('the fee table carries one early-access note, not a badge per row', async (
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
 test("a creator's invite survives sign-up and lands in the Studio", () => {
-  assert.equal(creatorSignupHref(), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio');
+  assert.equal(creatorSignupHref('bn'), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio&lang=bn');
   assert.equal(
-    creatorSignupHref('rima_styles'),
-    'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio%3Fref%3Drima_styles',
+    creatorSignupHref('en', 'rima_styles'),
+    'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio%3Fref%3Drima_styles&lang=en',
   );
   // A ref that is not a handle is dropped, not passed on.
-  assert.equal(creatorSignupHref('<script>'), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio');
+  assert.equal(creatorSignupHref('en', '<script>'), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio&lang=en');
 });
 
 test('/earn: both languages render the creator page; ?ref is read in the browser', async () => {
@@ -290,11 +292,12 @@ test('role buttons are marked for the funnel beacon', async () => {
   const sources = await Promise.all(CTA_FILES.map((f) => read(`../components/site/${f}`)));
   const all = sources.join(' ');
   for (const role of ['seller', 'creator']) assert.match(all, new RegExp(`data-cta="${role}"`));
+  assert.equal((sources[0].match(/data-cta=\{reader\} data-cta-pos="(hero|final|mobile_row)"/g) ?? []).length, 3);
   // The doors mark their button with the role they open.
   assert.match(sources[CTA_FILES.indexOf('Door.tsx')], /data-cta=\{role\}/);
   // Every sign-up link on these pages carries a role marker.
   for (const source of sources) {
-    for (const tag of source.match(/<a [^>]*href=\{(SELLER_SIGNUP|CREATOR_SIGNUP|creatorSignupHref\([^)]*\))\}[^>]*>/gs) ?? []) {
+    for (const tag of source.match(/<a [^>]*href=\{(sellerSignup\(locale\)|creatorSignup\(locale\)|creatorSignupHref\([^)]*\))\}[^>]*>/gs) ?? []) {
       assert.match(tag, /data-cta=("(seller|creator)"|\{role\})/, tag);
     }
   }
@@ -311,7 +314,7 @@ test('a role button says where it sits, from the list the API stores (WP-S2)', a
   const sources = (await Promise.all(CTA_FILES.map((f) => read(`../components/site/${f}`)))).join(' ');
   const used = new Set([...sources.matchAll(/data-cta-pos="([a-z_]+)"/g)].map((m) => m[1]));
   for (const position of used) assert.ok(CTA_POSITIONS.includes(position), position);
-  // S4: the homepage's role switch replaced the phone jump row (mobile_row stays a stored value).
+  // The homepage marks its buttons with the reader they are for.
   for (const position of ['split', 'final', 'header']) assert.ok(used.has(position), position);
   // The doors pass theirs through (hero or final).
   assert.match(sources, /data-cta-pos=\{position\}/);

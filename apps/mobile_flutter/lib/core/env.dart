@@ -31,6 +31,12 @@ class Env {
   // Keep this aligned with the backend flag. Off unless explicitly enabled.
   static const bool phoneOtpLoginEnabled = false;
 
+  /// "Email me a code instead" (D17). Off until the Supabase "Magic Link"
+  /// e-mail carries the code (`docs/email-templates/README.md`).
+  static const bool emailCodeLoginEnabled = bool.fromEnvironment(
+    'EMAIL_CODE_LOGIN',
+  );
+
   /// Native Sign in with Apple, offered on iOS only. Android has no native
   /// Apple sign-in, and its hosted fallback needs an Apple Services ID that
   /// is not configured, so the button stays off there.

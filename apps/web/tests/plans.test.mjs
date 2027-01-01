@@ -161,9 +161,10 @@ test('C5: a plan promises calls and AI reading only where they run', async () =>
   const page = await read('../components/seller/plan/SellerPlan.tsx');
   assert.match(page, /features\?\.auto_calls === false \? t\('s\.plan\.soonCalls'\) : null, features\?\.ai_parse === false \? t\('s\.plan\.soonAi'\) : null/);
   assert.match(page, /data-testid="plan-soon"/);
-  const site = await read('../lib/site-copy.ts');
-  assert.equal(site.match(/(calls|ai): '[^']*, where available'/g).length, 3);
-  assert.equal(site.match(/(calls|ai): '[^']*\(যেখানে চালু আছে\)'/g).length, 3);
+  // The public fees page says it once, under the three plans.
+  const { feeWords } = await import('../lib/fee-words.ts');
+  assert.match(feeWords.en.available, /Automatic calls and AI work in shops where they are switched on/);
+  assert.match(feeWords.bn.available, /যেসব দোকানে চালু আছে/);
 });
 
 test('E3, E8: a plan that cannot be paid yet says why, and Top up always opens the packs', async () => {

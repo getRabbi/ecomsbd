@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { LEGAL, siteCopy, type SiteLocale } from '@/lib/site-copy';
 
 import { Glyph } from './glyphs';
-import { SectionHead, type FaqItem } from './parts';
+import { SectionHead } from './parts';
+import { FaqList, type FaqItem } from './prices';
 import s from './site.module.css';
 
 /**
@@ -43,33 +44,9 @@ export function FAQ({
           </p>
         </div>
         <div className={s.faqList}>
-          {items.map((item) => (
-            <details className={s.faqItem} key={item.q}>
-              <summary>
-                {item.q}
-                <Glyph name="plus" size={22} className={s.plus} />
-              </summary>
-              <p>{item.live ?? item.a}</p>
-            </details>
-          ))}
+          <FaqList items={items} icon={<Glyph name="plus" size={22} className={s.plus} />} />
         </div>
       </div>
-      <script
-        type="application/ld+json"
-        // Structured data for search: the same questions and answers as above.
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'FAQPage',
-            inLanguage: locale === 'bn' ? 'bn-BD' : 'en',
-            mainEntity: items.map((item) => ({
-              '@type': 'Question',
-              name: item.q,
-              acceptedAnswer: { '@type': 'Answer', text: item.a },
-            })),
-          }).replace(/</g, '\\u003c'),
-        }}
-      />
     </section>
   );
 }

@@ -1,18 +1,21 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 
-import { sitePath } from '@/lib/site-copy';
-import { calcMonth } from '@/lib/site-home';
+import { count, feeSum, pct, taka } from '@/lib/fees';
+import type { HomeWords } from '@/lib/home-words';
+import { choosable, planName } from '@/lib/plans';
+import { calcMonth, EARN_PAISA as EARN, PARCEL } from '@/lib/site-home';
+import { priceText } from '@/lib/site-price';
 
+import h from './home.module.css';
 import { useLiveConfig } from './live';
-import s from './site.module.css';
+import { longDay, usePrices, type Locale } from './prices';
 
 /**
- * Site polish S4: the homepage's live parts. The prerendered HTML carries the
- * seller view and the founding cards; these follow the visitor's role and the
- * live config. Every variant has its place laid out, so an update moves
- * nothing. Kept free of the app's copy tables (small bundle).
+ * The homepage's moving parts. The HTML carries both readers' words, both endings of the parcel
+ * and the calculator's first answer, so the page reads without a script; these follow the
+ * visitor's choices and the live prices. They get only their own words, not the site's tables.
  */
 
 export type HomeRole = 'seller' | 'creator';
@@ -37,10 +40,6 @@ function readRole(): HomeRole {
   return rootOf()?.getAttribute('data-site-role') === 'creator' ? 'creator' : 'seller';
 }
 
-export function useHomeRole(): HomeRole {
-  return useSyncExternalStore(subscribeRole, readRole, () => 'seller');
-}
-
 export function pickRole(role: HomeRole) {
   rootOf()?.setAttribute('data-site-role', role);
   try {
@@ -53,17 +52,11 @@ export function pickRole(role: HomeRole) {
   window.history.replaceState(window.history.state, '', url);
 }
 
-export function RoleSwitch({ label, seller, creator }: { label: string; seller: string; creator: string }) {
-  const role = useHomeRole();
+function Pick<V extends string>({ label, options, value, onPick, testId }: { label: string; options: readonly (readonly [V, string])[]; value: V; onPick: (value: V) => void; testId: string }) {
   return (
-    <div className={s.roleSwitch} role="group" aria-label={label} data-testid="role-switch">
-      {(
-        [
-          ['seller', seller],
-          ['creator', creator],
-        ] as const
-      ).map(([value, text]) => (
-        <button key={value} type="button" aria-pressed={role === value} onClick={() => pickRole(value)} data-role={value}>
+    <div className={h.pick} role="group" aria-label={label} data-testid={testId} data-needs-script="">
+      {options.map(([key, text]) => (
+        <button key={key} type="button" aria-pressed={value === key} onClick={() => onPick(key)} data-value={key}>
           {text}
         </button>
       ))}
@@ -71,229 +64,227 @@ export function RoleSwitch({ label, seller, creator }: { label: string; seller: 
   );
 }
 
-// ------------------------------------------------------------- numbers ---
-
-function digits(value: number, locale: 'en' | 'bn'): string {
-  return new Intl.NumberFormat(locale === 'bn' ? 'bn-BD' : 'en-IN', { maximumFractionDigits: 0 }).format(Math.round(value));
+export function RoleSwitch({ t }: { t: HomeWords['role'] }) {
+  const role = useSyncExternalStore(subscribeRole, readRole, () => 'seller' as HomeRole);
+  return <Pick label={t.label} options={[['seller', t.seller], ['creator', t.creator]]} value={role} onPick={pickRole} testId="role-switch" />;
 }
 
-export function taka(value: number, locale: 'en' | 'bn'): string {
-  return `৳${digits(value, locale)}`;
+/** D10: who holds the money. `direct` until the live config says that money waits with us. */
+export function Settled({ direct, escrow }: { direct: ReactNode; escrow: ReactNode }) {
+  return <>{useLiveConfig()?.money.escrow_live ? escrow : direct}</>;
 }
 
-function fill(template: string, n: string): string {
-  return template.replace('{n}', n);
-}
+// ------------------------------------------------------ the example order ---
 
-/** "Live now · 128 deals open · 420 verified creators · Couriers: …". Null counts stay hidden. */
-export function LiveStrip({
-  locale,
-  label,
-  deals,
-  creators,
-  couriersLabel,
-  couriers,
-}: {
-  locale: 'en' | 'bn';
-  label: string;
-  deals: string;
-  creators: string;
-  couriersLabel: string;
-  couriers: string;
-}) {
-  const counts = useLiveConfig()?.counts;
-  const items = [
-    counts?.live_deals != null ? fill(deals, digits(counts.live_deals, locale)) : null,
-    counts?.creators != null ? fill(creators, digits(counts.creators, locale)) : null,
-  ];
+const ICONS = ['M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10', 'M4 12v7h16v-7M12 15V4M8 8l4-4 4 4', 'M7 3h10v18H7zM10 18h4'];
+const OK_ICONS = ['M5 12.5l4.5 4.5L19 7.5', 'M3 7h18v11H3zM3 11h18M7 15h3'];
+const BACK_ICONS = ['M9 14l-5-5 5-5M4 9h10a6 6 0 0 1 0 12h-3', 'M6 12h12'];
+
+function Stop({ n, icon, title, line, locale, when }: { n: number; icon: string; title: string; line: string; locale: Locale; when?: 'ok' | 'back' }) {
   return (
-    <div className={s.liveStrip} data-testid="live-strip">
-      <div className={s.wrap}>
-        <p className={s.liveStripRow}>
-          <span className={s.liveDot} hidden={!items.some(Boolean)}>
-            {label}
-          </span>
-          {items.map((text, i) => (
-            <strong key={i} hidden={!text} data-count={i === 0 ? 'deals' : 'creators'}>
-              {text}
-            </strong>
-          ))}
-          <span className={s.liveCouriers}>
-            {couriersLabel} {couriers}
-          </span>
-        </p>
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- rail ---
-
-type RailDeal = { slug: string; title_en: string; title_bn: string | null; per_delivered_paisa: number; image_urls: string[]; seller_name: string };
-type RailCreator = { handle: string; display_name: string; avatar_urls: string[]; level: number };
-
-const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
-
-function getItems<T>(path: string): Promise<T[]> {
-  return fetch(`${API}${path}`, { credentials: 'omit', headers: { accept: 'application/json' } })
-    .then((response) => (response.ok ? response.json() : null))
-    .then((body: { items?: T[] } | null) => (body?.items ?? []).slice(0, 4))
-    .catch(() => []);
-}
-
-/** Real deals (creator view) or creators (seller view), once the public network is on and has 4. */
-export function HomeRail({
-  locale,
-  sellerHead,
-  creatorHead,
-  sellerFounding,
-  creatorFounding,
-  perDelivered,
-  level,
-  dealsHref,
-  creatorsHref,
-}: {
-  locale: 'en' | 'bn';
-  sellerHead: ReactNode;
-  creatorHead: ReactNode;
-  sellerFounding: ReactNode;
-  creatorFounding: ReactNode;
-  perDelivered: string;
-  level: string;
-  dealsHref: string;
-  creatorsHref: string;
-}) {
-  const open = useLiveConfig()?.market.public === true;
-  const [deals, setDeals] = useState<RailDeal[]>([]);
-  const [creators, setCreators] = useState<RailCreator[]>([]);
-  useEffect(() => {
-    if (!open) return;
-    void getItems<RailDeal>('/public/market/deals?sort=commission&limit=4').then(setDeals);
-    void getItems<RailCreator>('/public/market/creators?sort=rising&limit=4').then(setCreators);
-  }, [open]);
-  return (
-    <>
-      <div className={s.forSeller}>
-        {sellerHead}
-        {creators.length >= 4 ? (
-          <div className={s.railGrid} data-testid="rail-creators">
-            {creators.map((creator) => (
-              <a key={creator.handle} className={s.railCard} href={`/@${encodeURIComponent(creator.handle)}`}>
-                {creator.avatar_urls[0] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img className={s.railAvatar} src={creator.avatar_urls[0]} alt="" loading="lazy" width={56} height={56} />
-                ) : (
-                  <span className={s.railAvatar} aria-hidden="true">
-                    {creator.display_name.slice(0, 1).toUpperCase()}
-                  </span>
-                )}
-                <strong>{creator.display_name}</strong>
-                <span className={s.miniMuted}>
-                  @{creator.handle} · {fill(level, digits(creator.level, locale))}
-                </span>
-              </a>
-            ))}
-            <a className={s.railAll} href={creatorsHref}>
-              →
-            </a>
-          </div>
-        ) : (
-          sellerFounding
-        )}
-      </div>
-      <div className={s.forCreator}>
-        {creatorHead}
-        {deals.length >= 4 ? (
-          <div className={s.railGrid} data-testid="rail-deals">
-            {deals.map((deal) => (
-              <a key={deal.slug} className={s.railCard} href={sitePath(`/deals/${encodeURIComponent(deal.slug)}`, locale)}>
-                {deal.image_urls[0] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img className={s.railImage} src={deal.image_urls[0]} alt="" loading="lazy" width={320} height={240} />
-                ) : (
-                  <span className={s.railImage} aria-hidden="true" />
-                )}
-                <strong>{locale === 'bn' && deal.title_bn ? deal.title_bn : deal.title_en}</strong>
-                <span className={s.miniMuted}>{deal.seller_name}</span>
-                <span className={s.dealEarn}>
-                  {taka(deal.per_delivered_paisa / 100, locale)} {perDelivered}
-                </span>
-              </a>
-            ))}
-            <a className={s.railAll} href={dealsHref}>
-              →
-            </a>
-          </div>
-        ) : (
-          creatorFounding
-        )}
-      </div>
-    </>
-  );
-}
-
-// ---------------------------------------------------------- calculator ---
-
-type CalcCopy = {
-  price: string;
-  rate: string;
-  perWeek: string;
-  less: string;
-  more: string;
-  sellerResult: string;
-  sellerNote: string;
-  creatorResult: string;
-  creatorNote: string;
-  discount: string;
-};
-
-
-function Stepper({ label, value, less, more, onLess, onMore }: { label: string; value: string; less: string; more: string; onLess: () => void; onMore: () => void }) {
-  return (
-    <div className={s.calcRow}>
-      <span>{label}</span>
-      <span className={s.calcStep}>
-        <button type="button" onClick={onLess} aria-label={`${less}: ${label}`}>
-          −
-        </button>
-        <output className={s.num}>{value}</output>
-        <button type="button" onClick={onMore} aria-label={`${more}: ${label}`}>
-          +
-        </button>
+    <li className={h.stop} data-when={when} data-n={n}>
+      <span className={h.stopMark} aria-hidden="true">
+        <span>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d={icon} />
+          </svg>
+          <b>{count(n, locale)}</b>
+        </span>
       </span>
+      <span className={h.stopText}>
+        <strong>{title}</strong>
+        <span>{line}</span>
+      </span>
+    </li>
+  );
+}
+
+/** "One parcel, two endings" with the fee that counts now. */
+export function Endings({ t }: { t: HomeWords['route'] }) {
+  const { locale, book } = usePrices();
+  const [end, setEnd] = useState<'ok' | 'back'>('ok');
+  const bps = book.pricing?.seller_fee_bps ?? null;
+  const fee = bps === null ? 0 : feeSum(EARN, bps).feePaisa;
+  const keeps = PARCEL.pricePaisa - EARN - fee;
+  const zero = taka(0, locale);
+  return (
+    <div className={h.route} data-end={end}>
+      <div className={h.routeHead}>
+        <div>
+          <h2 className={h.h2} id="route-title">
+            {t.title}
+          </h2>
+          <p>{t.line}</p>
+        </div>
+        <Pick label={t.pick} options={[['ok', t.ok], ['back', t.back]]} value={end} onPick={setEnd} testId="endings" />
+      </div>
+      <ol className={h.stops}>
+        {t.stops.map((stop, i) => (
+          <Stop key={stop.title} n={i + 1} icon={ICONS[i] ?? OK_ICONS[i - 3]!} {...stop} locale={locale} when={i > 2 ? 'ok' : undefined} />
+        ))}
+        {t.backStops.map((stop, i) => (
+          <Stop key={stop.title} n={i + 4} icon={BACK_ICONS[i]!} {...stop} locale={locale} when="back" />
+        ))}
+      </ol>
+      <div className={h.sum} aria-live="polite">
+        <div data-when="ok">
+          <div className={h.bar} aria-hidden="true">
+            <span style={{ flexGrow: keeps }} />
+            <span style={{ flexGrow: EARN }} />
+            {fee ? <span style={{ flexGrow: fee }} /> : null}
+          </div>
+          <dl className={h.split}>
+            {bps === null ? null : (
+              <div>
+                <dt>{t.keeps}</dt>
+                <dd>{taka(keeps, locale)}</dd>
+              </div>
+            )}
+            <div>
+              <dt>{t.earns.replace('{rate}', pct(PARCEL.rateBps, locale))}</dt>
+              <dd>{taka(EARN, locale)}</dd>
+            </div>
+            {bps === null ? null : (
+              <div>
+                <dt>{priceText(t.fee, undefined, book.pricing, locale)}</dt>
+                <dd>{taka(fee, locale)}</dd>
+              </div>
+            )}
+          </dl>
+          <p className={h.sumNote}>{t.of.replace('{price}', taka(PARCEL.pricePaisa, locale))}</p>
+        </div>
+        <div data-when="back">
+          <dl className={h.split}>
+            <div>
+              <dt>{t.commission}</dt>
+              <dd>{zero}</dd>
+            </div>
+            <div>
+              <dt>{t.feeShort}</dt>
+              <dd>{zero}</dd>
+            </div>
+          </dl>
+          <p className={h.sumNote}>{t.backLine}</p>
+        </div>
+      </div>
     </div>
   );
 }
 
-export function TakaCalc({ locale, t }: { locale: 'en' | 'bn'; t: CalcCopy }) {
-  const [price, setPrice] = useState(1850);
-  const [rate, setRate] = useState(10);
-  const [perWeek, setPerWeek] = useState(8);
-  const month = calcMonth(price, rate, perWeek);
-  const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+// ----------------------------------------------------------- live numbers ---
+
+/** D11: open deals and checked creators, only when both counts are there. Nothing keeps the place. */
+export function LiveStrip({ t, locale }: { t: HomeWords['live']; locale: Locale }) {
+  const counts = useLiveConfig()?.counts;
+  if (counts?.live_deals == null || counts.creators == null) return null;
   return (
-    <div className={s.calc} data-testid="taka-calc">
-      <div className={s.calcInputs}>
-        <Stepper label={t.price} value={taka(price, locale)} less={t.less} more={t.more} onLess={() => setPrice((v) => clamp(v - 50, 300, 20000))} onMore={() => setPrice((v) => clamp(v + 50, 300, 20000))} />
-        <Stepper label={t.rate} value={`${digits(rate, locale)}%`} less={t.less} more={t.more} onLess={() => setRate((v) => clamp(v - 1, 1, 30))} onMore={() => setRate((v) => clamp(v + 1, 1, 30))} />
-        <Stepper label={t.perWeek} value={digits(perWeek, locale)} less={t.less} more={t.more} onLess={() => setPerWeek((v) => clamp(v - 1, 1, 100))} onMore={() => setPerWeek((v) => clamp(v + 1, 1, 100))} />
-        <p className={s.miniMuted}>{t.discount}</p>
+    <p className={h.live} data-testid="live-strip">
+      <span>{t.label}</span>
+      <strong>{t.deals.replace('{n}', count(counts.live_deals, locale))}</strong>
+      <strong>{t.creators.replace('{n}', count(counts.creators, locale))}</strong>
+    </p>
+  );
+}
+
+// ------------------------------------------------------------- calculator ---
+
+export const CALC = {
+  price: { min: 300, max: 6000, step: 50, start: 1800 },
+  rate: { min: 5, max: 25, step: 1, start: 12 },
+  week: { min: 1, max: 100, step: 1, start: 8 },
+} as const;
+
+function Slider({ label, text, range, value, onChange }: { label: string; text: string; range: { min: number; max: number; step: number }; value: number; onChange: (value: number) => void }) {
+  const id = useId();
+  return (
+    <div className={h.slider}>
+      <label htmlFor={id}>{label}</label>
+      <output htmlFor={id}>{text}</output>
+      <input id={id} type="range" min={range.min} max={range.max} step={range.step} value={value} aria-valuetext={text} onChange={(event) => onChange(Number(event.target.value))} />
+    </div>
+  );
+}
+
+/** D13: what a month could look like, for a shop with the fee of Free, for a creator without one. */
+export function MonthCalc({ t }: { t: HomeWords['calc'] }) {
+  const { locale, book } = usePrices();
+  const [price, setPrice] = useState<number>(CALC.price.start);
+  const [rate, setRate] = useState<number>(CALC.rate.start);
+  const [week, setWeek] = useState<number>(CALC.week.start);
+  const bps = book.pricing?.seller_fee_bps ?? null;
+  const month = calcMonth(price, rate, week, bps ?? 0);
+  const whole = (amount: number) => taka(Math.round(amount) * 100, locale);
+  const values = { commission: whole(month.commission), fee: whole(month.fee), orders: count(Math.round(month.orders), locale) };
+  const say = (text: string, payout?: string) => priceText(text, payout, book.pricing, locale, values);
+  const side = (role: HomeRole, big: number, line: string) => (
+    <div data-for={role}>
+      <h2 className={h.h2}>{t[role].title}</h2>
+      <p className={h.calcSub}>{t[role].sub}</p>
+      <div aria-live="polite" aria-atomic="true">
+        <p className={h.calcLabel}>{t[role].label}</p>
+        <strong className={h.calcBig} data-testid={role === 'seller' ? 'calc-sales' : 'calc-earn'}>
+          {whole(big)}
+        </strong>
+        <p className={h.calcLine}>{line}</p>
       </div>
-      <div className={s.calcResult} aria-live="polite">
-        <div className={s.forSeller}>
-          <span>{t.sellerResult}</span>
-          <strong className={s.num} data-testid="calc-sales">
-            {taka(month.sales, locale)}
-          </strong>
-          <p>{t.sellerNote.replace('{amount}', taka(month.commission, locale))}</p>
-        </div>
-        <div className={s.forCreator}>
-          <span>{t.creatorResult}</span>
-          <strong className={s.num} data-testid="calc-earn">
-            {taka(month.commission, locale)}
-          </strong>
-          <p>{t.creatorNote}</p>
-        </div>
+    </div>
+  );
+  return (
+    <div className={h.calc} data-testid="month-calc">
+      <div>
+        {side('seller', month.sales, say(bps === null ? t.seller.lineNoFee : t.seller.line))}
+        {side('creator', month.commission, say(t.creator.line, t.creator.linePayout))}
+      </div>
+      <div className={h.calcBox}>
+        <Slider label={t.price} text={whole(price)} range={CALC.price} value={price} onChange={setPrice} />
+        <Slider label={t.rate} text={pct(rate * 100, locale)} range={CALC.rate} value={rate} onChange={setRate} />
+        <Slider label={t.week} text={t.weekValue.replace('{n}', count(week, locale))} range={CALC.week} value={week} onChange={setWeek} />
+        <p>{t.note}</p>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------------- fee ---
+
+/** The fee in one look: what each plan costs, and the offer for a first deal while it runs. */
+export function FeeGlance({ t, link }: { t: HomeWords['fee']; link: ReactNode }) {
+  const { locale, book } = usePrices();
+  if (!book.pricing) return null;
+  const say = (text: string, payout: string) => priceText(text, payout, book.pricing, locale);
+  const plans = choosable(book.pricing.plans);
+  const offer = book.offers.find((one) => one.type === 'WELCOME_DEAL');
+  return (
+    <div className={h.fee}>
+      <div>
+        <h2 className={h.h2} id="fee-title">
+          {say(t.title, t.titlePayout)}
+        </h2>
+        <p>{say(t.line, t.linePayout)}</p>
+        {offer ? (
+          <p className={h.offer} data-testid="home-offer">
+            <strong>{locale === 'bn' ? offer.rule_bn : offer.rule_en}</strong> {t.until.replace('{date}', longDay(offer.ends_at, locale))}
+          </p>
+        ) : null}
+      </div>
+      <div>
+        <dl className={h.plans}>
+          {plans.length ? (
+            plans.map((plan) => (
+              <div key={plan.code} data-plan={plan.code}>
+                <dt>{planName(plan, locale)}</dt>
+                <dd>{pct(plan.seller_fee_bps, locale)}</dd>
+                <dd>{t.month.replace('{price}', taka(plan.price_monthly_paisa, locale))}</dd>
+              </div>
+            ))
+          ) : (
+            <div>
+              <dt>ecomsbd</dt>
+              <dd>{priceText('{fee}', undefined, book.pricing, locale)}</dd>
+            </div>
+          )}
+        </dl>
+        <p className={h.feeLink}>{link}</p>
       </div>
     </div>
   );

@@ -52,7 +52,6 @@ function Shop() {
       {editable ? null : <p className="sf-soft">{t('set.readOnly')}</p>}
       <ShopForm
         key={shop.data.id}
-        mode="edit"
         shop={shop.data}
         readOnly={!editable}
         onDone={() => {
