@@ -242,7 +242,7 @@ export function monthText(month: string, locale: string): string {
 /** Where a deal's review notice leads: that deal among `list`, its reviews open. `null` for any other notice. */
 export function dealReviewHref(list: string | undefined, target?: { event?: string; contract_id?: string }): string | null {
   if (!list || !target?.contract_id || !target.event?.startsWith('REVIEW')) return null;
-  return `${list}?reviews=${encodeURIComponent(target.contract_id)}`;
+  return `${list}${list.includes('?') ? '&' : '?'}reviews=${encodeURIComponent(target.contract_id)}`;
 }
 
 export type PendingJob =
@@ -271,8 +271,6 @@ export const trustEn = {
   'trust.studio.subtitle': 'Your level grows with delivered orders.',
   'trust.studio.reviews': 'What shops say about your work. A review can be read once both sides wrote one, or after 14 days.',
   'trust.studio.toReviews': 'See your reviews',
-  'trust.seller.title': 'Reviews & badges',
-  'trust.seller.subtitle': 'Creators review your deals; badges come from how you pay, deliver and reply.',
   'trust.seller.link': 'Reviews & badges',
   'trust.nightly': 'Updated every night.',
   'trust.notYet': 'Your numbers appear after tonight’s update.',
@@ -324,15 +322,13 @@ export const trustEn = {
   'trust.reported': 'You reported this review. Our staff will decide.',
   'trust.deal.show': 'Reviews',
   'trust.deal.notYet': 'You can review this deal when it ends, or 14 days after its first payment.',
-  'trust.toWrite': 'Reviews to write ({n})',
-  'trust.toWriteCta': 'Write',
   'trust.badges': 'Badges',
   'trust.badges.none': 'No badges yet.',
   'trust.badge.PAYS_ON_TIME': 'Pays on time',
   'trust.badge.HIGH_DELIVERY': 'High delivery',
   'trust.badge.FAST_REPLY': 'Fast reply',
-  'trust.badge.how.PAYS_ON_TIME': '{done} of {needed} statements paid within {days} days',
-  'trust.badge.how.PAYS_ON_TIME.overdue': 'Withheld while a statement is overdue.',
+  'trust.badge.how.PAYS_ON_TIME': '{done} of {needed} payments made within {days} days',
+  'trust.badge.how.PAYS_ON_TIME.overdue': 'Not shown while a payment is late.',
   'trust.badge.how.HIGH_DELIVERY': '{parcels} of {needed} parcels in 180 days',
   'trust.badge.how.FAST_REPLY': '{threads} of {needed} chats; median first reply {minutes}',
   'trust.badge.minutes': '{minutes} min',
@@ -388,8 +384,6 @@ export const trustBn: Record<keyof typeof trustEn, string> = {
   'trust.studio.subtitle': 'ডেলিভারি হওয়া অর্ডারে আপনার লেভেল বাড়ে।',
   'trust.studio.reviews': 'আপনার কাজ নিয়ে শপগুলো যা বলে। দুই পক্ষ রিভিউ দিলে, বা ১৪ দিন পর রিভিউ পড়া যায়।',
   'trust.studio.toReviews': 'আপনার রিভিউ দেখুন',
-  'trust.seller.title': 'রিভিউ ও ব্যাজ',
-  'trust.seller.subtitle': 'ক্রিয়েটররা আপনার ডিলের রিভিউ দেন; পেমেন্ট, ডেলিভারি ও উত্তরের গতি থেকে ব্যাজ আসে।',
   'trust.seller.link': 'রিভিউ ও ব্যাজ',
   'trust.nightly': 'প্রতি রাতে হালনাগাদ হয়।',
   'trust.notYet': 'আজ রাতের হালনাগাদের পর আপনার সংখ্যাগুলো দেখা যাবে।',
@@ -441,15 +435,13 @@ export const trustBn: Record<keyof typeof trustEn, string> = {
   'trust.reported': 'আপনি রিভিউটি রিপোর্ট করেছেন। আমাদের কর্মীরা সিদ্ধান্ত নেবেন।',
   'trust.deal.show': 'রিভিউ',
   'trust.deal.notYet': 'ডিল শেষ হলে, বা প্রথম পেমেন্টের ১৪ দিন পর রিভিউ দেওয়া যায়।',
-  'trust.toWrite': '{n}টি রিভিউ লেখা বাকি',
-  'trust.toWriteCta': 'লিখুন',
   'trust.badges': 'ব্যাজ',
   'trust.badges.none': 'এখনো কোনো ব্যাজ নেই।',
   'trust.badge.PAYS_ON_TIME': 'সময়মতো পেমেন্ট',
   'trust.badge.HIGH_DELIVERY': 'উঁচু ডেলিভারি',
   'trust.badge.FAST_REPLY': 'দ্রুত উত্তর',
-  'trust.badge.how.PAYS_ON_TIME': '{needed}টির মধ্যে {done}টি স্টেটমেন্ট {days} দিনের মধ্যে পরিশোধ',
-  'trust.badge.how.PAYS_ON_TIME.overdue': 'কোনো স্টেটমেন্ট বকেয়া থাকলে এটি দেখানো হয় না।',
+  'trust.badge.how.PAYS_ON_TIME': '{needed}টির মধ্যে {done}টি পেমেন্ট {days} দিনের মধ্যে দেওয়া হয়েছে',
+  'trust.badge.how.PAYS_ON_TIME.overdue': 'কোনো পেমেন্টে দেরি থাকলে এটি দেখানো হয় না।',
   'trust.badge.how.HIGH_DELIVERY': '১৮০ দিনে {needed}টির মধ্যে {parcels}টি পার্সেল',
   'trust.badge.how.FAST_REPLY': '{needed}টির মধ্যে {threads}টি চ্যাট; প্রথম উত্তরের মধ্যমা {minutes}',
   'trust.badge.minutes': '{minutes} মিনিট',

@@ -3,7 +3,6 @@
  * "reorder", "estimate" — every screen says it is a forecast, not a promise.
  */
 export const forecastingEn = {
-  'nav.forecasting': 'Forecasts',
   'fc.title': 'Forecasts',
   'fc.subtitle': 'What is likely to run out, what to reorder and the cash you can expect. Estimates from your own sales, never a guarantee.',
   'fc.tab.reorder': 'Reorder',
@@ -96,7 +95,6 @@ export const forecastingEn = {
 } as const;
 
 export const forecastingBn: Record<keyof typeof forecastingEn, string> = {
-  'nav.forecasting': 'পূর্বাভাস',
   'fc.title': 'পূর্বাভাস',
   'fc.subtitle': 'কোন মাল ফুরিয়ে যেতে পারে, কী আবার আনতে হবে আর কত টাকা আসতে পারে। আপনার নিজের বিক্রি থেকে অনুমান, নিশ্চয়তা নয়।',
   'fc.tab.reorder': 'আবার অর্ডার',

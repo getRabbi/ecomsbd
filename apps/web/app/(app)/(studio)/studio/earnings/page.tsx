@@ -92,7 +92,7 @@ function Earnings() {
         {tab === 'links' ? (
           <LinksOrders step={step} jump={arrived} onStep={(next) => go({ step: next }, 'replace')} disputes={money.data?.disputes_enabled ?? false} onClaim={() => show('claims')} />
         ) : null}
-        {tab === 'statements' ? <StatementsCard side="creator" disputesEnabled={money.data?.disputes_enabled ?? false} /> : null}
+        {tab === 'statements' ? <StatementsCard disputesEnabled={money.data?.disputes_enabled ?? false} /> : null}
         {tab === 'claims' ? <Claims disputes={money.data?.disputes_enabled} commissionId={params.get('commission')} /> : null}
       </div>
       {params.get('withdraw') && escrow ? (

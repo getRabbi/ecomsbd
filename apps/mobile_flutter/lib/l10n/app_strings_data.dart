@@ -30,6 +30,7 @@ import 'forecasting_strings.dart';
 import 'procurement_strings.dart';
 import 'risk_provider_strings.dart';
 import 'final_ui_strings.dart';
+import 'seller_final_strings.dart';
 import 'seller_ops_strings.dart';
 import 'developer_strings.dart';
 import 'deal_strings.dart';
@@ -90,6 +91,7 @@ final Map<String, String> banglaStrings = <String, String>{
   ...networkPhoneBn,
   ...marketV2Bn,
   ...studioFinalBn,
+  ...sellerFinalBn,
   ...autopilotBn,
   ...callQueueBn,
   ...manualPaymentBn,
@@ -159,6 +161,7 @@ final Map<String, String> englishStrings = <String, String>{
   ...networkPhoneEn,
   ...marketV2En,
   ...studioFinalEn,
+  ...sellerFinalEn,
   ...autopilotEn,
   ...callQueueEn,
   ...manualPaymentEn,

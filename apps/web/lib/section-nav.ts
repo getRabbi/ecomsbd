@@ -1,4 +1,5 @@
 import type { StringKey } from './i18n.ts';
+import { isTool } from './nav.ts';
 
 /**
  * Q-7: where a page that is not on the menu belongs. The menu highlights the parent
@@ -25,18 +26,20 @@ const PARENTS: [string, Place][] = [
   ['/studio/channels', { href: '/studio/profile', label: 'nav.profile' }],
   ['/studio/rate-card', { href: '/studio/profile', label: 'nav.profile' }],
   ['/studio/open-shop', { href: '/studio', label: 'nav.home' }],
-  ['/creators/deals/', { href: '/creators/deals', label: 'nav.creatorDeals' }],
-  ['/creators/campaigns/', { href: '/creators/campaigns', label: 'nav.creatorCampaigns' }],
-  ['/creators/hires/', { href: '/creators/hires', label: 'nav.creatorHires' }],
-  ['/creators/hire', { href: '/creators/explore', label: 'nav.creators' }],
-  ['/creators/profile', { href: '/creators/explore', label: 'nav.creators' }],
-  ['/creators/overlays', { href: '/creators/hires', label: 'nav.creatorHires' }],
-  ['/creators/disputes', { href: '/creators/money', label: 'nav.payments' }],
-  ['/creators/settings', { href: '/creators/account', label: 'nav.settings' }],
+  ['/creators/deals/', { href: '/creators/work?tab=products', label: 'nav.work' }],
+  ['/creators/campaigns/', { href: '/creators/work?tab=jobs', label: 'nav.work' }],
+  ['/creators/hires/', { href: '/creators/work?tab=jobs', label: 'nav.work' }],
+  ['/creators/overlays', { href: '/creators/work?tab=jobs', label: 'nav.work' }],
+  ['/creators/profile', { href: '/creators/explore', label: 'nav.findCreators' }],
+  ['/creators/plan', { href: '/creators/account', label: 'nav.settings' }],
+  ['/money/receivables', { href: '/money', label: 'nav.moneyGroup' }],
+  ['/money/payouts', { href: '/money', label: 'nav.moneyGroup' }],
+  ['/customers/', { href: '/customers', label: 'nav.customers' }],
 ];
 
 export function parentOf(pathname: string): Place | null {
   const path = pathname.replace(/\/+$/, '');
+  if (isTool(path)) return { href: '/dashboard/tools', label: 'nav.moreTools' };
   const found = PARENTS.find(([at]) => (at.endsWith('/') ? path.startsWith(at) : path === at));
   return found ? found[1] : null;
 }

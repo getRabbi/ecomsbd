@@ -159,13 +159,12 @@ test('L-2: /creators/deals/new stays static; ids go to the listing shell', () =>
   assert.match(read('../app/(app)/(seller)/creators/deals/new/page.tsx'), /<ListingWizard/);
 });
 
-test('L1: "Post a listing" in the Deals header, on Home and in ⌘K; deal cards open the listing page', () => {
-  const deals = read('../app/(app)/(seller)/creators/deals/page.tsx');
-  assert.match(deals, /href="\/creators\/deals\/new" data-testid="post-listing"/);
-  assert.match(deals, /href=\{`\/creators\/deals\/\$\{item\.id\}`\}/);
-  assert.match(read('../app/(app)/(seller)/home/page.tsx'), /href="\/creators\/deals\/new"[^>]*>\s*\{t\('sh\.postDeal'\)\}/);
-  assert.match(read('../lib/palette.ts'), /'pal\.net\.postDeal': 'Post a listing'/);
-  assert.match(read('../lib/network-screen-strings.ts'), /'sh\.postDeal': 'Post a listing'/);
+test('L1: "Post a product" on Work, on Home and in ⌘K; a product opens its page', () => {
+  assert.match(read('../components/seller/work/SellerWork.tsx'), /href="\/creators\/deals\/new" data-testid="post-listing"/);
+  assert.match(read('../components/seller/work/Products.tsx'), /href=\{`\/creators\/deals\/\$\{item\.id\}`\}/);
+  assert.match(read('../components/seller/home/SellerHome.tsx'), /href="\/creators\/deals\/new"[^>]*>\s*\{t\('s\.home\.post'\)\}/);
+  assert.match(read('../lib/palette.ts'), /'pal\.net\.postDeal': 'Post a product'/);
+  assert.match(read('../lib/seller-strings.ts'), /'s\.home\.post': 'Post a product'/);
   assert.match(read('../components/CommandPalette.tsx'), /`\/creators\/deals\/\$\{item\.id\}`/);
 });
 

@@ -126,6 +126,8 @@ class ProductResponse(BaseModel):
     updated_at: datetime
     has_variants: bool = False
     variants: list[ProductVariantResponse] = Field(default_factory=list)
+    #: A short-lived link; only the product list answers it.
+    image_url: str | None = None
 
 
 class VariantCreatePayload(BaseModel):

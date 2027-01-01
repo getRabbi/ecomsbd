@@ -89,18 +89,39 @@ class Shortlist {
   final List<Map<String, dynamic>> items;
 }
 
+/// `GET /shortlists`: the shop's own lists, and who it saved from the matches (an older
+/// API sends only the lists).
+@immutable
+class SavedCreators {
+  const SavedCreators({
+    this.lists = const <Shortlist>[],
+    this.saved = const <Map<String, dynamic>>[],
+  });
+
+  final List<Shortlist> lists;
+  final List<Map<String, dynamic>> saved;
+}
+
 class ExploreRepository {
   const ExploreRepository(this._api);
 
   final ApiClient _api;
 
-  Future<List<Shortlist>> shortlists() async {
+  Future<SavedCreators> saved() async {
     final json = await _api.get('/shortlists');
-    return <Shortlist>[
-      for (final item in json['items'] as List<dynamic>? ?? const <dynamic>[])
-        Shortlist.fromJson(item as Map<String, dynamic>),
-    ];
+    return SavedCreators(
+      lists: <Shortlist>[
+        for (final item in json['items'] as List<dynamic>? ?? const <dynamic>[])
+          Shortlist.fromJson(item as Map<String, dynamic>),
+      ],
+      saved: <Map<String, dynamic>>[
+        for (final row in json['saved'] as List<dynamic>? ?? const <dynamic>[])
+          row as Map<String, dynamic>,
+      ],
+    );
   }
+
+  Future<List<Shortlist>> shortlists() async => (await saved()).lists;
 
   Future<Shortlist> createShortlist(String name) async => Shortlist.fromJson(
     await _api.post('/shortlists', body: <String, dynamic>{'name': name}),
@@ -111,14 +132,13 @@ final exploreRepositoryProvider = Provider<ExploreRepository>((ref) {
   return ExploreRepository(ref.watch(apiClientProvider));
 });
 
-final shortlistsProvider = FutureProvider.autoDispose<List<Shortlist>>((ref) {
-  return ref.watch(exploreRepositoryProvider).shortlists();
+final savedCreatorsProvider = FutureProvider.autoDispose<SavedCreators>((ref) {
+  return ref.watch(exploreRepositoryProvider).saved();
 });
 
-/// V6 is on for the workspace and the signed-in role may run hires.
-final hireAvailableProvider = Provider.autoDispose<bool>((ref) {
-  final profile = ref.watch(authControllerProvider).profile;
-  return profile != null &&
-      profile.hireAvailable &&
-      profile.permissions.contains('hire.manage');
+/// Read again with `ref.invalidate(savedCreatorsProvider)`.
+final shortlistsProvider = FutureProvider.autoDispose<List<Shortlist>>((
+  ref,
+) async {
+  return (await ref.watch(savedCreatorsProvider.future)).lists;
 });

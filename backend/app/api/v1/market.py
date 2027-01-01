@@ -51,12 +51,14 @@ from app.market.listings import (
     store_image,
 )
 from app.market.models import MarketListing, MarketPublicListing, SellerMarketSettings
+from app.market.seller_home import setup as shop_setup
 from app.market.taxonomy import get_taxonomy
 from app.market.terms import TermsV1
+from app.market.together import product_results
 from app.market.video import video_url
 from app.market.visibility import hidden_listing_ids
 from app.products.models import Product, ProductVariant
-from app.tenants.models import TenantKind
+from app.tenants.models import Tenant, TenantKind
 from app.tenants.roles import Permission
 
 seller_router = APIRouter(prefix="/market", tags=["market"])
@@ -172,6 +174,14 @@ async def _with_images(
         iter(await image_urls(settings, [row.cover_key] if row.cover_key else [])), None
     )
     return view
+
+
+async def _with_setup(
+    db: DbSession, view: dict[str, Any], row: SellerMarketSettings
+) -> dict[str, Any]:
+    """How ready the shop page is, by the rule of Seller Home (``GET /market/seller-home``)."""
+    tenant = await db.get(Tenant, row.tenant_id)
+    return view | ({"setup": shop_setup(tenant, row)} if tenant else {})
 
 
 async def _listing_view(
@@ -292,10 +302,10 @@ class SettingsPayload(BaseModel):
 
 @seller_router.get("/settings", summary="The shop's marketplace settings")
 async def get_settings(
-    principal: ProfileViewer, listings: Listings, settings: SettingsDep
+    principal: ProfileViewer, listings: Listings, settings: SettingsDep, db: DbSession
 ) -> dict[str, Any]:
     row = await listings.settings_row(principal.require_tenant())
-    return await _with_images(_settings_view(row), row, settings)
+    return await _with_setup(db, await _with_images(_settings_view(row), row, settings), row)
 
 
 @seller_router.post("/settings/join", summary="Join ecomsbd Network (accept the seller terms)")
@@ -320,7 +330,7 @@ async def patch_settings(
     ):
         raise ForbiddenError(code=ErrorCode.MARKET_DISABLED)
     row = await listings.update_settings(principal.require_tenant(), changes)
-    return await _committed(db, _settings_view(row))
+    return await _committed(db, await _with_setup(db, _settings_view(row), row))
 
 
 @seller_router.post(
@@ -336,7 +346,8 @@ async def set_profile_image(
 ) -> dict[str, Any]:
     content = await image.read(MAX_IMAGE_BYTES + 1)
     row = await listings.set_profile_image(principal.require_tenant(), kind, content)
-    return await _committed(db, await _with_images(_settings_view(row), row, settings))
+    view = await _with_images(_settings_view(row), row, settings)
+    return await _committed(db, await _with_setup(db, view, row))
 
 
 class FromProductPayload(BaseModel):
@@ -347,13 +358,23 @@ class FromProductPayload(BaseModel):
 
 @seller_router.get("/listings", summary="The shop's listings")
 async def list_listings(
-    principal: Viewer, listings: Listings, settings: SettingsDep, status: str | None = None
+    principal: Viewer,
+    db: DbSession,
+    listings: Listings,
+    settings: SettingsDep,
+    status: str | None = None,
+    results: bool = False,
 ) -> dict[str, Any]:
-    rows = await listings.listings(principal.require_tenant(), status=status)
+    """``results``: also who sells each product, what they brought in 30 days, and its stock."""
+    tenant_id = principal.require_tenant()
+    rows = await listings.listings(tenant_id, status=status)
     terms = await listings.terms_of(rows)
-    return {
-        "items": [await _listing_view(row, listings, settings, known_terms=terms) for row in rows]
-    }
+    items = [await _listing_view(row, listings, settings, known_terms=terms) for row in rows]
+    if results and items:
+        brought = await product_results(db, settings, tenant_id, rows)
+        for item in items:
+            item["results"] = brought[item["id"]]
+    return {"items": items}
 
 
 @seller_router.post(

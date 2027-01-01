@@ -45,7 +45,14 @@ from app.reviews.service import (
 from app.reviews.summary import month_of
 from app.reviews.trust import HIRE_TAGS, PUBLIC_MIN_REVIEWS, REVIEW_WINDOW_DAYS
 
-__all__ = ["HireReviews", "hire_record", "open_hires", "pending_hires", "review_window"]
+__all__ = [
+    "HireReviews",
+    "hire_record",
+    "jobs_done",
+    "open_hires",
+    "pending_hires",
+    "review_window",
+]
 
 RECENT = 10
 
@@ -299,14 +306,8 @@ def _share_bps(part: int, whole: int) -> int:
     return part * 10_000 // whole
 
 
-async def hire_record(
-    db: AsyncSession, creator_tenant_id: uuid.UUID, now: datetime | None = None
-) -> dict[str, Any] | None:
-    """The creator's hires as the public profile shows them, or ``None`` under k = 5."""
-    from app.market.projections import band
-    from app.reviews.nightly import hire_ratings
-
-    now = now or utc_now()
+async def jobs_done(db: AsyncSession, creator_tenant_id: uuid.UUID) -> tuple[int, int]:
+    """``(handed in, of them late)`` over all of the creator's hires."""
     d = HireDeliverable
     handed = sa.or_(d.published_at.is_not(None), d.files_delivered_at.is_not(None))
     done, late = (
@@ -317,10 +318,22 @@ async def hire_record(
             ).where(d.creator_tenant_id == creator_tenant_id)
         )
     ).one()
+    return int(done or 0), int(late or 0)
+
+
+async def hire_record(
+    db: AsyncSession, creator_tenant_id: uuid.UUID, now: datetime | None = None
+) -> dict[str, Any] | None:
+    """The creator's hires as the public profile shows them, or ``None`` under k = 5."""
+    from app.market.projections import band
+    from app.reviews.nightly import hire_ratings
+
+    now = now or utc_now()
+    done, late = await jobs_done(db, creator_tenant_id)
     out: dict[str, Any] = {}
-    if finished := band(int(done or 0)):
+    if finished := band(done):
         out["finished_band"] = finished
-        out["on_time_bps"] = _share_bps(int(done) - int(late or 0), int(done))
+        out["on_time_bps"] = _share_bps(done - late, done)
     rating = (await hire_ratings(db, now, [creator_tenant_id])).get(creator_tenant_id)
     if rating is not None and rating["reviews"] >= PUBLIC_MIN_REVIEWS:
         c = counted(now, about=Party.CREATOR, tenants=[creator_tenant_id]).c

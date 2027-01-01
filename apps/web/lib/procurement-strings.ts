@@ -3,7 +3,6 @@
  * মাল, সরবরাহকারী, ক্রয় আদেশ, গুদাম, বাকি, পরিশোধ.
  */
 export const procurementEn = {
-  'nav.procurement': 'Purchasing',
   'pr.title': 'Purchasing',
   'pr.subtitle': 'Suppliers, purchase orders, receiving and what you owe. Every received unit goes through the stock ledger.',
   'pr.tab.orders': 'Purchase orders',
@@ -150,7 +149,6 @@ export const procurementEn = {
 } as const;
 
 export const procurementBn: Record<keyof typeof procurementEn, string> = {
-  'nav.procurement': 'মাল কেনা',
   'pr.title': 'মাল কেনা',
   'pr.subtitle': 'সরবরাহকারী, ক্রয় আদেশ, মাল বুঝে নেওয়া আর বাকি টাকা। প্রতিটি মাল স্টক খাতার মাধ্যমে যোগ হয়।',
   'pr.tab.orders': 'ক্রয় আদেশ',

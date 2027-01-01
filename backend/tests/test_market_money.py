@@ -84,7 +84,7 @@ from tests.test_auth_flow import auth_header
 from tests.test_manual_payments import payments_on  # noqa: F401  (fixture)
 from tests.test_market_attribution import _commissions, _deal, _order, _ship_and_finish
 from tests.test_market_deals import _ready, _take
-from tests.test_market_supply import market_flags  # noqa: F401  (fixture)
+from tests.test_market_supply import _seller, market_flags  # noqa: F401  (fixture)
 from tests.test_pricing import body, clean_book  # noqa: F401  (fixture)
 
 A = AccountKind
@@ -545,6 +545,102 @@ async def test_direct_statement_mark_paid_received_and_a_clawback(
 
 
 @pytest.mark.usefixtures("market_flags")
+async def test_paying_a_creator_number_proof_and_a_corrected_trx_id(
+    client: AsyncClient, db, settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Seller final, D17: the full number only where the shop pays, every look logged; a
+    screenshot the creator sees with the marked payment; a wrong TrxID can be corrected."""
+    from app.common import object_storage
+    from app.common.audit import AuditAction, AuditLog
+    from app.core.config import Settings
+
+    files: dict[str, bytes] = {}
+
+    class Storage:
+        def __init__(self, _settings: Any) -> None: ...
+
+        async def put(self, key: str, content: bytes, _type: str) -> None:
+            files[key] = content
+
+        async def delete(self, key: str) -> None:
+            files.pop(key)
+
+        async def presigned_get_url(self, key: str, **_: Any) -> str:
+            return f"https://r2.example.test/{key}"
+
+    monkeypatch.setattr(object_storage, "ObjectStorage", Storage)
+    monkeypatch.setattr(Settings, "r2_configured", property(lambda _self: True))
+
+    deal = await _deal(client)
+    shop, creator = auth_header(deal["shop"]), auth_header(deal["creator"])
+    await _released(client, db, settings, deal, "01700000044")
+    statement_id = await _issue(settings, deal, days=1)
+    path = f"/v1/market/statements/{statement_id}"
+    await client.put(
+        "/v1/market/creator/receive-method",
+        json={"kind": "BKASH", "number": "01700000099"},
+        headers=creator,
+    )
+
+    async def looks() -> int:
+        async with system_session("test: who opened the number") as sdb:
+            return int(
+                await sdb.scalar(
+                    sa.select(sa.func.count()).where(
+                        AuditLog.action == str(AuditAction.MARKET_PAYOUT_NUMBER_VIEWED),
+                        AuditLog.entity_id == str(statement_id),
+                    )
+                )
+                or 0
+            )
+
+    listed = await client.get("/v1/market/statements", headers=shop)
+    who = listed.json()["items"][0]["creator"]
+    assert (who["handle"], who["pay_to_kind"]) == (deal["creator"]["handle"], "BKASH")
+    assert who["pay_to_masked"] and "01700000099" not in listed.text
+    quiet = (await client.get(f"{path}?number=false", headers=shop)).json()
+    assert "pay_to" not in quiet and await looks() == 0
+    assert quiet["commissions"][0]["title_en"] and quiet["commissions"][0]["earned_at"]
+    for n in (1, 2):
+        assert (await client.get(path, headers=shop)).json()["pay_to"]["number"] == "01700000099"
+        assert await looks() == n
+
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+    text = await client.post(f"{path}/proof", files={"image": ("a.txt", b"hi")}, headers=shop)
+    assert text.status_code == 422 and text.json()["details"]["reason"] == "type"
+    theirs = await client.post(f"{path}/proof", files={"image": ("a.png", png)}, headers=creator)
+    assert theirs.status_code == 403
+    outsider = auth_header(await _seller(client))
+    hidden = await client.post(f"{path}/proof", files={"image": ("a.png", png)}, headers=outsider)
+    assert hidden.status_code == 404 and not files
+    for _ in range(2):
+        added = await client.post(f"{path}/proof", files={"image": ("a.png", png)}, headers=shop)
+        assert added.status_code == 201 and added.json()["proof_url"], added.text
+    assert len(files) == 1  # a new picture takes the old one's place
+    before = (await client.get(path, headers=creator)).json()
+    assert before["proof_url"] is None  # nothing is said to be paid yet
+
+    paid = await client.post(f"{path}/mark-paid", json={"trx_ref": "bKash AAA111"}, headers=shop)
+    assert paid.json()["state"] == "PAID_MARKED" and paid.json()["check_until"]
+    same = await client.post(f"{path}/mark-paid", json={"trx_ref": "bKash BBB222"}, headers=shop)
+    assert same.json()["trx_ref"] == "bKash AAA111"  # installed apps press it twice
+    fixed = await client.post(
+        f"{path}/mark-paid", json={"trx_ref": "bKash BBB222", "change": True}, headers=shop
+    )
+    assert fixed.json()["trx_ref"] == "bKash BBB222"
+    assert fixed.json()["check_until"] > paid.json()["check_until"]
+    seen = (await client.get(path, headers=creator)).json()
+    assert seen["proof_url"] and seen["trx_ref"] == "bKash BBB222"
+    summary = (await client.get("/v1/market/money/summary", headers=shop)).json()
+    assert summary["due"]["count"] == summary["late"]["count"] == 0
+    assert summary["paid"]["weeks"][-1]["amount_paisa"] == 10_000 == summary["paid"]["total_paisa"]
+
+    await client.post(f"{path}/received", headers=creator)
+    closed = await client.post(f"{path}/proof", files={"image": ("a.png", png)}, headers=shop)
+    assert closed.status_code == 409
+
+
+@pytest.mark.usefixtures("market_flags")
 async def test_overdue_blocks_new_contracts_and_paid_marked_auto_confirms(
     client: AsyncClient, db, settings
 ) -> None:
@@ -616,6 +712,11 @@ async def test_fee_invoice_is_paid_with_a_trx_id(client: AsyncClient, db, settin
 
     listed = (await client.get("/v1/market/fee-invoices", headers=auth_header(deal["shop"]))).json()
     assert [i["amount_paisa"] for i in listed["items"]] == [1_000]
+    # The running bill of a month is the sum its invoice asks for.
+    assert (listed["running"]["month"], listed["running"]["amount_paisa"]) == (month, 1_000)
+    home = (await client.get("/v1/market/seller-home", headers=auth_header(deal["shop"]))).json()
+    bill = next(r for r in home["needs"] if r["kind"] == "BILL")
+    assert (bill["amount_paisa"], bill["days_late"], bill["id"]) == (1_000, 1, str(invoice_id))
     trx = "TX" + uuid.uuid4().hex[:10].upper()
     paid = await client.post(
         f"/v1/market/fee-invoices/{invoice_id}/pay",

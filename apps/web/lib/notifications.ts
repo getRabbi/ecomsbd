@@ -73,7 +73,7 @@ export interface NotificationPreferences {
  */
 const WEB_ROUTES: Record<string, string> = {
   // Plans (Q3): low SMS / calls and plan reminders open the workstation page.
-  billing: '/workstation#plans',
+  billing: '/creators/plan#plans',
   customers: '/customers?segment=FOLLOW_UP_DUE',
   receivables: '/money/receivables',
   payouts: '/money/payouts',
@@ -97,7 +97,7 @@ const WEB_ROUTES: Record<string, string> = {
   payables: '/procurement/payables',
   forecasting: '/forecasting',
   // V5 Phase M2: the API names the side (seller section or creator Studio).
-  market_seller: '/creators/contracts',
+  market_seller: '/creators/work?tab=products&show=creators',
   market_studio: '/studio/deals',
   // V5 Phase M5: a new matching deal, the morning digest → the Studio feed.
   market_studio_feed: '/studio',
@@ -106,16 +106,16 @@ const WEB_ROUTES: Record<string, string> = {
   // V5 WP-M6.1: a level up → the Studio's level page.
   market_studio_level: '/studio/level',
   // V6 WP-H2.3: hires and campaigns, per side; a social connection that ran out.
-  hire: '/creators/hires',
-  hire_seller: '/creators/hires',
+  hire: '/creators/work?tab=jobs',
+  hire_seller: '/creators/work?tab=jobs',
   hire_studio: '/studio/hires',
-  hire_campaign: '/creators/campaigns',
+  hire_campaign: '/creators/work?tab=jobs&show=briefs',
   hire_opportunity: '/studio/opportunities',
   hire_channels: '/studio/channels',
   // R2 F3: the rest of the network's targets (app/market/notify.py).
   market_studio_earnings: '/studio/earnings',
   market_seller_money: '/creators/money',
-  market_seller_disputes: '/creators/disputes',
+  market_seller_disputes: '/creators/money?tab=disputes',
   market_studio_disputes: '/studio/disputes',
 };
 
@@ -124,7 +124,7 @@ const WEB_ROUTES: Record<string, string> = {
  * side, or that would leave the Network for the Workstation, are mapped here.
  */
 const APP_ROUTES: Record<NotificationApp, Record<string, string>> = {
-  network: { network_access: '/home', hire: '/creators/hires', order: '/creators/deals?tab=orders', orders: '/creators/deals?tab=orders' },
+  network: { network_access: '/home', hire: '/creators/work?tab=jobs', order: '/creators/orders', orders: '/creators/orders' },
   studio: { network_access: '/studio', hire: '/studio/hires' },
   workstation: {},
 };
@@ -144,7 +144,7 @@ const RECORD_ROUTES: Record<string, (id: string) => string> = {
 export function hrefFor(notification: Pick<AppNotification, 'payload'>, app?: NotificationApp): string | null {
   const route = notification.payload?.target?.route;
   // The low-balance notification's button: straight to the packs.
-  if (route === 'billing' && notification.payload?.target?.action === 'top_up') return '/workstation#top-up';
+  if (route === 'billing' && notification.payload?.target?.action === 'top_up') return '/creators/plan#top-up';
   const id = notification.payload?.target?.id;
   const review = route ? dealReviewHref(WEB_ROUTES[route], notification.payload?.target) : null;
   if (review) return review;

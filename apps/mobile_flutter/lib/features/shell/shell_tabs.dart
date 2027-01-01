@@ -1,5 +1,6 @@
 import '../../data/auth/auth_models.dart';
 import '../../design/components/navigation.dart';
+import '../seller/seller_bars.dart';
 
 /// Where a signed-in seller is: the creator network (the app's front door,
 /// network-first D1) or the Workstation (orders, COD, stock), which is its own
@@ -8,8 +9,8 @@ enum ShellArea { network, workstation }
 
 /// The five tabs (network-first D4/D5, P7):
 ///
-/// * a shop in the network: Home · Creators · Deals · Messages · More (More
-///   holds Payments, Shop profile, Campaigns, Hires, Settings, Workstation);
+/// * a shop in the network: Home · Creators · Work · Orders · Payments (messages and the
+///   shop itself, with its plan, settings and Workstation, are in the bar on top);
 /// * a shop in its Workstation: Home · Orders · Inbox · Money · More, the
 ///   business tabs as they were;
 /// * a creator workspace: Home · Opportunities · My work · Earnings · Profile.
@@ -29,13 +30,7 @@ List<ShellTab> shellTabs({
     ];
   }
   if (area == ShellArea.workstation) return MainDestination.values;
-  return const <ShellTab>[
-    MainDestination.home,
-    MarketDestination.creators,
-    MarketDestination.deals,
-    MarketDestination.messages,
-    MainDestination.more,
-  ];
+  return SellerDestination.values;
 }
 
 /// The tabs for a signed-in profile in [area]. Never called without a

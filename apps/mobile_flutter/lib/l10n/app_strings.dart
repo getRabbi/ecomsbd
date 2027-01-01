@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import 'app_locale.dart';
 import 'app_strings_data.dart';
+import 'seller_final_strings.dart';
 
 /// Seller-facing copy in the selected language.
 ///
@@ -35,7 +36,12 @@ class AppStrings {
   /// Look up [key], substituting `{name}` placeholders from [vars].
   String t(String key, [Map<String, Object?>? vars]) {
     final table = locale == AppLocale.en ? englishStrings : banglaStrings;
-    var value = table[key] ?? englishStrings[key];
+    final own = !readsAsShop
+        ? null
+        : locale == AppLocale.en
+        ? shopWordsEn[key]
+        : shopWordsBn[key];
+    var value = own ?? table[key] ?? englishStrings[key];
     assert(value != null, 'Missing translation for "$key"');
     value ??= key;
     if (vars != null && vars.isNotEmpty) {
@@ -70,6 +76,11 @@ class AppStrings {
     <String, Object?>{'count': count, ...?vars},
   );
 }
+
+/// Whether the open workspace is a shop. A shop has its own words for what the Studio calls a
+/// deal, a listing, a hire or a statement: product, job, payment ([shopWordsEn]). The shell
+/// sets it with every workspace; like [activeAppLocale] it is also read without a context.
+bool readsAsShop = false;
 
 final RegExp _counted = RegExp(r'\{(\w+)\|([^|{}]*)\|([^|{}]*)\}');
 

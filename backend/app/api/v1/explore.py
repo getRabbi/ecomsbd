@@ -38,12 +38,14 @@ from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 from app.discovery.hire.advice import bid_advice
 from app.discovery.hire.signals import served
-from app.discovery.models import DiscoveryEntityStats
+from app.discovery.models import DiscoveryEntityStats, DiscoveryInteraction, InteractionKind
 from app.entitlements.catalog import Entitlement
 from app.market.images import image_urls
 from app.market.models import MarketPublicCreator
+from app.market.together import results
 from app.product_events.models import ProductEventName
 from app.product_events.service import ProductEventService
+from app.promotions.offers import OfferService
 from app.reviews.summary import creator_lines
 from app.tenants.roles import Permission
 
@@ -53,6 +55,8 @@ boards_router = APIRouter(tags=["creator-explore"])
 MAX_LISTS = 30
 EXPLORE_PER_MINUTE = 60
 MAX_ITEMS = 200
+MAX_TOTALS = 60
+MAX_PAISA = 100_000_000
 
 
 Seller = Annotated[Principal, Depends(seller_browse)]
@@ -82,6 +86,11 @@ class ExploreQuery(BaseModel):
     pricing_model: Literal["FLAT", "CPM", "FLAT_PLUS_CPM", "CPC"] | None = None
     language: str | None = Field(default=None, max_length=20)
     min_rating: float | None = Field(default=None, ge=0, le=5)
+    #: Creators this shop works with; each then has ``with_you``.
+    working: bool = False
+    following: bool = False
+    #: "New here": their profile opened in the last two weeks.
+    new: bool = False
     sort: Literal[
         "recommended",
         "best_value",
@@ -117,6 +126,9 @@ async def _card(row: engine.Row, settings: SettingsDep) -> dict[str, Any]:
         "reasons": row.reasons,
         "districts": list(row.about.get("districts") or [])[:3],
         "on_time_bps": row.on_time_bps,
+        "on_time_of": row.on_time_of,
+        "arrive_bps": row.arrive_bps,
+        "arrive_of": row.arrive_of,
     }
 
 
@@ -144,7 +156,7 @@ async def explore(
     )
     if filters.advanced() and not advanced:
         await entitlements.require(tenant_id, Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS)
-    rows = await engine.explore(
+    found = await engine.explore(
         db,
         tenant_id,
         filters,
@@ -152,18 +164,23 @@ async def explore(
         price_format=query.price_format,
         exclude_test=await _hide_test(db, principal),
     )
+    rows = found.rows
     page = rows[query.offset : query.offset + query.limit]
     end = query.offset + len(page)
+    ids = [r.tenant_id for r in page if r.tenant_id is not None]
+    together = await results(db, tenant_id, ids) if query.working else {}
     # The newest review with words, one line per card.
     lines = await creator_lines(
         db,
         utc_now(),
-        [r.tenant_id for r in page if r.tenant_id is not None],
+        ids,
         include_test=await viewer_is_test(db, principal),
     )
     return served() | {
         "items": [
-            await _card(r, settings) | {"review": r.tenant_id and lines.get(r.tenant_id)}
+            await _card(r, settings)
+            | {"review": r.tenant_id and lines.get(r.tenant_id)}
+            | ({"with_you": r.tenant_id and together.get(r.tenant_id)} if query.working else {})
             for r in page
         ],
         "total": len(rows),
@@ -171,6 +188,31 @@ async def explore(
         "advanced_filters": advanced,
         # The "from" price of each format over everyone found, not over this page.
         "format_prices": engine.format_prices(rows),
+        # The page around the list, the same whatever is filtered: the goals' "from" prices,
+        # the niches to pick from, and how many creators this shop works with.
+        "all_prices": engine.format_prices(found.everyone),
+        "all_niches": engine.niches_of(found.everyone),
+        "working": found.working,
+    }
+
+
+@router.get("/creators/totals", summary="What these prices cost me in all")
+async def totals(
+    amounts: Annotated[str, Query(min_length=1, max_length=700, pattern=r"^\d+(,\d+)*$")],
+    principal: Seller,
+    db: DbSession,
+    settings: SettingsDep,
+) -> dict[str, Any]:
+    """``{a creator's price: this shop's sum with the fee, its VAT and the best offer}``, for
+    the cards of one page. ``POST /hires/quote`` asks again for the picked creator."""
+    asked = {int(part) for part in amounts.split(",")}
+    if len(asked) > MAX_TOTALS or not all(0 < amount <= MAX_PAISA for amount in asked):
+        raise ValidationError(
+            "Ask for up to 60 prices", details={"field": "amounts", "reason": "limit"}
+        )
+    quotes = await OfferService(db, settings).hire_quotes(principal.require_tenant(), asked)
+    return {
+        "items": {str(amount): quotes[amount]["seller_total_paisa"] for amount in sorted(asked)}
     }
 
 
@@ -340,51 +382,127 @@ async def _list(db: DbSession, list_id: uuid.UUID) -> SellerShortlist:
     return row
 
 
-async def _views(
-    db: DbSession, settings: SettingsDep, tenant_id: uuid.UUID, list_id: uuid.UUID | None = None
-) -> list[dict[str, Any]]:
-    """The shop's lists with their creators, newest first: two reads, however many lists."""
-    lists, items = SellerShortlist, SellerShortlistItem
-    stmt = (
-        sa.select(lists, items, CreatorProfile.handle)
+async def _lists(
+    db: DbSession,
+    settings: SettingsDep,
+    tenant_id: uuid.UUID,
+    list_id: uuid.UUID | None = None,
+    *,
+    loose: bool = False,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The shop's lists with their creators, newest first: two reads, however many lists.
+    ``loose``: also the creators saved from a match before a save went into a list."""
+    lists, items, act = SellerShortlist, SellerShortlistItem, DiscoveryInteraction
+    stmt: Any = (
+        sa.select(
+            lists.id.label("list_id"),
+            lists.name,
+            lists.created_at,
+            items.id.label("item_id"),
+            items.note,
+            items.created_at.label("at"),
+            CreatorProfile.handle,
+            sa.cast(sa.null(), sa.String(24)).label("act"),
+        )
         .select_from(lists)
         .outerjoin(items, items.shortlist_id == lists.id)
         .outerjoin(CreatorProfile, CreatorProfile.tenant_id == items.creator_tenant_id)
         .where(lists.tenant_id == tenant_id)
-        .order_by(lists.created_at.desc(), lists.id, items.created_at.desc())
     )
     if list_id is not None:
         stmt = stmt.where(lists.id == list_id)
+    if loose:
+        nothing = (lists.id, lists.name, lists.created_at, items.id, items.note)
+        stmt = stmt.union_all(
+            sa.select(
+                *(sa.cast(sa.null(), column.type) for column in nothing),
+                act.occurred_at,
+                CreatorProfile.handle,
+                act.kind,
+            )
+            .join(CreatorProfile, CreatorProfile.tenant_id == act.target_tenant_id)
+            .where(
+                act.tenant_id == tenant_id,
+                act.kind.in_((InteractionKind.SAVE_CREATOR, InteractionKind.UNSAVE_CREATOR)),
+            )
+        )
     with allow_cross_tenant("shortlist: the saved creators' current public handles"):
         rows = (await db.execute(stmt)).all()
-    handles = sorted({handle for _row, _item, handle in rows if handle})
+    # The newest of a creator's saves and unsaves is the one that holds.
+    last = {r.handle: r.act for r in sorted((r for r in rows if r.act), key=lambda r: r.at)}
+    listed = {r.handle for r in rows if r.item_id}
+    left = [h for h, kind in last.items() if kind == InteractionKind.SAVE_CREATOR]
+    left = [h for h in reversed(left) if h and h not in listed]
+    handles = sorted({h for h in listed if h} | set(left))
     cards = {r.handle: r for r in await engine.load(db, handles=handles)} if handles else {}
     out: dict[uuid.UUID, dict[str, Any]] = {}
-    for row, item, handle in rows:
-        view = out.setdefault(
-            row.id, {"id": row.id, "name": row.name, "created_at": row.created_at, "items": []}
+    for r in sorted(
+        (r for r in rows if r.list_id), key=lambda r: (r.created_at, r.list_id.hex), reverse=True
+    ):
+        out.setdefault(
+            r.list_id, {"id": r.list_id, "name": r.name, "created_at": r.created_at, "items": []}
         )
-        if item is None:
-            continue
-        card = cards.get(handle or "")
-        view["items"].append(
+    for r in sorted((r for r in rows if r.item_id), key=lambda r: r.at, reverse=True):
+        card = cards.get(r.handle or "")
+        out[r.list_id]["items"].append(
             {
-                "id": item.id,
-                "note": item.note,
+                "id": r.item_id,
+                "note": r.note,
                 # A creator who left or hid the profile stays listed, without data.
                 "creator": await _card(card, settings) if card else None,
             }
         )
-    return list(out.values())
+    saved = [
+        # Whose card it is, as the matching's own cards say: taking the save back needs it.
+        {**await _card(cards[h], settings), "creator_tenant_id": cards[h].tenant_id}
+        for h in left
+        if h in cards
+    ]
+    return list(out.values()), saved
+
+
+async def _forget(db: DbSession, seller: uuid.UUID, creators: list[uuid.UUID]) -> None:
+    """Creators just taken out of a list. Whoever is in no other list is not saved any more,
+    also when the save began on a match."""
+    listed = set(
+        await db.scalars(
+            sa.select(SellerShortlistItem.creator_tenant_id).where(
+                SellerShortlistItem.creator_tenant_id.in_(creators)
+            )
+        )
+    )
+    act = DiscoveryInteraction
+    rows = await db.execute(
+        sa.select(act.target_tenant_id, act.kind)
+        .where(
+            act.tenant_id == seller,
+            act.target_tenant_id.in_([one for one in creators if one not in listed]),
+            act.kind.in_((InteractionKind.SAVE_CREATOR, InteractionKind.UNSAVE_CREATOR)),
+        )
+        .order_by(act.occurred_at)
+    )
+    for creator, kind in dict(rows.tuples().all()).items():
+        if kind == InteractionKind.SAVE_CREATOR:
+            db.add(
+                act(
+                    tenant_id=seller,
+                    kind=str(InteractionKind.UNSAVE_CREATOR),
+                    target_tenant_id=creator,
+                    occurred_at=utc_now(),
+                )
+            )
+    await db.flush()
 
 
 async def _view(db: DbSession, settings: SettingsDep, row: SellerShortlist) -> dict[str, Any]:
-    return (await _views(db, settings, row.tenant_id, row.id))[0]
+    return (await _lists(db, settings, row.tenant_id, row.id))[0][0]
 
 
 @router.get("/shortlists", summary="My shortlists")
 async def shortlists(principal: Seller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
-    return {"items": await _views(db, settings, principal.require_tenant())}
+    """``saved``: creators saved without a list."""
+    items, saved = await _lists(db, settings, principal.require_tenant(), loose=True)
+    return {"items": items, "saved": saved}
 
 
 @router.post("/shortlists", status_code=201, summary="New shortlist")
@@ -407,11 +525,15 @@ async def create_shortlist(
 @router.delete("/shortlists/{list_id}", status_code=204, summary="Delete a shortlist")
 async def delete_shortlist(list_id: uuid.UUID, principal: Seller, db: DbSession) -> Response:
     row = await _list(db, list_id)
-    await db.execute(
-        sa.delete(SellerShortlistItem).where(SellerShortlistItem.shortlist_id == row.id)
+    out = await db.scalars(
+        sa.delete(SellerShortlistItem)
+        .where(SellerShortlistItem.shortlist_id == row.id)
+        .returning(SellerShortlistItem.creator_tenant_id)
     )
+    gone = list(out)
     await db.delete(row)
     await db.flush()
+    await _forget(db, principal.require_tenant(), gone)
     return Response(status_code=204)
 
 
@@ -477,6 +599,8 @@ async def remove_item(
     item = await db.get(SellerShortlistItem, item_id)
     if item is None or item.shortlist_id != list_id:
         raise NotFoundError()
+    creator = item.creator_tenant_id
     await db.delete(item)
     await db.flush()
+    await _forget(db, principal.require_tenant(), [creator])
     return Response(status_code=204)

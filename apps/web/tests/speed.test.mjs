@@ -87,7 +87,7 @@ test('P4: table rows load only inside tables; every other loading spot uses Load
 
 test('P4: pages show a skeleton, not a blank screen, before /me answers', () => {
   assert.match(read('components/network/Access.tsx'), /if \(state === null\) return <PageSkeleton \/>;/);
-  assert.match(read('app/(app)/(seller)/home/page.tsx'), /if \(!known\) \{[\s\S]*?return <PageSkeleton \/>;/);
+  assert.match(read('app/(app)/(seller)/home/page.tsx'), /if \(!known\) return <PageSkeleton \/>;/);
   assert.match(read('app/(app)/(studio)/studio/page.tsx'), /if \(!me\) return <PageSkeleton \/>;/);
   const ui = read('components/ui.tsx');
   assert.match(ui, /export function LoadingBlock/);

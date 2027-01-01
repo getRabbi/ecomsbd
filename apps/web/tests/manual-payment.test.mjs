@@ -44,8 +44,8 @@ test('refusals read as plain copy', () => {
 });
 
 test('packs: the server says whether they are on sale, and only the owner asks', async () => {
-  const page = await readFile(new URL('../app/(app)/(shared)/workstation/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /permissions && owner \? '\/billing\/packs' : null/);
+  const page = await readFile(new URL('../components/seller/plan/SellerPlan.tsx', import.meta.url), 'utf8');
+  assert.match(page, /owner \? '\/billing\/packs' : null/);
   assert.match(page, /const owner = can\('billing\.manage'\)/);
   assert.match(page, /<PackShop /);
   const shop = await readFile(new URL('../components/fees/PackShop.tsx', import.meta.url), 'utf8');

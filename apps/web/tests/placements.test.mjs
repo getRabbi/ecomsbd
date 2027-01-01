@@ -116,7 +116,7 @@ test('the frame is flat, still under reduced motion, and light for the pages tha
     assert.match(source, /import type \{[^}]*\} from '@\/lib\/placements'/, `${file}: one language reaches the public page`);
     assert.doesNotMatch(source, /site\.module\.css'|liquid-glass/, file);
   }
-  const explore = read('components/market-v2/CreatorsTools.tsx');
+  const explore = read('components/seller/creators/MoreWays.tsx');
   assert.match(explore, /dynamic\(\s*\(\) => import\('@\/components\/hire\/AdPlacementGuide'\)/);
 });
 

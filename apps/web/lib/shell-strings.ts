@@ -6,23 +6,18 @@
  * who set up on the phone recognises every label here.
  */
 export const shellEn = {
-  'nav.daily': 'Daily',
   'nav.moneyGroup': 'Money',
-  'nav.grow': 'Grow',
-  'nav.manage': 'Manage',
-  'nav.moneyOverview': 'Money overview',
-  'nav.connections': 'Connections',
+  'nav.connections': 'Connect your shop',
   'nav.collapse': 'Collapse sidebar',
   'nav.expand': 'Expand sidebar',
   'nav.open': 'Open menu',
   'nav.close': 'Close menu',
-  'nav.more': 'More',
   'nav.tabs': 'Main tabs',
   'nav.main': 'Main navigation',
   'nav.skip': 'Skip to content',
 
   'top.search': 'Search orders, customers, products…',
-  'top.search.network': 'Search creators, deals and creator orders…',
+  'top.search.network': 'Search creators, orders or products…',
   'top.search.studio': 'Search deals and brands…',
   'shell.tab.network': 'ecomsbd Seller',
   'shell.tab.studio': 'ecomsbd Creator',
@@ -102,15 +97,9 @@ export const shellEn = {
   'onb.manualBody':
     'Orders, tracking and payout statements can all be run manually. Connect Steadfast, Pathao or RedX whenever you are ready.',
 
-  'set.shopSection': 'Shop details',
-  'set.shopHint': 'The same details the mobile app shows. A change here applies to both.',
   'set.saving': 'Saving…',
   'set.noChanges': 'Nothing to save yet.',
   'set.readOnly': 'Only the shop owner can change these details.',
-  'set.fixedTitle': 'Set by ecomsbd',
-  'set.status': 'Status',
-  'set.workspace': 'Shop workspace',
-  'set.workspaceHint': 'Everything else about the shop is managed in its own section.',
 
   'pal.label': 'Search and quick actions',
   'pal.placeholder': 'Search orders, customers, products — or jump to a page',
@@ -191,26 +180,31 @@ export const shellEn = {
     'Shopify, WooCommerce, your own website, Messenger and WhatsApp will connect here. Couriers stay fully active.',
   'int.comingSoonDetail':
     'This connection is not available yet. Your saved setup is kept for when it launches.',
+  'nav.campaigns': 'Campaigns',
+  'nav.procurement': 'Buying stock',
+  'nav.forecasting': 'What runs out next',
+  'nav.riskProvider': 'Risk provider',
+  'nav.deliveryRules': 'Delivery rules',
+  'nav.callVoice': 'Confirmation call voice',
+  'nav.autopilot': 'Autopilot',
+  'nav.extension': 'Browser extension',
+  'nav.sms': 'SMS',
+  'nav.features': 'Features',
 } as const;
 
 export const shellBn: Record<keyof typeof shellEn, string> = {
-  'nav.daily': 'প্রতিদিন',
-  'nav.moneyGroup': 'টাকা-পয়সা',
-  'nav.grow': 'ব্যবসা বাড়ান',
-  'nav.manage': 'পরিচালনা',
-  'nav.moneyOverview': 'টাকার সারসংক্ষেপ',
-  'nav.connections': 'সংযোগ',
+  'nav.moneyGroup': 'টাকা',
+  'nav.connections': 'দোকান কানেক্ট করুন',
   'nav.collapse': 'সাইডবার ছোট করুন',
   'nav.expand': 'সাইডবার বড় করুন',
   'nav.open': 'মেনু খুলুন',
   'nav.close': 'মেনু বন্ধ করুন',
-  'nav.more': 'আরও',
   'nav.tabs': 'প্রধান ট্যাব',
   'nav.main': 'প্রধান নেভিগেশন',
   'nav.skip': 'মূল অংশে যান',
 
   'top.search': 'অর্ডার, কাস্টমার, পণ্য খুঁজুন…',
-  'top.search.network': 'ক্রিয়েটর, ডিল আর ক্রিয়েটরের অর্ডার খুঁজুন…',
+  'top.search.network': 'ক্রিয়েটর, অর্ডার বা পণ্য খুঁজুন…',
   'top.search.studio': 'ডিল আর ব্র্যান্ড খুঁজুন…',
   'shell.tab.network': 'ecomsbd সেলার',
   'shell.tab.studio': 'ecomsbd ক্রিয়েটর',
@@ -290,15 +284,9 @@ export const shellBn: Record<keyof typeof shellEn, string> = {
   'onb.manualBody':
     'অর্ডার, ট্র্যাকিং আর পেআউট স্টেটমেন্ট দিয়ে পুরো হিসাব ম্যানুয়ালি চালানো যাবে। তৈরি হলে Steadfast, Pathao বা RedX যুক্ত করুন।',
 
-  'set.shopSection': 'শপের তথ্য',
-  'set.shopHint': 'মোবাইল অ্যাপেও একই তথ্য দেখায়। এখানে বদলালে দুই জায়গাতেই বদলাবে।',
   'set.saving': 'সংরক্ষণ হচ্ছে…',
   'set.noChanges': 'সংরক্ষণের মতো কোনো পরিবর্তন নেই।',
   'set.readOnly': 'শুধু শপের মালিক এই তথ্য বদলাতে পারেন।',
-  'set.fixedTitle': 'ecomsbd নির্ধারিত',
-  'set.status': 'অবস্থা',
-  'set.workspace': 'শপের ওয়ার্কস্পেস',
-  'set.workspaceHint': 'শপের বাকি সব কিছু নিজ নিজ সেকশন থেকে পরিচালনা করুন।',
 
   'pal.label': 'খোঁজা ও দ্রুত কাজ',
   'pal.placeholder': 'অর্ডার, কাস্টমার, পণ্য খুঁজুন — অথবা কোনো পেজে যান',
@@ -378,4 +366,14 @@ export const shellBn: Record<keyof typeof shellEn, string> = {
   'int.comingSoonHint':
     'Shopify, WooCommerce, নিজের ওয়েবসাইট, Messenger ও WhatsApp এখানে যুক্ত হবে। কুরিয়ার পুরোপুরি চালু আছে।',
   'int.comingSoonDetail': 'এই সংযোগ এখনো চালু হয়নি। চালু হলে ব্যবহারের জন্য আপনার সংরক্ষিত সেটআপ রাখা আছে।',
+  'nav.campaigns': 'ক্যাম্পেইন',
+  'nav.procurement': 'মাল কেনা',
+  'nav.forecasting': 'সামনে কী শেষ হবে',
+  'nav.riskProvider': 'রিস্ক প্রোভাইডার',
+  'nav.deliveryRules': 'ডেলিভারি নিয়ম',
+  'nav.callVoice': 'কনফার্মেশন কলের ভয়েস',
+  'nav.autopilot': 'অটোপাইলট',
+  'nav.extension': 'ব্রাউজার এক্সটেনশন',
+  'nav.sms': 'SMS',
+  'nav.features': 'ফিচার',
 };

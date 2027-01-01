@@ -58,13 +58,13 @@ test('every refusal the API names reads as plain copy', () => {
   assert.equal(refusalKey(null), null);
 });
 
-test('the card asks the server first, only the owner asks, and it sits on Workstation', async () => {
+test('the card asks the server first, only the owner asks, and it sits on the plan page', async () => {
   const card = await readFile(new URL('../components/Referral.tsx', import.meta.url), 'utf8');
   assert.match(card, /canUse \? '\/referrals' : null/);
   assert.match(card, /shop\.can\('billing\.manage'\)/);
   assert.match(card, /!data\.available/);
   assert.equal((card.match(/api\.post/g) ?? []).length, 2);
-  const page = await readFile(new URL('../app/(app)/(shared)/workstation/page.tsx', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../components/seller/plan/SellerPlan.tsx', import.meta.url), 'utf8');
   assert.match(page, /<Referral \/>/);
   const i18n = await readFile(new URL('../lib/i18n.ts', import.meta.url), 'utf8');
   assert.match(i18n, /\.\.\.referralEn,/);

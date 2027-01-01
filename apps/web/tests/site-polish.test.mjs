@@ -19,8 +19,8 @@ test('S1: the word under the logo is Seller, Creator or Workstation', () => {
   assert.equal(en['shell.networkTagline'], 'Seller');
   assert.equal(en['shell.creatorTagline'], 'Creator');
   assert.equal(en['shell.workstationTagline'], 'Workstation');
-  assert.equal(en['shell.backToNetwork'], '← Seller');
-  for (const key of ['shell.networkTagline', 'shell.creatorTagline', 'shell.backToNetwork', 'shell.appCreator']) assert.ok(bn[key], key);
+  assert.equal(en['shell.backToNetwork'], 'Back to creators');
+  for (const key of ['shell.networkTagline', 'shell.creatorTagline', 'shell.backToNetwork']) assert.ok(bn[key], key);
   const shell = read('components/shell.tsx');
   assert.match(shell, /<span className="sidebar__name">\{t\('app\.name'\)\}<\/span>/);
   assert.match(shell, /shell\.creatorTagline/);
@@ -47,7 +47,7 @@ test('S2: phone navigation: five bottom tabs, a real drawer, 44 px targets, tabl
   assert.match(shell, /data-testid="drawer-close"/);
   assert.match(shell, /html\.style\.overflow = 'hidden'/);
   assert.match(shell, /const navOpen = navOpenAt !== null && navOpenAt === pathname;/);
-  for (const href of ['/home', '/creators/explore', '/creators/deals', '/creators/inbox', '/studio', '/studio/opportunities', '/studio/work', '/studio/earnings']) {
+  for (const href of ['/home', '/creators/explore', '/creators/work', '/creators/orders', '/creators/money', '/studio', '/studio/opportunities', '/studio/work', '/studio/earnings']) {
     assert.ok(shell.includes(`{ href: '${href}'`), href);
   }
   const css = read('app/globals.css');
@@ -56,25 +56,17 @@ test('S2: phone navigation: five bottom tabs, a real drawer, 44 px targets, tabl
   assert.match(css, /env\(safe-area-inset-bottom\)/);
   assert.match(read('components/DataTable.tsx'), /data-label=\{column\.header\}/);
   assert.match(read('app/layout.tsx'), /viewportFit: 'cover'/);
-  for (const key of ['nav.close', 'nav.more', 'nav.tabs']) assert.ok(en[key] && bn[key], key);
+  for (const key of ['nav.close', 'nav.tabs']) assert.ok(en[key] && bn[key], key);
 });
 
-test('S3: Home blocks show their own skeleton and retry, never a lie while loading', () => {
-  const blocks = read('components/network/SellerHomeBlocks.tsx');
-  const top = read('components/market-v2/SellerHome.tsx');
-  assert.match(top, /!data && !overview\.error \? \(\s*<div data-testid="home-overview-skeleton">\s*<LoadingBlock/);
-  assert.match(top, /onRetry=\{overview\.reload\}/);
-  assert.match(blocks, /!overview && !failed \? \(\s*<LoadingBlock/);
-  assert.match(blocks, /\{!list\.data && !list\.error \? <LoadingBlock/);
-  assert.match(blocks, /onRetry=\{settings\.reload\}/);
-  assert.match(blocks, /settings\.data \? t\('sp\.meter'/);
+test('S3: Home shows its own skeleton and retry, never a lie while loading', () => {
+  const home = read('components/seller/home/SellerHome.tsx');
+  assert.match(home, /asks && !data && !home\.error \? \(/);
+  assert.match(home, /<Holding height=\{350\} label=/);
+  assert.match(home, /onRetry=\{home\.reload\}/);
   const feed = read('components/market/SellerFeed.tsx');
-  assert.match(feed, /!first\.data && !first\.error \? <CardSkeletons \/> : null/);
+  assert.match(feed, /!first\.data && !first\.error \? <CardsOnTheWay \/> : null/);
   assert.match(feed, /hidden=\{!first\.data && !first\.error\}/);
-  const home = read('app/(app)/(seller)/home/page.tsx');
-  assert.match(home, /hidden=\{!setupReady\}/);
-  assert.match(home, /!resultsReady \? \(\s*<LoadingBlock/);
-  assert.match(home, /if \(!known\) \{\s*\/\/[^\n]*\n\s*return <PageSkeleton \/>;/);
 });
 
 test('S5: one empty state, one button set, aligned headers, no blank loading area', () => {
@@ -89,9 +81,8 @@ test('S5: one empty state, one button set, aligned headers, no blank loading are
   assert.match(s5, /@media \(max-width: 599px\)[\s\S]*\.header \{\s*flex-direction: column;/);
   assert.match(s5, /\.state__icon \{/);
   // Payments: the COD note after the tabs and the cards, and a gap between the cards.
-  const pay = read('app/(app)/(seller)/creators/money/page.tsx');
-  assert.ok(pay.indexOf('payments-cod-line') > pay.indexOf('<FeeInvoicesCard />'));
-  assert.match(pay, /<div className="stack">/);
+  const pay = read('components/seller/money/SellerMoney.tsx');
+  assert.ok(pay.indexOf('payments-cod-line') > pay.indexOf('<Bills '));
   assert.match(read('components/market/StudioFeed.tsx'), /!first\.data && !first\.error \? \(/);
 });
 

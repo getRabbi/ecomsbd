@@ -43,8 +43,10 @@ from app.common.audit import AuditAction, record_audit
 from app.common.pagination import Page, decode_cursor
 from app.confirmations.service import start_for_new_order
 from app.consignments.models import Consignment, ConsignmentStatus
+from app.core.clock import utc_now
 from app.core.errors import ErrorCode, ValidationError
 from app.customers.service import CustomerService
+from app.orders.desk import Desk, desk_clause
 from app.orders.duplicates import DuplicateCheck
 from app.orders.models import Order, OrderStatus
 from app.orders.parser.enhanced import (
@@ -149,6 +151,7 @@ async def list_orders(
     customer_id: Annotated[uuid.UUID | None, Query()] = None,
     search: Annotated[str | None, Query(max_length=120)] = None,
     via_creator: Annotated[bool, Query()] = False,
+    desk: Annotated[Desk | None, Query(description="One step of the Workstation's day")] = None,
 ) -> Page[OrderResponse]:
     """List orders newest first.
 
@@ -162,6 +165,7 @@ async def list_orders(
         customer_id=customer_id,
         search=search,
         via_creator=via_creator,
+        where=desk_clause(desk, principal.require_tenant(), utc_now()) if desk else None,
     )
     couriers = await _courier_for_orders(db, [order.id for order in rows])
     creators = await _creator_for_orders(db, [order.id for order in rows])

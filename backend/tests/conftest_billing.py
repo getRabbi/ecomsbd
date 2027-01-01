@@ -83,7 +83,7 @@ def billing_settings(base: Settings, **overrides: Any) -> Settings:
 def play_response(
     *,
     state: str = "SUBSCRIPTION_STATE_ACTIVE",
-    expiry: str | None = "2027-01-01T00:00:00Z",
+    expiry: str | None = "2099-01-01T00:00:00Z",
     order_id: str = "GPA.FIXTURE-0001",
     acknowledged: bool = True,
     auto_renewing: bool = True,

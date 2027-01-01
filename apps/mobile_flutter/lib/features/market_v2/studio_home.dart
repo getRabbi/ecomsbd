@@ -19,9 +19,9 @@ import '../market_deals/contract_tile.dart' show SharePanel;
 import '../market_deals/deal_inbox.dart' show DealInboxList;
 import '../market_trust/trust_views.dart' show openReviewsToWrite;
 import '../network/network_widgets.dart' show BrandsScreen;
-import 'creator_profile_screen.dart' show shortDay;
+import 'creator_parts.dart' show shortDay;
 import 'mv_ui.dart';
-import 'seller_home.dart' show notThere;
+import 'sold_and_budget.dart' show notThere;
 import 'shop_page_screen.dart';
 
 /// Creator Home of Marketplace V2 on the phone: each block from real data only (D1, D13).

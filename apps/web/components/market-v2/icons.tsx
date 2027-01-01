@@ -31,20 +31,6 @@ export function PlatformMark({ code, size = 20 }: { code: string | null | undefi
   );
 }
 
-const FORMAT: Record<string, string> = {
-  SHORT_VIDEO: 'M7 3h10v18H7zM11 9.5l3.5 2.5-3.5 2.5z',
-  DEDICATED_VIDEO: 'M3 6h18v12H3zM10.5 9.5l4 2.5-4 2.5z',
-  STORY_SET: 'M8 4h8v16H8zM4 7v10M20 7v10',
-  LIVE_SELLING: 'M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M6 6.5a8 8 0 0 0 0 11M18 6.5a8 8 0 0 1 0 11',
-  BY_VIEWS: 'M8 5l12 7-12 7z',
-  COMMISSION_ONLY:
-    'M6 18L18 6M7.5 9a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6zM16.5 18.6a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z',
-};
-
-export function FormatIcon({ format, size = 22 }: { format: string; size?: number }) {
-  return <Line d={FORMAT[format] ?? FORMAT.DEDICATED_VIDEO ?? ''} size={size} width={2} />;
-}
-
 /** A stroked drawing in the text's colour. */
 export function Line({ d, size = 20, width = 2.2 }: { d: string; size?: number; width?: number }) {
   return (
@@ -62,8 +48,6 @@ export const PLUS = 'M12 5v14M5 12h14';
 export const CLOCK = 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.5l3 2';
 export const SHARE = 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7';
 export const OPEN = 'M9 5H5v14h14v-4M13 5h6v6M19 5l-9 9';
-export const SHIELD = 'M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5';
-export const SLIDERS = 'M4 7h10M18 7h2M14 4.5v5M4 17h2M10 17h10M8 14.5v5';
 
 /** The blue mark of a channel ecomsbd read itself. */
 export function VerifiedMark({ label, size = 19 }: { label: string; size?: number }) {

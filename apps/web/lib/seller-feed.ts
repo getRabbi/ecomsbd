@@ -69,15 +69,6 @@ export function feedPath(surface: SellerSurface | 'home', cursor?: string | null
   return `/discovery/seller/feed?${q.toString()}`;
 }
 
-/** `?tab=` of `/creators/explore`: the feed tabs, Search all and Shortlists. The old
- * Recommended tab folds into For you (M1). */
-export type CreatorsTab = SellerSurface | 'search' | 'shortlists';
-export function creatorsTab(value: string | null | undefined): CreatorsTab {
-  if (value === 'search' || value === 'shortlists') return value;
-  if ((SELLER_SURFACES as readonly string[]).includes(String(value))) return value as SellerSurface;
-  return 'for_you';
-}
-
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 function list(values: unknown): string {
@@ -135,17 +126,13 @@ export const SHOP_FIELD_HREF = '/creators/shop-profile';
 export const CREATOR_FIELD_HREF = '/studio/profile';
 
 export const sellerFeedEn = {
-  'sf.tab.for_you': 'For you',
-  'sf.tab.following': 'Following',
   'sf.tab.new': 'New creators',
-  'sf.tab.saved': 'Saved',
-  'sf.tab.search': 'Search all',
   'sf.title': 'Creators for your shop',
   'sf.subtitle': 'Matched to what you sell. Every card says why.',
-  'sf.kind.BEST_MATCH': 'Best match for your deals',
+  'sf.kind.BEST_MATCH': 'Best match for your products',
   'sf.kind.POST_SOLD': 'A post that sold: {delivered} delivered in {days} days',
   'sf.kind.LOOKALIKE': 'Like your best creator, {name}',
-  'sf.kind.FOLLOWING': 'You follow them: {posts} new posts, {deals} new deals',
+  'sf.kind.FOLLOWING': 'You follow them: {posts} new posts, {deals} new products',
   'sf.kind.NEW': 'New on ecomsbd',
   'sf.why.POST_SOLD': 'Their {platform} post had {delivered} delivered orders within {days} days',
   'sf.why.NICHE_MATCH': 'Sells {category}, like you',
@@ -225,17 +212,13 @@ export const sellerFeedEn = {
 export type SellerFeedKey = keyof typeof sellerFeedEn;
 
 export const sellerFeedBn: Record<SellerFeedKey, string> = {
-  'sf.tab.for_you': 'আপনার জন্য',
-  'sf.tab.following': 'ফলো করছেন',
   'sf.tab.new': 'নতুন ক্রিয়েটর',
-  'sf.tab.saved': 'সেভ করা',
-  'sf.tab.search': 'সব খুঁজুন',
   'sf.title': 'আপনার শপের জন্য ক্রিয়েটর',
   'sf.subtitle': 'আপনি যা বিক্রি করেন তার সাথে মিলিয়ে। প্রতিটি কার্ড কারণ বলে।',
-  'sf.kind.BEST_MATCH': 'আপনার ডিলের জন্য সেরা মিল',
+  'sf.kind.BEST_MATCH': 'আপনার পণ্যের জন্য সেরা মিল',
   'sf.kind.POST_SOLD': 'একটি পোস্ট বিক্রি এনেছে: {days} দিনে {delivered}টি ডেলিভারি',
   'sf.kind.LOOKALIKE': 'আপনার সেরা ক্রিয়েটর {name}-এর মতো',
-  'sf.kind.FOLLOWING': 'আপনি ফলো করেন: {posts}টি নতুন পোস্ট, {deals}টি নতুন ডিল',
+  'sf.kind.FOLLOWING': 'আপনি ফলো করেন: {posts}টি নতুন পোস্ট, {deals}টি নতুন পণ্য',
   'sf.kind.NEW': 'ecomsbd-এ নতুন',
   'sf.why.POST_SOLD': 'তাঁর {platform} পোস্টে {days} দিনে {delivered}টি অর্ডার ডেলিভারি হয়েছে',
   'sf.why.NICHE_MATCH': 'আপনার মতো {category} বিক্রি করেন',

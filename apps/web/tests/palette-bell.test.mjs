@@ -77,7 +77,7 @@ test('the bell is a popover: latest 10 of this app, mark one or all, "See all" i
   assert.match(lib, /request\.topics \? request\.topics\.has\('notifications'\) : request\.fresh/);
   assert.match(lib, /'\/notifications\/unread-count', \{ app \}/);
   // A network notice opens inside the network, never the Workstation's order page.
-  assert.match(lib, /network: \{ network_access: '\/home', hire: '\/creators\/hires', order: '\/creators\/deals\?tab=orders'/);
+  assert.match(lib, /network: \{ network_access: '\/home', hire: '\/creators\/work\?tab=jobs', order: '\/creators\/orders'/);
 
   const page = await read('../app/(app)/(shared)/notifications/page.tsx');
   assert.match(page, /const app = useShellApp\(\);/);

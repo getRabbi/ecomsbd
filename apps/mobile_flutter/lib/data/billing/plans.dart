@@ -105,6 +105,30 @@ int? breakEven(Plan cheaper, Plan dearer) {
   return (extra + saved - 1) ~/ saved;
 }
 
+/// What the plan page says at a monthly sum: the cheapest plan, what it saves against
+/// Free, and from which sum the next one is cheaper (whole taka, rounded up).
+({
+  Plan best,
+  ({int paisa, Plan than})? saves,
+  ({Plan plan, int fromPaisa})? next,
+})?
+planAdvice(List<Plan> plans, int dealsPaisa) {
+  final list = choosable(plans);
+  final best = bestPlan(list, dealsPaisa);
+  if (best == null) return null;
+  final free = list.first;
+  final saved = free.month(dealsPaisa) - best.month(dealsPaisa);
+  final dearer = list.skip(list.indexOf(best) + 1).firstOrNull;
+  final from = dearer == null ? null : breakEven(best, dearer);
+  return (
+    best: best,
+    saves: saved > 0 ? (paisa: saved, than: free) : null,
+    next: dearer == null || from == null
+        ? null
+        : (plan: dearer, fromPaisa: (from + 99) ~/ 100 * 100),
+  );
+}
+
 /// The save line under a deal's fee: the first plan above the shop's that charges less on
 /// this deal than it pays now ([paidPaisa], after any offer). `null` = no line.
 ({Plan plan, int feePaisa, int savePaisa})? planSaving(

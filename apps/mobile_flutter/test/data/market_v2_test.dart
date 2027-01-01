@@ -196,21 +196,8 @@ void main() {
     expect(rows.last.best, <bool>[false, false]);
   });
 
-  test('the jobs of both Homes: only real ones, in the order to do them', () {
-    expect(sellerNeeds(const <String, dynamic>{}), isEmpty);
-    expect(
-      sellerNeeds(
-        <String, dynamic>{'to_ship': 3, 'unread': 2, 'to_check': 0},
-        statementsDue: 1,
-        toReview: 4,
-      ),
-      <OpenJob>[
-        (key: 'ship', count: 3),
-        (key: 'statement', count: 1),
-        (key: 'messages', count: 2),
-        (key: 'reviews', count: 4),
-      ],
-    );
+  test("the creator's jobs: only real ones, in the order to do them", () {
+    expect(creatorJobs(const <String, dynamic>{}), isEmpty);
     expect(
       creatorJobs(<String, dynamic>{
         'invites': 1,

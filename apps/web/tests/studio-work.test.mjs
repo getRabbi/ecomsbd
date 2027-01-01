@@ -138,8 +138,7 @@ test('Settings: the switches are the topics of the API, in both languages', () =
   assert.match(page, /escrow \|\| \(topic !== 'WITHDRAWAL' && topic !== 'WITHDRAW_AGAIN'\)/);
 });
 
-test('the shop\'s chat does not load the Studio\'s parts', () => {
-  const chat = read('../components/market/DealInbox.tsx');
-  assert.doesNotMatch(chat, /from '@\/components\/studio/);
-  assert.match(chat, /dynamic\(\(\) => import\('@\/components\/studio\/ChatHead'\)/);
+test('the shop has its own chat and never loads the Studio\'s', () => {
+  assert.match(read('../app/(app)/(seller)/creators/inbox/page.tsx'), /<SellerMessages \/>/);
+  assert.doesNotMatch(read('../components/seller/messages/SellerMessages.tsx'), /studio\/ChatHead|DealInbox|studio-work-register/);
 });

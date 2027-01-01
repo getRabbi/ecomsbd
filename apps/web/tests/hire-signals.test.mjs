@@ -26,14 +26,17 @@ test('the surfaces and their subject are the API’s', () => {
 test('every list reports what it showed under its own surface', () => {
   const used = {
     'app/(app)/(studio)/studio/opportunities/page.tsx': ['opportunities'],
-    'app/(app)/(seller)/creators/explore/page.tsx': ['spotlight'],
-    'components/market-v2/ExploreGrid.tsx': ['explore'],
     'components/hire/Intel.tsx': ['brief_creators'],
   };
   for (const [path, surfaces] of Object.entries(used)) {
     const source = read(path);
     for (const surface of surfaces) assert.ok(source.includes(`surface: '${surface}', request_id:`), `${path} ${surface}`);
   }
+  // Find creators: the search and the week's creators are one list with its surface given to it.
+  const found = read('components/seller/creators/Found.tsx');
+  assert.match(found, /surface\?: 'explore' \| 'spotlight' \| null;/);
+  assert.match(found, /events\.watch\(card\.handle, \{ surface, request_id: /);
+  assert.match(read('components/seller/creators/MoreWays.tsx'), /=== '\/creators\/spotlight' \? 'spotlight'/);
   const brief = read('app/(app)/(studio)/studio/opportunities/[id]/page.tsx');
   assert.match(brief, /type: 'open', campaign_id: id, surface: 'opportunities'/);
 });

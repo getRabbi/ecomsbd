@@ -13,8 +13,7 @@ import '../tokens.dart';
 /// that needs it, so the bar never grows past five. More replaces the old
 /// hamburger menu rather than duplicating it.
 ///
-/// V5 (WP-M0.5): a shop with the creator marketplace on swaps one slot for
-/// [MarketDestination.creators], and a creator workspace has its own five
+/// These are the Workstation's. A creator workspace has its own five
 /// ([MarketDestination]); the bar still never holds more than five.
 enum MainDestination implements ShellTab {
   home,
@@ -47,11 +46,9 @@ abstract interface class ShellTab {
   IconData get icon;
 }
 
-/// V5 marketplace tabs (spec §2.5): the seller's Creators tab, and the creator
-/// workspace's Feed · Deals · Earnings · Inbox · Profile. Labels are
-/// `mkt.tab.<name>` (lib/l10n/market_strings.dart).
+/// The creator workspace's tabs. Labels are `mkt.tab.<name>`
+/// (lib/l10n/market_strings.dart).
 enum MarketDestination implements ShellTab {
-  creators,
   feed,
   deals,
   earnings,
@@ -61,17 +58,13 @@ enum MarketDestination implements ShellTab {
   /// WP "Two personas": the Creator Studio's Home, Opportunities and My work.
   home,
   opportunities,
-  work,
-
-  /// Network-first (D4): the seller's Messages tab, chats with creators.
-  messages;
+  work;
 
   @override
   String labelIn(BuildContext context) => context.tr('mkt.tab.$name');
 
   @override
   IconData get icon => switch (this) {
-    MarketDestination.creators => Icons.campaign_rounded,
     MarketDestination.feed => Icons.explore_rounded,
     MarketDestination.deals => Icons.handshake_rounded,
     MarketDestination.earnings => Icons.account_balance_wallet_rounded,
@@ -80,7 +73,6 @@ enum MarketDestination implements ShellTab {
     MarketDestination.home => Icons.home_rounded,
     MarketDestination.opportunities => Icons.campaign_rounded,
     MarketDestination.work => Icons.handshake_rounded,
-    MarketDestination.messages => Icons.forum_rounded,
   };
 }
 

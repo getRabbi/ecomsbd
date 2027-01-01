@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
-import '../../core/money.dart';
 import '../../data/billing/billing_providers.dart';
 import '../../data/billing/models.dart';
 import '../../data/market/market_v2.dart' show inDigits;
@@ -13,6 +12,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../market_v2/mv_ui.dart';
 import '../shared/data_state.dart';
 import 'fee_widgets.dart';
 import 'pack_shop.dart';
@@ -303,7 +303,7 @@ class _Offers extends ConsumerWidget {
                       }),
                       if (item.leftPaisa != null)
                         context.tr('fee.leftToSave', <String, Object?>{
-                          'amount': Money(item.leftPaisa!).format(),
+                          'amount': context.taka(item.leftPaisa!),
                         }),
                       if (item.offer.endsAt != null)
                         context.tr('fee.until', <String, Object?>{
@@ -330,7 +330,7 @@ class _Offers extends ConsumerWidget {
           if (mine.savedPaisa > 0)
             Text(
               context.tr('fee.savedSoFar', <String, Object?>{
-                'amount': Money(mine.savedPaisa).format(),
+                'amount': context.taka(mine.savedPaisa),
               }),
             ),
           const SizedBox(height: EcomsbdSpacing.xs),

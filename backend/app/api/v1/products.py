@@ -18,7 +18,7 @@ from typing import Annotated
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Header, Query, status
 
-from app.api.deps import DbSession, TenantPrincipal, require_permission
+from app.api.deps import DbSession, SettingsDep, TenantPrincipal, require_permission
 from app.api.v1.commerce_schemas import (
     ProductCreatePayload,
     ProductResponse,
@@ -32,6 +32,7 @@ from app.api.v1.commerce_schemas import (
     VariantUpdatePayload,
 )
 from app.common.pagination import Page, decode_cursor
+from app.market.images import image_urls
 from app.orders.models import Order
 from app.products.models import Product, ProductVariant, StockMovement, StockMovementReason
 from app.products.service import ProductService, StockService
@@ -142,6 +143,7 @@ async def _one_movement(db: DbSession, movement: StockMovement) -> StockMovement
 async def list_products(
     principal: TenantPrincipal,
     products: ProductServiceDep,
+    settings: SettingsDep,
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
     search: Annotated[str | None, Query(max_length=120)] = None,
@@ -157,7 +159,12 @@ async def list_products(
         low_stock_only=low_stock_only,
         out_of_stock_only=out_of_stock_only,
     )
-    return Page[ProductResponse].build(rows, limit=limit, serializer=_to_response)
+    page = Page[ProductResponse].build(rows, limit=limit, serializer=_to_response)
+    keys = {row.id: row.image_storage_key for row in rows if row.image_storage_key}
+    for item in page.items:
+        photo = await image_urls(settings, [keys[item.id]]) if item.id in keys else []
+        item.image_url = photo[0] if photo else None
+    return page
 
 
 @router.get(

@@ -30,12 +30,15 @@ export interface Setup {
   steps: SetupStep[];
 }
 
-export interface SetupLine {
+/** What the line needs to know of a step; the shop's own steps have it too (`shop-setup.ts`). */
+type OpenStep = Pick<SetupStep, 'locked' | 'waiting'>;
+
+export interface SetupLine<S extends OpenStep = SetupStep> {
   kind: 'todo' | 'waiting' | 'complete';
   score: number;
   left: number;
-  main: SetupStep | null;
-  small: SetupStep[];
+  main: S | null;
+  small: S[];
 }
 
 export const HIDE_DAYS = 7;
@@ -46,13 +49,17 @@ const BASICS: SetupStep = { key: 'basics', gain: 0, done: false, href: '/studio/
 
 /** `basics`: some of those are still open. Without them no product is suggested, so they lead. */
 export function setupLine(setup: Setup, basics = false): SetupLine {
-  const open = [...(basics ? [BASICS] : []), ...setup.steps.filter((step) => !step.done)];
+  return lineOf(setup.score, [...(basics ? [BASICS] : []), ...setup.steps.filter((step) => !step.done)]);
+}
+
+/** `open`: the steps that are not done, in the order they are asked for. */
+export function lineOf<S extends OpenStep>(score: number, open: S[]): SetupLine<S> {
   const doable = open.filter((step) => !step.locked);
   const [main = null, ...rest] = doable;
   // The blue tick is named among the next ones even while it is locked: it says what for.
   const next = open.filter((step) => step !== main && !step.waiting && (rest.includes(step) || step.locked));
   const kind = open.length === 0 ? 'complete' : main ? 'todo' : 'waiting';
-  return { kind, score: Math.min(100, Math.max(0, setup.score)), left: open.length, main, small: next.slice(0, SMALL) };
+  return { kind, score: Math.min(100, Math.max(0, score)), left: open.length, main, small: next.slice(0, SMALL) };
 }
 
 /** What is kept on this device: until when the line stays away, or that "complete" was said. */
@@ -64,7 +71,7 @@ export const SAID = 'said';
  * Whether to show it. Hidden for 7 days by its ×, back at once when the account needs a
  * change; "complete" is said once and then never again.
  */
-export function showSetup(line: SetupLine, pref: string | null, needsChange: boolean, now: number): boolean {
+export function showSetup(line: Pick<SetupLine, 'kind'>, pref: string | null, needsChange: boolean, now: number): boolean {
   if (needsChange) return true;
   if (line.kind === 'complete') return pref !== SAID;
   const until = Number(pref);

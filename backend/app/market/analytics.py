@@ -31,7 +31,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.attribution.models import AttributionStatus, MarketOrderAttribution
-from app.commissions.models import CommissionState, MarketCommission
+from app.commissions.models import OPEN_STATES, CommissionState, MarketCommission
 from app.core.clock import DHAKA
 
 __all__ = [
@@ -238,10 +238,23 @@ def dialect_of(db: AsyncSession) -> str:
     return db.bind.dialect.name if db.bind is not None else ""
 
 
-def commission_per_attribution(seller: uuid.UUID, since: datetime) -> Any:
+def commission_per_attribution(
+    seller: uuid.UUID, since: datetime, *, expected: bool = False
+) -> Any:
     """Commission + bonus (not VOID) and the paid part, per attribution. A commission is
-    made after its order, so ``created_at >= since`` keeps every one of the period."""
-    amount = MarketCommission.commission_paisa + MarketCommission.bonus_paisa
+    made after its order, so ``created_at >= since`` keeps every one of the period.
+    ``expected``: an order still on its way counts what it will bring, as its page says."""
+    amount: Any = MarketCommission.commission_paisa + MarketCommission.bonus_paisa
+    if expected:
+        quote = MarketCommission.expected_quote
+        amount = sa.case(
+            (
+                MarketCommission.state.in_([state.value for state in OPEN_STATES]),
+                sa.func.coalesce(quote["commission_paisa"].as_integer(), 0)
+                + sa.func.coalesce(quote["bonus_paisa"].as_integer(), 0),
+            ),
+            else_=amount,
+        )
     live = MarketCommission.state != CommissionState.VOID.value
     return (
         sa.select(
@@ -378,7 +391,7 @@ async def aggregate(
 #: The breakdowns of :func:`breakdowns`: name -> (its key columns, this period only).
 _BREAKDOWNS: dict[str, tuple[tuple[str, ...], bool]] = {
     "creator": (("is_current", "creator", "listing"), False),
-    "time": (("day", "hour"), True),
+    "time": (("is_current", "day", "hour"), False),
     "method": (("method",), True),
     "district": (("district",), True),
     "contract": (("contract", "creator", "is_link"), True),

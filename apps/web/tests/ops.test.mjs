@@ -3,10 +3,11 @@ import fs from 'node:fs';
 import test from 'node:test';
 
 import { LIVE_COURIERS, bookingCouriers, bookingItemMessage, courierName, defaultCourierOptions, verifiedCapabilities } from '../lib/couriers.ts';
-import { activeHref, NAV, QUICK_ACTIONS, allowed } from '../lib/nav.ts';
+import { activeHref, NAV, QUICK_ACTIONS, TOOLS, allowed } from '../lib/nav.ts';
 import { STATUS_MOVES, isEditable, newClientId, paisaToTaka, pastePrefill, takaToPaisa } from '../lib/orders.ts';
 import { opsBn, opsEn } from '../lib/ops-strings.ts';
 import { permissionLabel } from '../lib/permissions.ts';
+import { navPath } from '../lib/personas.ts';
 
 test('taka typed by a seller becomes integer paisa with no float in between', () => {
   assert.equal(takaToPaisa('1250'), 125000);
@@ -37,10 +38,13 @@ test('client ids are UUIDs the API accepts', () => {
 
 test('the sidebar lights only the most specific destination', () => {
   const hrefs = NAV.flatMap((group) => group.items.map((item) => item.href));
-  assert.equal(activeHref('/money/payouts', hrefs), '/money/payouts');
-  assert.equal(activeHref('/money', hrefs), '/money');
-  assert.equal(activeHref('/procurement/suppliers', hrefs), '/procurement');
-  assert.ok(hrefs.includes('/inbox') && hrefs.includes('/expenses'));
+  const lit = (path) => activeHref(navPath(path), hrefs);
+  assert.deepEqual(['/money', '/money/payouts', '/dashboard', '/orders'].map(lit), ['/money', '/money', '/dashboard', '/orders']);
+  // Seller final (D21): a tool lights "More tools", never "Today" as well.
+  assert.deepEqual(['/procurement/suppliers', '/expenses', '/settings/sms', '/dashboard/tools'].map(lit), Array(4).fill('/dashboard/tools'));
+  const tools = TOOLS.flatMap((group) => group.items.map((item) => item.href));
+  assert.equal(activeHref('/procurement/suppliers', tools), '/procurement');
+  assert.ok(hrefs.includes('/inbox') && tools.includes('/expenses'));
 });
 
 test('quick actions for daily work follow permissions', () => {

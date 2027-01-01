@@ -3,10 +3,7 @@ import type { StringKey } from './i18n';
 import type { WorkspaceKind } from './me';
 
 /**
- * The Workstation's navigation (its own app since D2), grouped by how a shop works rather than by
- * backend domain: the daily desk, the money desk, growing the shop, and running
- * it. A role that cannot see Money loses a labelled section, not a hole in a
- * list.
+ * The menus of the three apps, and the Workstation's tools.
  *
  * `permission` names the permission the destination's own list endpoint
  * requires, so a destination is hidden only when the API would refuse it
@@ -19,96 +16,125 @@ export interface NavItem {
   labelKey: StringKey;
   icon: IconName;
   permission?: string;
+  /** Seller final (D3): the number that stands beside it: what waits for the seller. */
+  count?: 'work' | 'messages' | 'payments' | 'orders' | 'chats';
 }
 
 export interface NavGroup {
   labelKey: StringKey;
   items: NavItem[];
+  /** The menu shows the items only; the palette and a screen reader still say the name. */
+  bare?: boolean;
 }
 
+/** Seller final (D21): the Workstation, exactly nine items. Everything else is on `/dashboard/tools` (`TOOLS`). */
 export const NAV: NavGroup[] = [
   {
-    labelKey: 'nav.daily',
+    labelKey: 'shell.workstation',
+    bare: true,
     items: [
-      { href: '/dashboard', labelKey: 'nav.dashboard', icon: 'dashboard' },
-      { href: '/orders', labelKey: 'nav.orders', icon: 'orders', permission: 'order.view' },
-      { href: '/inbox', labelKey: 'nav.inbox', icon: 'inbox', permission: 'order.write' },
-      { href: '/customers', labelKey: 'nav.customers', icon: 'customers', permission: 'customer.view' },
+      { href: '/dashboard', labelKey: 'nav.g.today', icon: 'home' },
+      { href: '/orders', labelKey: 'nav.orders', icon: 'orders', permission: 'order.view', count: 'orders' },
+      { href: '/inbox', labelKey: 'nav.buyerMessages', icon: 'messaging', permission: 'order.write', count: 'chats' },
       { href: '/products', labelKey: 'nav.products', icon: 'products', permission: 'product.view' },
       { href: '/couriers', labelKey: 'nav.couriers', icon: 'couriers' },
+      { href: '/customers', labelKey: 'nav.customers', icon: 'customers', permission: 'customer.view' },
+      { href: '/money', labelKey: 'nav.moneyGroup', icon: 'money', permission: 'money.view' },
+      { href: '/insights', labelKey: 'nav.reports', icon: 'insights', permission: 'order.view' },
+      { href: '/dashboard/tools', labelKey: 'nav.moreTools', icon: 'apps' },
+    ],
+  },
+];
+
+/** The Workstation's other tools, by what they are for. No tool was removed, only its menu line (D21). */
+export const TOOLS: NavGroup[] = [
+  {
+    labelKey: 'nav.t.orders',
+    items: [
+      { href: '/returns', labelKey: 'nav.returns', icon: 'returns', permission: 'order.view' },
+      { href: '/network', labelKey: 'nav.riskCheck', icon: 'network', permission: 'order.view' },
+      { href: '/automation', labelKey: 'nav.automation', icon: 'automation', permission: 'order.view' },
+      { href: '/imports', labelKey: 'nav.imports', icon: 'imports', permission: 'order.view' },
+      { href: '/integrations', labelKey: 'nav.connections', icon: 'connections', permission: 'order.view' },
+      { href: '/order-sources', labelKey: 'nav.sources', icon: 'sources', permission: 'order.view' },
+    ],
+  },
+  {
+    labelKey: 'nav.t.stock',
+    items: [
+      { href: '/procurement', labelKey: 'nav.procurement', icon: 'procurement', permission: 'product.view' },
+      { href: '/forecasting', labelKey: 'nav.forecasting', icon: 'forecasting', permission: 'product.view' },
+      { href: '/campaigns', labelKey: 'nav.campaigns', icon: 'campaigns', permission: 'customer.view' },
+      { href: '/messaging', labelKey: 'nav.messaging', icon: 'messaging', permission: 'customer.view' },
     ],
   },
   {
     labelKey: 'nav.moneyGroup',
     items: [
-      { href: '/money', labelKey: 'nav.moneyOverview', icon: 'money', permission: 'money.view' },
+      { href: '/reconciliation', labelKey: 'nav.reconciliation', icon: 'reconcile', permission: 'money.view' },
       { href: '/money/receivables', labelKey: 'nav.receivables', icon: 'document', permission: 'money.view' },
       { href: '/money/payouts', labelKey: 'nav.payouts', icon: 'money', permission: 'money.view' },
-      { href: '/reconciliation', labelKey: 'nav.reconciliation', icon: 'reconcile', permission: 'money.view' },
       { href: '/expenses', labelKey: 'nav.expenses', icon: 'document', permission: 'money.view' },
     ],
   },
   {
-    labelKey: 'nav.grow',
+    labelKey: 'nav.t.how',
     items: [
-      { href: '/insights', labelKey: 'nav.insights', icon: 'insights', permission: 'order.view' },
-      { href: '/returns', labelKey: 'nav.returns', icon: 'returns', permission: 'order.view' },
-      { href: '/forecasting', labelKey: 'nav.forecasting', icon: 'forecasting', permission: 'product.view' },
-      { href: '/procurement', labelKey: 'nav.procurement', icon: 'procurement', permission: 'product.view' },
-      { href: '/campaigns', labelKey: 'nav.campaigns', icon: 'campaigns', permission: 'customer.view' },
-      { href: '/messaging', labelKey: 'nav.messaging', icon: 'messaging', permission: 'customer.view' },
-      { href: '/automation', labelKey: 'nav.automation', icon: 'automation', permission: 'order.view' },
-      { href: '/network', labelKey: 'nav.riskCheck', icon: 'network', permission: 'order.view' },
-    ],
-  },
-  {
-    labelKey: 'nav.manage',
-    items: [
-      { href: '/notifications', labelKey: 'nav.notifications', icon: 'bell' },
-      { href: '/imports', labelKey: 'nav.imports', icon: 'imports', permission: 'order.view' },
-      { href: '/integrations', labelKey: 'nav.connections', icon: 'connections', permission: 'order.view' },
-      { href: '/order-sources', labelKey: 'nav.sources', icon: 'sources', permission: 'order.view' },
-      { href: '/team', labelKey: 'nav.team', icon: 'team' },
-      { href: '/settings', labelKey: 'nav.settings', icon: 'settings' },
+      { href: '/settings/delivery', labelKey: 'nav.deliveryRules', icon: 'couriers', permission: 'settings.manage' },
+      { href: '/settings/features', labelKey: 'nav.features', icon: 'connections', permission: 'order.cancel' },
+      { href: '/settings/autopilot', labelKey: 'nav.autopilot', icon: 'automation', permission: 'settings.manage' },
+      { href: '/settings/voice', labelKey: 'nav.callVoice', icon: 'bell', permission: 'settings.manage' },
+      { href: '/settings/sms', labelKey: 'nav.sms', icon: 'messaging', permission: 'order.cancel' },
+      { href: '/settings/risk-provider', labelKey: 'nav.riskProvider', icon: 'network' },
+      { href: '/settings/extension', labelKey: 'nav.extension', icon: 'connections', permission: 'settings.manage' },
       { href: '/developers', labelKey: 'nav.developers', icon: 'developers', permission: 'settings.manage' },
     ],
   },
 ];
 
+/** Pages under "More tools": the menu lights that line, and the page's way back leads there. */
+export function isTool(pathname: string): boolean {
+  return pathname.startsWith('/settings/') || TOOLS.some((group) => group.items.some((item) => !item.href.startsWith('/money') && isActive(pathname, item.href)));
+}
+
 /** The three apps of the network-first program; each has its own shell. */
 export type AppName = 'network' | 'workstation' | 'studio';
 
 /**
- * D4: the seller's network, exactly Home · (Work with creators) Creators · Deals ·
- * Campaigns · Hires · Messages · (Money and shop) Payments · Shop profile · Settings.
+ * Seller final (D1): the seller's app, exactly nine items. (Today) Home · Analytics,
+ * (Creators) Find creators · Work · Messages, (Orders and money) Orders · Payments,
+ * (Shop) Shop page · Settings; the shell puts the Workstation's button under them. What
+ * had an item of its own before is a part of one of these (`old-routes.mjs`).
  * The entries name no permission: a screen whose actions need approval says so in
  * place, never a missing menu, and the API authorizes every request anyway.
  */
 export const NETWORK_NAV: NavGroup[] = [
   {
-    labelKey: 'nav.networkGroup',
-    // A1: Analytics right under Home (never in the Workstation nav).
+    labelKey: 'nav.g.today',
     items: [
-      { href: '/home', labelKey: 'nav.home', icon: 'dashboard' },
+      { href: '/home', labelKey: 'nav.home', icon: 'home' },
       { href: '/analytics', labelKey: 'an.title', icon: 'insights' },
     ],
   },
   {
-    labelKey: 'nav.workWithCreators',
+    labelKey: 'nav.g.creators',
     items: [
-      { href: '/creators/explore', labelKey: 'nav.creators', icon: 'search' },
-      { href: '/creators/deals', labelKey: 'nav.creatorDeals', icon: 'document' },
-      { href: '/creators/campaigns', labelKey: 'nav.creatorCampaigns', icon: 'campaigns' },
-      { href: '/creators/hires', labelKey: 'nav.creatorHires', icon: 'document' },
-      { href: '/creators/inbox', labelKey: 'nav.messages', icon: 'inbox' },
+      { href: '/creators/explore', labelKey: 'nav.findCreators', icon: 'search' },
+      { href: '/creators/work', labelKey: 'nav.work', icon: 'briefcase', count: 'work' },
+      { href: '/creators/inbox', labelKey: 'nav.messages', icon: 'messaging', count: 'messages' },
     ],
   },
   {
-    labelKey: 'nav.moneyAndShop',
+    labelKey: 'nav.g.ordersMoney',
     items: [
-      { href: '/creators/money', labelKey: 'nav.payments', icon: 'money' },
-      { href: '/creators/shop-profile', labelKey: 'nav.shopProfile', icon: 'store' },
-      { href: '/creators/reviews', labelKey: 'nav.reviews', icon: 'star' },
+      { href: '/creators/orders', labelKey: 'nav.orders', icon: 'products' },
+      { href: '/creators/money', labelKey: 'nav.payments', icon: 'wallet', count: 'payments' },
+    ],
+  },
+  {
+    labelKey: 'nav.g.shop',
+    items: [
+      { href: '/creators/shop-profile', labelKey: 'nav.shopPage', icon: 'store' },
       { href: '/creators/account', labelKey: 'nav.settings', icon: 'settings' },
     ],
   },
@@ -145,7 +171,7 @@ export const STUDIO_NAV: NavGroup[] = [
   },
 ];
 
-/** The navigation of one app: the Workstation is `NAV`, unchanged but for "Risk check". */
+/** The menu of one app. */
 export function navFor(app: AppName): NavGroup[] {
   if (app === 'studio') return STUDIO_NAV;
   if (app === 'network') return NETWORK_NAV;
@@ -182,7 +208,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { id: 'import', href: '/imports', labelKey: 'act.import', icon: 'imports', permission: 'order.view' },
   { id: 'reconcile', href: '/reconciliation', labelKey: 'act.reconcile', icon: 'reconcile', permission: 'money.reconcile' },
   { id: 'notifications', href: '/notifications', labelKey: 'act.notifications', icon: 'bell' },
-  { id: 'shop', href: '/settings', labelKey: 'act.shopSettings', icon: 'store', permission: 'settings.manage' },
+  { id: 'shop', href: '/creators/account?s=orders', labelKey: 'act.shopSettings', icon: 'store', permission: 'settings.manage' },
 ];
 
 /** Items this member may use. `null` permissions — not known yet — allow all. */

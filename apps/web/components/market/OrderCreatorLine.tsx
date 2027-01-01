@@ -66,7 +66,7 @@ export function OrderCreatorLine({ orderId }: { orderId: string }) {
           </span>
           {row.void_reason ? <span className="card__hint">{row.void_reason}</span> : null}
           {row.state !== 'VOID' ? (
-            <Link className="btn btn--ghost btn--sm" href={`/creators/disputes?commission=${row.id}`}>
+            <Link className="btn btn--ghost btn--sm" href={`/creators/money?tab=disputes&commission=${row.id}`}>
               {t('dispute.openShort')}
             </Link>
           ) : null}

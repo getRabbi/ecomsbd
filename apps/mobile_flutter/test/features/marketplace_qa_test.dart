@@ -1,8 +1,8 @@
 import 'package:ecomsbd/data/chat_orders/chat_orders.dart';
 import 'package:ecomsbd/data/market/market_v2.dart';
-import 'package:ecomsbd/features/market_v2/creator_profile_screen.dart';
-import 'package:ecomsbd/features/market_v2/creators_page.dart';
 import 'package:ecomsbd/features/orders/order_compose_screen.dart';
+import 'package:ecomsbd/features/seller/creator_screen.dart';
+import 'package:ecomsbd/features/seller/creators_tab.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/chat_order_strings.dart';
 import 'package:ecomsbd/l10n/market_v2_strings.dart';
@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'commerce_harness.dart';
 import 'market_v2_harness.dart';
+import 'seller_final_harness.dart';
 
 /// The phone's side of the marketplace QA list: the money of a pasted order (QA-13), a
 /// format nobody makes (QA-09), one shortlist at a time (QA-10), test profiles (QA-11).
@@ -173,12 +174,17 @@ void main() {
         tester,
       ) async {
         final words = locale == AppLocale.bn ? marketV2Bn : marketV2En;
-        await pumpV2(tester, const CreatorsV2(), locale: locale);
-        await press(tester, 'tab-search');
+        await pumpSeller(
+          tester,
+          const SellerCreatorsTab(),
+          locale: locale,
+          jobs: true,
+        );
+        await press(tester, 'goal-SHORT_VIDEO');
         for (final handle in <String>['rimalooks', 'taniacooks']) {
-          await bring(tester, 'found-$handle');
+          await bring(tester, 'creator-$handle');
           final check = find.descendant(
-            of: byKey('found-$handle'),
+            of: byKey('creator-$handle'),
             matching: find.text(words['mv.x.compare']!),
           );
           await tester.ensureVisible(check);
@@ -206,12 +212,12 @@ void main() {
     testWidgets('in one list: only that row goes, and Undo keeps the note', (
       tester,
     ) async {
-      final api = await pumpV2(
+      final api = await pumpSeller(
         tester,
-        const CreatorsV2(),
+        const SellerCreatorsTab(),
         routes: (api) => _lists(api, <J>[_list('A', 'Eid', 'for Eid')]),
       );
-      await press(tester, 'tab-search');
+      await press(tester, 'tab-new');
       await bring(tester, 'save-rimalooks');
       await press(tester, 'save-rimalooks');
       expect(api.to('DELETE', '/shortlists/A/items/row-A'), hasLength(1));
@@ -227,15 +233,15 @@ void main() {
     testWidgets('in two lists: the shop says which; closing changes nothing', (
       tester,
     ) async {
-      final api = await pumpV2(
+      final api = await pumpSeller(
         tester,
-        const CreatorsV2(),
+        const SellerCreatorsTab(),
         routes: (api) => _lists(api, <J>[
           _list('A', 'Eid', 'for Eid'),
           _list('B', 'Winter', 'ask about Reels'),
         ]),
       );
-      await press(tester, 'tab-search');
+      await press(tester, 'tab-new');
       await bring(tester, 'save-rimalooks');
       await press(tester, 'save-rimalooks');
       expect(byKey('which-shortlist'), findsOneWidget);
@@ -259,7 +265,7 @@ void main() {
         final words = locale == AppLocale.bn ? marketV2Bn : marketV2En;
         await pumpV2(
           tester,
-          const CreatorProfileScreen(handle: 'mimdrapes'),
+          const CreatorScreen(handle: 'mimdrapes'),
           locale: locale,
           routes: (api) => api.onJson(
             'GET',
@@ -270,8 +276,10 @@ void main() {
         await rest(tester);
         expect(byKey('profile-share'), open ? findsOneWidget : findsNothing);
         if (!open) {
+          // Under the name; the block about the creator says it again.
+          await bring(tester, 'private-page');
+          expect(find.text(words['mv.p.private']!), findsWidgets);
           await bring(tester, 'private-profile');
-          expect(find.text(words['mv.p.private']!), findsOneWidget);
           expect(find.text(words['mv.p.public']!), findsNothing);
         }
         await leave(tester);

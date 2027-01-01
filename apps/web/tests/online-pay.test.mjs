@@ -211,11 +211,11 @@ test('a way of paying is named for what it is, an unknown one neutrally', () => 
 });
 
 test('three places offer it, each only when the server says so, with the TrxID way second', () => {
-  for (const file of ['components/fees/PlansCard.tsx', 'components/fees/PackShop.tsx', 'components/market/MoneyViews.tsx']) {
+  for (const file of ['components/fees/PlansCard.tsx', 'components/fees/PackShop.tsx', 'components/seller/money/Bills.tsx']) {
     const code = read(file);
     assert.match(code, /online\?\.available \? \w+(\.\w+)?\.online : null/, file);
     assert.match(code, /<OnlineCheckout/, file);
-    assert.match(code, /<details className="onlinepay__other">\s*<summary>\{o\.orManual\}<\/summary>/, file);
+    assert.match(code, /<details className="onlinepay__other">\s*<summary>\{(o|onlineCopy\[locale\])\.orManual\}<\/summary>/, file);
   }
   // Navigation only: no way to pay hides in the top-up link.
   assert.doesNotMatch(read('components/fees/TopUp.tsx'), /online|eps/i);
@@ -246,7 +246,7 @@ test('EPS pictures are ours to serve, keep their shape and show only where payin
   assert.equal(conservative(on).money.online_payments, false);
   assert.match(read('components/site/live.tsx'), /useLiveConfig\(\)\?\.money\.online_payments \? <EpsStrip dark/);
   assert.match(read('components/site/Footer.tsx'), /!STATIC_SITE && config\.money\.online_payments \? <EpsStrip dark/);
-  assert.match(read('app/(app)/(shared)/workstation/page.tsx'), /owner && credit\.data\?\.online\?\.available \? <EpsStrip/);
+  assert.match(read('components/seller/plan/SellerPlan.tsx'), /owner && packs\.data\?\.online\?\.available \? <EpsStrip/);
 });
 
 test('staff: the queue opens the page, the buttons fit the state', () => {

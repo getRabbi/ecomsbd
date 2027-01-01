@@ -128,12 +128,6 @@ test('compare: the better number is green only when there is a difference; an un
   const reach = (n) => ({ stats: [stat({ followers: n })] });
   const followers = mv.compareRows([{ ...one, ...reach(42_000) }, { ...two, ...reach(9_000) }], 'SHORT_VIDEO').find((row) => row.key === 'followers');
   assert.deepEqual(followers, { key: 'followers', values: [42_000, 9_000], best: [true, false] });
-  assert.equal(mv.compareFormat([one, two], null), 'SHORT_VIDEO');
-  assert.equal(mv.compareFormat([one, two], 'STORY_SET'), 'STORY_SET');
-});
-
-test('niche chips come from the creators on the page', () => {
-  assert.deepEqual(mv.nichesOf([{ niches: ['A', 'B'] }, { niches: ['B'] }], 1), ['B']);
 });
 
 test('a profile takes `profile` first and falls back to `channel` of an older API (D3)', () => {
@@ -148,11 +142,11 @@ test('a profile takes `profile` first and falls back to `channel` of an older AP
 });
 
 test('no fee, percentage of a price or split payment is written into the web app (D4, D5)', () => {
-  assert.equal(mv.PAYMENT_STEPS_OPEN, false);
-  const panel = read('components/market-v2/HirePanel.tsx');
-  assert.match(panel, /'\/hires\/quote'/);
-  assert.match(panel, /'\/promotions\/quote'/);
-  assert.match(panel, /const hiring = creator\.hireOpen && featureOpen\(me, 'direct_hire'\) && can\('hire\.manage'\);/);
+  const offer = read('components/seller/creators/HireOffer.tsx');
+  assert.match(offer, /'\/hires\/quote'/);
+  assert.match(offer, /<DealOffers /);
+  assert.match(read('components/seller/creators/CreatorProfile.tsx'), /featureOpen\(me, 'direct_hire'\) && can\('hire\.manage'\)/);
+  assert.doesNotMatch(offer, /fee_bps \*|\* 1\.15|0\.15|1500 \/ 10000/);
   for (const file of parts.filter((name) => name.endsWith('.tsx'))) {
     assert.doesNotMatch(read(`components/market-v2/${file}`), /fee_bps \*|\* 1\.15|0\.15|1500 \/ 10000/, file);
   }
@@ -247,7 +241,7 @@ test('Message opens the chat with that creator, a new one about a live listing',
   assert.match(actions, /'\/market\/threads', \{ listing_id: listingId, creator_handle: creator\.handle \}/);
   assert.match(actions, /router\.push\(`\/creators\/inbox\?thread=\$\{id\}`\)/);
   // The chats read `?thread=` only: a link with the creator in it opens an empty page.
-  for (const file of ['market-v2/HirePanel.tsx', 'market-v2/SellerHome.tsx', 'market/SellerFeed.tsx']) {
+  for (const file of ['seller/creators/CreatorProfile.tsx', 'market/SellerFeed.tsx']) {
     const source = read(`components/${file}`);
     assert.doesNotMatch(source, /inbox\?creator=/, file);
     assert.match(source, /<MessageButton/, file);

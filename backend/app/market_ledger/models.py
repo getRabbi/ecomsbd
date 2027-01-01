@@ -235,6 +235,8 @@ class MarketStatement(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     trx_ref: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
     marked_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     marked_by_user_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    #: Object-storage key of the seller's screenshot of the payment (a92001), optional.
+    proof_key: Mapped[str | None] = mapped_column(sa.String(200), nullable=True)
     confirmed_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     #: A user id, ``SYSTEM`` (auto-confirm) or ``SUPPORT``.
     confirmed_by: Mapped[str | None] = mapped_column(sa.String(60), nullable=True)

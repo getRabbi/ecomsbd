@@ -38,7 +38,13 @@ from app.commissions.models import (
 )
 from app.core.clock import utc_now
 from app.core.config import Settings
-from app.core.errors import AppError, ErrorCode, ForbiddenError, NotFoundError
+from app.core.errors import (
+    AppError,
+    ErrorCode,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
 from app.core.logging import get_logger
 from app.db.tenancy import allow_cross_tenant
 from app.market_ledger.book import statement_lines, statement_settled_lines
@@ -68,6 +74,7 @@ log = get_logger(__name__)
 
 WEEK = timedelta(days=7)
 AUTO_CONFIRM_DAYS = 7
+MAX_PROOF_BYTES = 5_000_000
 _BDT = timedelta(hours=6)
 _TRX = re.compile(r"[^A-Za-z0-9\-]")
 #: How a seller paid. The web sends it before the reference: "bKash 8N7A2X".
@@ -351,14 +358,22 @@ class StatementService:
         seller_tenant_id: uuid.UUID,
         user_id: uuid.UUID | None,
         trx_ref: str | None,
+        *,
+        change: bool = False,
     ) -> MarketStatement:
+        """``change``: the seller corrects the TrxID of a payment they marked; the creator
+        is told again and has the full time to check it."""
         row = await self._locked(statement_id)
         if row.seller_tenant_id != seller_tenant_id:
             raise ForbiddenError("Only the seller marks a statement paid")
         ref = paid_ref(trx_ref)
-        if row.state == StatementState.PAID_MARKED:
+        if row.state == StatementState.PAID_MARKED and (not change or ref == row.trx_ref):
             return row
-        if row.state not in (StatementState.OPEN, StatementState.OVERDUE):
+        if row.state not in (
+            StatementState.OPEN,
+            StatementState.OVERDUE,
+            StatementState.PAID_MARKED,
+        ):
             raise _conflict(row.state, "not_payable")
         row.state = StatementState.PAID_MARKED
         row.trx_ref = ref
@@ -373,6 +388,48 @@ class StatementService:
             creator_tenant_id=row.creator_tenant_id,
             statement_id=row.id,
         )
+        return row
+
+    async def add_proof(
+        self, statement_id: uuid.UUID, seller_tenant_id: uuid.UUID, content: bytes
+    ) -> MarketStatement:
+        """The seller's screenshot of the payment, before or after "I sent it". One per
+        payment: a new one replaces it. The creator sees it with the marked payment."""
+        from app.market.listings import image_type
+
+        row = await self._locked(statement_id)
+        if row.seller_tenant_id != seller_tenant_id:
+            raise ForbiddenError("Only the seller adds a payment proof")
+        if row.state == StatementState.SETTLED:
+            raise _conflict(row.state, "not_payable")
+        if len(content) > MAX_PROOF_BYTES:
+            raise ValidationError(
+                "The image is larger than 5 MB",
+                details={"field": "image", "reason": "size"},
+                message_bn="ছবিটি ৫ MB-এর বেশি",
+            )
+        kind = image_type(content)
+        if kind is None:
+            raise ValidationError(
+                "Use a JPEG, PNG or WebP image",
+                details={"field": "image", "reason": "type"},
+                message_bn="JPEG, PNG বা WebP ছবি দিন",
+            )
+        if not self._settings.r2_configured:
+            raise AppError(
+                "Images cannot be stored right now", code=ErrorCode.AUDIO_STORAGE_NOT_CONFIGURED
+            )
+        from app.common.object_storage import ObjectStorage
+
+        content_type, extension = kind
+        storage = ObjectStorage(self._settings)
+        old, key = row.proof_key, f"market/statements/{row.id}/{uuid.uuid4().hex}.{extension}"
+        await storage.put(key, content, content_type)
+        row.proof_key = key
+        row.version += 1
+        await self._db.flush()
+        if old:
+            await storage.delete(old)
         return row
 
     async def confirm_received(
@@ -468,6 +525,7 @@ class StatementService:
             # The seller's "Mark paid" did not hold: no auto-confirm on it.
             row.marked_at = None
             row.trx_ref = None
+            row.proof_key = None
         row.version += 1
         await self._db.flush()
         return row

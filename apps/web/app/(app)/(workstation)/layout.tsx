@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
 import { AppLayout } from '@/components/shells';
+import { WorkstationWords } from '@/components/WorkstationWords';
 
 /**
  * Network-first: the workstation app's frame (D2, D4, D5). S1: a server layout so the tab
@@ -12,5 +13,9 @@ export const metadata: Metadata = {
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
-  return <AppLayout app="workstation">{children}</AppLayout>;
+  return (
+    <AppLayout app="workstation">
+      <WorkstationWords>{children}</WorkstationWords>
+    </AppLayout>
+  );
 }

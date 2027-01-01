@@ -201,6 +201,9 @@ export interface QuoteView {
   max_advance_paisa: number;
   protection: HireView['protection'] | null;
   problem: string | null;
+  /** How long a creator has to answer, and the shop to look at a draft (absent from an older API). */
+  accept_hours?: number;
+  review_hours?: number;
 }
 
 // --------------------------------------------------------------- wizard ---

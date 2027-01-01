@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { opsBn, opsEn } from '../lib/ops-strings.ts';
+import { workstationBn, workstationEn } from '../lib/workstation-strings.ts';
+
+const en = { ...opsEn, ...workstationEn };
+const bn = { ...opsBn, ...workstationBn };
 
 // Launch run 13 D2: a courier account whose saved key is rejected
 // (NEEDS_RECONNECT) is announced at the top of the Couriers page, in words.
@@ -10,15 +14,15 @@ const KEYS = ['cour.reconnectBannerTitle', 'cour.reconnectBannerBody', 'cour.rec
 
 test('the reconnect banner has words in English and Bangla', () => {
   for (const key of KEYS) {
-    for (const table of [opsEn, opsBn]) {
+    for (const table of [en, bn]) {
       assert.ok(table[key] && table[key].trim().length > 0, `${key} has text`);
       assert.ok(!/NEEDS_RECONNECT/.test(table[key]), `${key} shows no raw code`);
     }
   }
-  assert.match(opsEn['cour.reconnectBannerTitle'], /\{couriers\}/);
-  assert.match(opsBn['cour.reconnectBannerTitle'], /\{couriers\}/);
-  assert.match(opsEn['cour.reconnectNamed'], /\{courier\}/);
-  assert.match(opsBn['cour.reconnectNamed'], /\{courier\}/);
+  assert.match(en['cour.reconnectBannerTitle'], /\{couriers\}/);
+  assert.match(bn['cour.reconnectBannerTitle'], /\{couriers\}/);
+  assert.match(en['cour.reconnectNamed'], /\{courier\}/);
+  assert.match(bn['cour.reconnectNamed'], /\{courier\}/);
 });
 
 test('the Couriers page shows the banner for any account that needs reconnecting', () => {
@@ -48,13 +52,13 @@ const CREATE_KEYS = [
 
 test('the courier-permission state has words in English and Bangla', () => {
   for (const key of CREATE_KEYS) {
-    for (const table of [opsEn, opsBn]) {
+    for (const table of [en, bn]) {
       assert.ok(table[key] && table[key].trim().length > 0, `${key} has text`);
       assert.ok(!/CREATE_NOT_PERMITTED|COURIER_CREATE_REFUSED/.test(table[key]), `${key} shows no raw code`);
     }
   }
-  assert.equal(opsEn['od.createRefusedTitle'], 'Not booked — courier permission');
-  assert.equal(opsBn['od.createRefusedTitle'], 'বুকিং হয়নি — কুরিয়ার অনুমতি');
+  assert.equal(en['od.createRefusedTitle'], 'Not booked — courier permission');
+  assert.equal(bn['od.createRefusedTitle'], 'বুকিং হয়নি — কুরিয়ার অনুমতি');
 });
 
 test('helpers: courier settings for a refused booking, reason copy by language', async () => {
@@ -83,7 +87,7 @@ test('Couriers, Home and the order screen all show the courier-permission state'
   assert.match(page, /data-testid="courier-create-refused-card"/);
   assert.match(page, /cour\.createRefusedBadge/);
   assert.match(page, /cour\.checkAgain'/);
-  const home = readFileSync(new URL('../app/(app)/(workstation)/dashboard/page.tsx', import.meta.url), 'utf8');
+  const home = readFileSync(new URL('../components/seller/desk/DayChecks.tsx', import.meta.url), 'utf8');
   assert.match(home, /createNotPermitted\(account\)/);
   assert.match(home, /dash\.createRefused/);
   const panel = readFileSync(new URL('../components/OrderPanel.tsx', import.meta.url), 'utf8');

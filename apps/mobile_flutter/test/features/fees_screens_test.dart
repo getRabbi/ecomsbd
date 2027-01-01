@@ -404,7 +404,12 @@ void main() {
       expectNoOverflow(tester);
       await scrollTo(tester, find.byKey(const ValueKey<String>('mp.submit')));
       expect(
-        find.text(t['fee.sendTo']!.replaceAll('{amount}', '৳80')),
+        find.text(
+          t['fee.sendTo']!.replaceAll(
+            '{amount}',
+            locale == AppLocale.bn ? '৳৮০' : '৳80',
+          ),
+        ),
         findsOneWidget,
       );
       expect(find.text('01700000001 · Personal'), findsOneWidget);

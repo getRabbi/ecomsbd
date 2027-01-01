@@ -7,12 +7,44 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { verificationState, type NetworkAccess } from '@/lib/personas';
 import { readPref, writePref } from '@/lib/prefs';
-import { hideUntil, SAID, setupLine, setupPref, showSetup, type SetupKey, type SetupStep } from '@/lib/setup-line';
+import { hideUntil, SAID, setupLine, setupPref, showSetup, type SetupKey, type SetupLine as LineOf, type SetupStep } from '@/lib/setup-line';
 
 import { useSums } from './parts';
 
 /** Where a step is done; the first questions are no step of the API. */
 const never = () => () => undefined;
+
+/** Whether the line shows now: its × hides it for a week on this device, "complete" is said once. */
+export function useSetupShown(line: Pick<LineOf, 'kind'> | null, key: string, change: boolean) {
+  const [now] = useState(() => Date.now());
+  const [gone, setGone] = useState(false);
+  // Read once: "complete" is written down while it is shown, and stays for this visit.
+  const [pref] = useState(() => (typeof window === 'undefined' ? null : readPref(key)));
+  const inBrowser = useSyncExternalStore(never, () => true, () => false);
+  const shown = line !== null && inBrowser && !gone && showSetup(line, pref, change, now);
+  const complete = shown && !change && line.kind === 'complete';
+  useEffect(() => {
+    if (complete) writePref(key, SAID);
+  }, [complete, key]);
+  return {
+    shown,
+    close: () => setGone(true),
+    hide: () => {
+      writePref(key, hideUntil(Date.now()));
+      setGone(true);
+    },
+  };
+}
+
+export function HideButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="sf-x" aria-label={label} title={label} onClick={onClick} data-testid="setup-hide">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <path d="M18 6 6 18M6 6l12 12" />
+      </svg>
+    </button>
+  );
+}
 
 /**
  * The one line on top of Home (D13): how far the creator's own account is, the next thing to
@@ -21,20 +53,10 @@ const never = () => () => undefined;
  */
 export function SetupLine({ access, basics, tenantId }: { access: NetworkAccess; basics: boolean; tenantId: string }) {
   const { t, num } = useSums();
-  const key = setupPref(tenantId);
-  const [now] = useState(() => Date.now());
-  const [gone, setGone] = useState(false);
-  // Read once: "complete" is written down while it is shown, and stays for this visit.
-  const [pref] = useState(() => (typeof window === 'undefined' ? null : readPref(key)));
-  const inBrowser = useSyncExternalStore(never, () => true, () => false);
   const line = access.setup ? setupLine(access.setup, basics) : null;
   const change = verificationState(access) === 'NEEDS_CHANGES';
-  const shown = line !== null && inBrowser && !gone && showSetup(line, pref, change, now);
-  const complete = shown && !change && line.kind === 'complete';
-  useEffect(() => {
-    if (complete) writePref(key, SAID);
-  }, [complete, key]);
-  if (!shown) return null;
+  const { shown, close, hide } = useSetupShown(line, setupPref(tenantId), change);
+  if (!line || !shown) return null;
 
   const { score } = line;
   const main = change ? null : line.main;
@@ -71,25 +93,11 @@ export function SetupLine({ access, basics, tenantId }: { access: NetworkAccess;
         </Link>
       ) : null}
       {change ? null : line.kind === 'complete' ? (
-        <button type="button" className="sf-btn" onClick={() => setGone(true)}>
+        <button type="button" className="sf-btn" onClick={close}>
           {t('su.ok')}
         </button>
       ) : (
-        <button
-          type="button"
-          className="sf-x"
-          aria-label={t('su.hide')}
-          title={t('su.hide')}
-          onClick={() => {
-            writePref(key, hideUntil(Date.now()));
-            setGone(true);
-          }}
-          data-testid="setup-hide"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
-        </button>
+        <HideButton label={t('su.hide')} onClick={hide} />
       )}
     </section>
   );

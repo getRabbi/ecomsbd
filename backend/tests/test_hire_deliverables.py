@@ -321,6 +321,7 @@ async def test_drafts_revisions_publish_and_the_api_live_check(
     assert counts["live_ok"] >= 1
     measuring = (await client.get(path, headers=studio)).json()
     assert (measuring["state"], measuring["deliverable"]["state"]) == ("MEASURING", "LIVE")
+    assert measuring["settles_at"] > measuring["deliverable"]["published_at"]
     assert _events(measuring) == [
         "OFFERED",
         "ACCEPTED",
@@ -350,6 +351,60 @@ async def test_drafts_revisions_publish_and_the_api_live_check(
     assert {"HIRE_REVISION_REQUESTED", "HIRE_DRAFT_APPROVED", "HIRE_LIVE_CHECK_OK"} <= set(
         await _notices(_id(creator))
     )
+
+
+async def test_notes_with_a_time_are_read_by_both_and_belong_to_a_round(
+    client: AsyncClient, hire_fakes: dict[str, FakePlatform], storage: dict[str, bytes]
+) -> None:
+    """Seller final, D13: "0:32 The border looks dark here"."""
+    shop, creator = await _seller(client), await ready_creator(client)
+    hire = await _funded(client, shop, creator)
+    shop_h, studio = auth_header(shop), auth_header(creator)
+    path = f"/v1/hires/{hire['id']}"
+    handed = await client.post(f"{path}/drafts", json={"url": "https://a.test/1"}, headers=studio)
+    did = handed.json()["deliverable"]["id"]
+    home = (await client.get("/v1/market/seller-home", headers=shop_h)).json()
+    assert (home["needs"][0]["kind"], home["needs"][0]["id"]) == ("DRAFT", hire["id"])
+    assert home["needs"][0]["due_at"] == handed.json()["deliverable"]["review_due_at"]
+    counts = (await client.get("/v1/market/seller/counts", headers=shop_h)).json()
+    assert counts["work"] == 1
+    notes = f"{path}/drafts/{did}/notes"
+
+    said = await client.post(
+        notes,
+        json={"at_seconds": 32, "body": "The border looks dark, call 01711-223344"},
+        headers=shop_h,
+    )
+    assert said.status_code == 201, said.text
+    assert (said.json()["at_seconds"], said.json()["side"], said.json()["round"]) == (
+        32,
+        "SELLER",
+        1,
+    )
+    assert "223344" not in said.json()["body"]
+    whole = await client.post(notes, json={"body": "Lovely start"}, headers=shop_h)
+    assert whole.json()["at_seconds"] is None
+    for bad in ({"body": ""}, {"body": "   "}, {"body": "x", "at_seconds": -1}):
+        assert (await client.post(notes, json=bad, headers=shop_h)).status_code == 422
+    outsider = auth_header(await _seller(client))
+    assert (await client.post(notes, json={"body": "Hi"}, headers=outsider)).status_code == 404
+
+    ask = f"{path}/drafts/{did}/request-revision"
+    await client.post(ask, json={"note": "Please see my notes"}, headers=shop_h)
+    answer = await client.post(notes, json={"body": "Filming it again"}, headers=studio)
+    assert (answer.json()["side"], answer.json()["round"]) == ("CREATOR", 1)
+    await client.post(f"{path}/drafts", json={"url": "https://a.test/2"}, headers=studio)
+    second = await client.post(notes, json={"body": "Much better"}, headers=shop_h)
+    assert second.json()["round"] == 2
+    for who in (shop_h, studio):
+        seen = (await client.get(path, headers=who)).json()["deliverable"]["notes"]
+        assert [n["round"] for n in seen] == [1, 1, 1, 2]
+
+    await client.post(f"{path}/drafts/{did}/approve", headers=shop_h)
+    late = await client.post(notes, json={"body": "One more"}, headers=shop_h)
+    assert late.status_code == 409
+    home = (await client.get("/v1/market/seller-home", headers=shop_h)).json()
+    assert "DRAFT" not in {r["kind"] for r in home["needs"]}
 
 
 async def test_a_failed_live_check_is_fixed_or_goes_to_a_dispute(

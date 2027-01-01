@@ -35,6 +35,7 @@ export function useSums() {
     /** A count with its commas: 1,240. */
     count: (value: number) => inDigits(value.toLocaleString('en-US'), locale),
     day: say({ day: 'numeric', month: 'short' }),
+    dayMonth: say({ day: 'numeric', month: 'long' }),
     dayYear: say({ day: 'numeric', month: 'short', year: 'numeric' }),
     weekday: say({ weekday: 'short', day: 'numeric', month: 'short' }),
     fullDay: say({ weekday: 'long', day: 'numeric', month: 'long' }),

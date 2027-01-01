@@ -136,6 +136,7 @@ class AccountProfile {
     this.tenantId,
     this.role,
     this.marketAvailable = false,
+    this.hiresOpen = false,
     this.marketSellerTab = 'TAB',
     this.marketCreatorSignup = false,
     this.hireAvailable = false,
@@ -164,6 +165,7 @@ class AccountProfile {
     ],
     needsOnboarding: json['needs_onboarding'] as bool? ?? true,
     marketAvailable: json['market_available'] as bool? ?? false,
+    hiresOpen: json['hires_open'] as bool? ?? false,
     marketSellerTab: json['market_seller_tab'] as String? ?? 'TAB',
     marketCreatorSignup: json['market_creator_signup'] as bool? ?? false,
     hireAvailable: json['hire_available'] as bool? ?? false,
@@ -222,6 +224,9 @@ class AccountProfile {
   /// V5: `market_enabled` is on for the active workspace (absent on an older
   /// API, which means off).
   final bool marketAvailable;
+
+  /// The shop has a paid job, also one from before paid jobs were closed for it (D9).
+  final bool hiresOpen;
 
   /// V5 `MARKET_SELLER_TAB`: `TAB` (Creators in the tab bar) or `MORE`.
   final String marketSellerTab;

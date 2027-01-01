@@ -98,6 +98,7 @@ def database(a: HireActivity) -> dict[str, Any]:
         "hire_campaign_bids": a.campaigns * a.bids_per_campaign,
         "hires": hires,
         "hire_deliverables": hires,
+        "hire_draft_notes": hires * 2,
         "hire_settlements": hires,
         "hire_campaigns": a.campaigns,
         "portfolio_items": a.channels * a.portfolio_new_per_channel,

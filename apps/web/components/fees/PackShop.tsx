@@ -20,12 +20,12 @@ const STATE_TONE: Record<SubmissionState, Tone> = { SUBMITTED: 'warn', APPROVED:
  * TrxID. The API says whether packs are on sale and which way is open; a person checks a TrxID
  * before the credit arrives.
  */
-export function PackShop({ data, onChanged }: { data: Packs; onChanged: () => void }) {
+export function PackShop({ data, start, onChanged }: { data: Packs; /** The pack that was picked before. */ start?: string; onChanged: () => void }) {
   const { t, locale } = useSession();
   const c = feesCopy[locale];
   const history = useApi<ManualPaymentSubmission[]>('/billing/manual-payments');
   const methods = [...new Set(data.accounts.map((account) => account.method))];
-  const [code, setCode] = useState(data.packs[0]?.code ?? '');
+  const [code, setCode] = useState(start ?? data.packs[0]?.code ?? '');
   const [method, setMethod] = useState(methods[0] ?? 'BKASH');
   const [payer, setPayer] = useState('');
   const [trx, setTrx] = useState('');

@@ -38,6 +38,9 @@ export const MAX_PARTS = 12;
 /** How long a bootstrap answer is reused after it lands. */
 export const BOOT_KEEP_MS = 3000;
 
+/** A GET: its path, and its query as the screen writes it. */
+export type Read = readonly [path: string, query?: Query];
+
 /** `/v1/app/bootstrap` keys → the client path and query they answer. */
 export function bootKeys(app: AppName): Record<string, [string, Query]> {
   const keys: Record<string, [string, Query]> = {
@@ -150,7 +153,7 @@ interface Queued {
 export interface GetHub {
   get: <T>(path: string, query?: Query, signal?: AbortSignal) => Promise<T>;
   /** `who`: the signed-in user. The same start again does nothing while its answers are fresh. */
-  startBoot: (app: AppName, who?: string) => void;
+  startBoot: (app: AppName, who?: string, ahead?: readonly Read[]) => void;
   forget: () => void;
 }
 
@@ -221,7 +224,7 @@ export function createGetHub(deps: HubDeps): GetHub {
     return abortable(enqueue(path, query, part) as Promise<T>, signal);
   };
 
-  const startBoot = (app: AppName, who = '') => {
+  const startBoot = (app: AppName, who = '', ahead: readonly Read[] = []) => {
     // React may run the first render twice before it shows it: one app start, not two.
     const me = booted.get(canonicalKey('/me'));
     if (started === `${app}|${who}` && me && (me.landedAt === null || now() - me.landedAt < keepMs)) return;
@@ -236,6 +239,18 @@ export function createGetHub(deps: HubDeps): GetHub {
         () => (entry.landedAt = now()),
         () => (entry.landedAt = now()),
       );
+    }
+    // The screen's own first read leaves with the bootstrap instead of after it. The screen
+    // still decides whether it may ask; an answer it never asks for is dropped.
+    for (const [path, query] of ahead) {
+      const part = deps.partPath(path, query);
+      const answer = part === null ? deps.one(path, query) : enqueue(path, query, part);
+      const entry = { answer: { promise: answer, resolve: () => {} }, landedAt: null as number | null };
+      booted.set(canonicalKey(path, query), entry);
+      const landed = () => {
+        entry.landedAt = now();
+      };
+      answer.then(landed, landed);
     }
     void deps
       .boot(app)
@@ -259,6 +274,23 @@ export function createGetHub(deps: HubDeps): GetHub {
   const forget = () => booted.clear();
 
   return { get, startBoot, forget };
+}
+
+/**
+ * What the seller's main screens ask first (seller final, S7), to be asked together with the
+ * bootstrap: each is one long round trip less before the first real content. Only the plain
+ * address: a filter or a tab asks for something else.
+ */
+const FIRST_READS: Record<string, readonly Read[]> = {
+  '/home': [['/market/seller-home']],
+  '/creators/explore': [['/creators/explore?sort=recommended&limit=1'], ['/discovery/seller/feed?surface=for_you']],
+  '/creators/work': [['/market/listings', { results: true }]],
+  '/creators/money': [['/market/seller-payments']],
+  '/dashboard': [['/workstation/today']],
+};
+
+export function firstReads(pathname: string, search: string): readonly Read[] {
+  return search ? [] : (FIRST_READS[pathname.replace(/\/+$/, '')] ?? []);
 }
 
 /** The app a first load lands in, before any shell has drawn (for the bootstrap). */

@@ -64,7 +64,7 @@ def _days(days: int) -> int:
 
 
 def cache_key(tenant: uuid.UUID, days: int, listing_id: uuid.UUID | None) -> str:
-    return f"mkt:analytics:{tenant}:{days}:{listing_id or 'all'}"
+    return f"mkt:analytics2:{tenant}:{days}:{listing_id or 'all'}"
 
 
 @router.get("", summary="What creators bring you: the Analytics page in one read")

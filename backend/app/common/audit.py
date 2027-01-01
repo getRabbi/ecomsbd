@@ -258,6 +258,8 @@ class AuditAction(StrEnum):
     #: V5 WP-M4.4: support opened a dispute for a party, or decided one.
     ADMIN_MARKET_DISPUTE_OPENED = "admin.market_dispute_opened"
     ADMIN_MARKET_DISPUTE_RESOLVED = "admin.market_dispute_resolved"
+    #: Seller final, D17: a shop opened a creator's full payout number to pay them.
+    MARKET_PAYOUT_NUMBER_VIEWED = "market.payout_number_viewed"
     #: V5 WP-M4.2/M4.3: support changed a seller's settlement mode.
     ADMIN_MARKET_SETTLEMENT_MODE = "admin.market_settlement_mode"
     #: Fees P2: the Pricing Book's draft was started or edited; a version published.

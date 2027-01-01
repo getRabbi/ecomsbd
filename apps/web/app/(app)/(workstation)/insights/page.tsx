@@ -123,7 +123,7 @@ export default function InsightsPage() {
     ? <Chip label={t(status === 'OUT' ? 'ins.status.OUT' : 'ins.status.LOW')} tone={status === 'OUT' ? 'bad' : 'warn'} /> : null;
 
   return <>
-    <PageHeader title={t('nav.insights')} subtitle={t('ins.desktopSub')} />
+    <PageHeader title={t('nav.reports')} subtitle={t('ins.desktopSub')} />
     <div className="content">
       <Card>
         <div className="toolbar">{[7, 30, 90].map((days) => <button key={days} className="btn" aria-pressed={range.days === days} onClick={() => chooseRange({ days })}>{t('ins.range', { days })}</button>)}</div>

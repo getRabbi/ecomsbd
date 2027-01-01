@@ -1,8 +1,14 @@
 'use client';
 
-import { AppSettings } from '@/components/AppSettings';
+import { Suspense } from 'react';
 
-/** D4: the Network's Settings. */
+import { SellerSettings } from '@/components/seller/settings/SellerSettings';
+
+/** D22: the one Settings page of the seller's app and the Workstation. */
 export default function NetworkSettingsPage() {
-  return <AppSettings app="network" />;
+  return (
+    <Suspense fallback={null}>
+      <SellerSettings />
+    </Suspense>
+  );
 }

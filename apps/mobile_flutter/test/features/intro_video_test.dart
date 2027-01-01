@@ -1,6 +1,6 @@
 import 'package:ecomsbd/features/creator_studio/profile_card.dart';
-import 'package:ecomsbd/features/market_v2/creator_profile_screen.dart';
 import 'package:ecomsbd/features/market_v2/profile_parts.dart';
+import 'package:ecomsbd/features/seller/creator_screen.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/market_v2_strings.dart';
 import 'package:flutter/material.dart';
@@ -115,7 +115,7 @@ void main() {
       ) async {
         final api = await pumpV2(
           tester,
-          const CreatorProfileScreen(handle: 'mimdrapes'),
+          const CreatorScreen(handle: 'mimdrapes'),
           locale: locale,
           scale: scale,
           routes: (api) => api
@@ -131,7 +131,6 @@ void main() {
         );
         final asked = _browser();
         await bring(tester, 'intro-report');
-        expect(byKey('go-meet'), findsOneWidget);
         expect(find.text(words['mv.intro.watch']!), findsOneWidget);
         await press(tester, 'intro-video');
         expect(asked, <String>['https://www.youtube.com/watch?v=$_vid']);
@@ -152,9 +151,7 @@ void main() {
     }
   }
 
-  testWidgets('no video: no block and no place for it in the menu', (
-    tester,
-  ) async {
+  testWidgets('no video: no block', (tester) async {
     for (final intro in <J?>[
       null,
       // From the time of uploads, and an id that is not one.
@@ -163,18 +160,16 @@ void main() {
     ]) {
       await pumpV2(
         tester,
-        const CreatorProfileScreen(handle: 'mimdrapes'),
+        const CreatorScreen(handle: 'mimdrapes'),
         routes: (api) => api.onJson(
           'GET',
           '/network/creators/mimdrapes',
           <String, dynamic>{...creatorPageJson(), 'intro': intro},
         ),
       );
-      // The menu is there once the page is scrolled to its first part.
-      await bring(tester, 'creator-rates');
-      expect(byKey('go-rates'), findsOneWidget);
+      // It would stand between the offer and the channels.
+      await bring(tester, 'creator-channels');
       expect(byKey('creator-intro'), findsNothing);
-      expect(byKey('go-meet'), findsNothing);
       await leave(tester);
     }
   });

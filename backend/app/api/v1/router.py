@@ -90,6 +90,9 @@ from app.api.v1 import (
     reconciliation,
     referrals,
     rto,
+    seller_home,
+    seller_orders,
+    seller_payments,
     shop_switches,
     site_account,
     site_public,
@@ -104,6 +107,7 @@ from app.api.v1 import (
     voice_twilio,
     voice_webhooks,
     whatsapp_signup,
+    workstation,
 )
 
 api_router = APIRouter(dependencies=[Depends(commit_before_answering, scope="function")])
@@ -216,6 +220,10 @@ api_router.include_router(market_money.seller_router, dependencies=SELLER_ONLY)
 api_router.include_router(market_overview.seller_router, dependencies=SELLER_ONLY)
 api_router.include_router(market_overview.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(market_analytics.router, dependencies=SELLER_ONLY)
+api_router.include_router(seller_home.router, dependencies=SELLER_ONLY)
+api_router.include_router(seller_orders.router, dependencies=SELLER_ONLY)
+api_router.include_router(seller_payments.router, dependencies=SELLER_ONLY)
+api_router.include_router(workstation.router, dependencies=SELLER_ONLY)
 api_router.include_router(market_money.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(market_money.shared_router, dependencies=MARKET_KINDS)
 # Phase M6: reviews, levels, badges, the leaderboard.

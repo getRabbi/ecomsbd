@@ -24,10 +24,18 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 from app.api.deps import DbSession, Principal, SettingsDep
 from app.api.v1.hire_access import hire_access, social_errors
 from app.api.v1.market_deals import _counterparts
+from app.common.audit import AuditAction, record_audit
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import business_date
 from app.core.config import Settings
-from app.core.errors import AppError, ErrorCode, ForbiddenError, NotFoundError, ValidationError
+from app.core.errors import (
+    AppError,
+    ConflictError,
+    ErrorCode,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
 from app.creators.receive import read_receive_method
 from app.disputes.models import MarketDispute
 from app.hires.deliverables import MAX_IMAGES, MAX_UPLOAD_BYTES, DeliverableService
@@ -36,18 +44,20 @@ from app.hires.models import (
     DeliverableState,
     Hire,
     HireDeliverable,
+    HireDraftNote,
     HireEvent,
     HireMilestone,
     HireState,
+    MilestoneKind,
     MilestoneState,
     Protection,
 )
-from app.hires.money import HireMoney, hire_settlement, settlement_view
+from app.hires.money import HireMoney, hire_settlement, kill_fee_base, settlement_view
 from app.hires.result_card import ResultCards
 from app.hires.reviews import HireReviews
 from app.hires.service import MAX_ADVANCE_BPS, HireService, payer_of, side_of
-from app.hires.settlement import fee_paisa
-from app.hires.terms import AnyTerms
+from app.hires.settlement import fee_paisa, settle_due, share_paisa
+from app.hires.terms import AnyTerms, parse_terms
 from app.market.deal_models import MarketPromoCode, MarketTrackingLink, Party
 from app.metrics.models import FlagState, MetricFlag, MetricSnapshot
 from app.social.port import withheld_from_shops
@@ -161,6 +171,17 @@ async def deliverable_view(
     }
 
 
+def _note_view(row: HireDraftNote) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "round": row.round,
+        "at_seconds": row.at_seconds,
+        "body": row.body,
+        "side": row.author_side,
+        "created_at": row.created_at,
+    }
+
+
 def _milestone_view(row: HireMilestone, side: Party) -> dict[str, Any]:
     return {
         "id": row.id,
@@ -269,7 +290,8 @@ async def hire_view(
     if not rows:
         return []
     side = side_of(rows[0], tenant_id)
-    others = await _counterparts(db, side, rows)
+    others = await _counterparts(db, side, rows, service.settings)
+    owed = await _owed_by_shop(db, rows) if side is Party.SELLER else {}
     links = dict(
         (
             await db.execute(
@@ -347,6 +369,18 @@ async def hire_view(
             "review_due_at": work.review_due_at if work and work.state == "IN_REVIEW" else None,
             "review_hours": service.settings.hire_review_hours,
             "publish_due_at": work.publish_due_at if work and work.state == "APPROVED" else None,
+            "seller_confirm_due_at": (
+                work.seller_confirm_due_at
+                if work and work.state in ("PUBLISHED", "LIVE") and not work.seller_confirmed_at
+                else None
+            ),
+            "draft_submitted_at": work.draft_submitted_at if work else None,
+            # The numbers are counted until then; the last payment comes after it.
+            "settles_at": (
+                settle_due(parse_terms(row.terms), work.published_at)
+                if work and work.published_at and row.state == HireState.MEASURING
+                else None
+            ),
             "result_card": row.result_card,
         }
         if mine is Party.SELLER:
@@ -357,6 +391,13 @@ async def hire_view(
                 "total_paisa": row.funding_paisa + row.seller_fee_paisa,
                 "reserved_paisa": row.reserved_paisa,
                 "refunded_paisa": row.refunded_paisa,
+                # The part the shop still has to pay the creator itself (DIRECT).
+                "owed": owed.get(row.id),
+                # What turning the draft down after the last free change costs.
+                "kill_fee_bps": service.settings.hire_kill_fee_bps,
+                "kill_fee_paisa": share_paisa(
+                    kill_fee_base(row.terms), service.settings.hire_kill_fee_bps
+                ),
             }
         else:
             fee = fee_paisa(row.funding_paisa, row.creator_fee_bps)
@@ -374,7 +415,19 @@ async def hire_view(
                 view["pay_to"] = await read_receive_method(
                     db, service.settings, row.creator_tenant_id
                 )
+                if view["pay_to"]:
+                    await record_audit(
+                        db,
+                        AuditAction.MARKET_PAYOUT_NUMBER_VIEWED,
+                        entity_type="hire",
+                        entity_id=row.id,
+                    )
             view["deliverable"] = await deliverable_view(service.settings, row, work)
+            if work is not None and view["deliverable"] is not None:
+                view["deliverable"]["notes"] = [
+                    _note_view(n)
+                    for n in await DeliverableService(db, service.settings, service).notes(work.id)
+                ]
             view["metrics"] = await metrics_view(db, work, mine)
             view["settlement"] = settlement_view(
                 await hire_settlement(db, row.id), seller=mine is Party.SELLER
@@ -390,14 +443,42 @@ async def hire_view(
     return out
 
 
+async def _owed_by_shop(db: DbSession, rows: list[Hire]) -> dict[uuid.UUID, dict[str, Any]]:
+    """Per hire, the payment to the creator that is due or waits for their "it came"."""
+    found = await db.execute(
+        sa.select(
+            HireMilestone.hire_id,
+            HireMilestone.kind,
+            HireMilestone.amount_paisa,
+            HireMilestone.state,
+            HireMilestone.due_at,
+        )
+        .where(
+            HireMilestone.hire_id.in_([r.id for r in rows]),
+            HireMilestone.kind != MilestoneKind.RETURN,
+            HireMilestone.state.in_((MilestoneState.DUE, MilestoneState.MARKED)),
+        )
+        .order_by(HireMilestone.due_at.desc())
+    )
+    return {
+        hire_id: {"kind": kind, "amount_paisa": paisa, "state": state, "due_at": due_at}
+        for hire_id, kind, paisa, state, due_at in found
+    }
+
+
 async def _reviews_on(db: DbSession) -> bool:
     return await FeatureFlagService(db).is_enabled(FlagKey.MARKET_REVIEWS_ENABLED)
 
 
 async def _one(
-    db: DbSession, service: HireService, principal: Principal, row: Hire
+    db: DbSession,
+    service: HireService,
+    principal: Principal,
+    row: Hire,
+    *,
+    number: bool = True,
 ) -> dict[str, Any]:
-    money = principal.can(Permission.HIRE_MONEY)
+    money = number and principal.can(Permission.HIRE_MONEY)
     tenant_id = principal.require_tenant()
     return (await hire_view(db, service, tenant_id, [row], detail=True, money=money))[0]
 
@@ -426,6 +507,8 @@ class DirectOffer(BaseModel):
     product_id: uuid.UUID | None = None
     accept_unprotected: bool = False
     advance_bps: int = Field(default=MAX_ADVANCE_BPS, ge=0, le=MAX_ADVANCE_BPS)
+    #: The sum the shop saw. When it is another one now, nothing is sent.
+    total_paisa: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def _one_way(self) -> DirectOffer:
@@ -467,6 +550,14 @@ async def offer(
 ) -> dict[str, Any]:
     creator = await service.creator_for(body.creator_handle)
     package, terms, fmt, platform, days = await _priced(service, creator.tenant_id, body)
+    if body.total_paisa is not None:
+        now = await service.quote(principal.require_tenant(), creator.tenant_id, terms)
+        if now["total_paisa"] != body.total_paisa:
+            raise ConflictError(
+                "The price changed. Look at the new sum before you send",
+                details={"reason": "quote_changed", "total_paisa": now["total_paisa"]},
+                message_bn="দাম বদলেছে। পাঠানোর আগে নতুন অঙ্ক দেখুন",
+            )
     due = body.draft_due or business_date() + timedelta(days=days or 7)
     row = await service.offer(
         principal.require_tenant(),
@@ -728,9 +819,42 @@ async def list_hires(
 
 @shared_router.get("/{hire_id}", summary="One hire with its timeline")
 async def detail(
-    hire_id: uuid.UUID, principal: Viewer, service: Service, db: DbSession
+    hire_id: uuid.UUID,
+    principal: Viewer,
+    service: Service,
+    db: DbSession,
+    number: Annotated[
+        bool, Query(description="Where to send the money, in full. Each look is logged.")
+    ] = True,
 ) -> dict[str, Any]:
-    return await _one(db, service, principal, await service.get(hire_id))
+    return await _one(db, service, principal, await service.get(hire_id), number=number)
+
+
+class NoteIn(BaseModel):
+    body: str = Field(min_length=1, max_length=500)
+    #: Where in the video; without it the note is about all of it.
+    at_seconds: int | None = Field(default=None, ge=0, le=21_600)
+
+
+@shared_router.post(
+    "/{hire_id}/drafts/{deliverable_id}/notes",
+    status_code=201,
+    summary="A note on the draft, at a moment of the video (both sides see it)",
+)
+async def add_draft_note(
+    hire_id: uuid.UUID,
+    deliverable_id: uuid.UUID,
+    body: NoteIn,
+    principal: Manager,
+    service: Service,
+    work: Deliverables,
+) -> dict[str, Any]:
+    hire = await service.get(hire_id, lock=True)
+    side = side_of(hire, principal.require_tenant())
+    note = await work.add_note(
+        hire, deliverable_id, side, principal.user_id, body.body, body.at_seconds
+    )
+    return _note_view(note)
 
 
 @shared_router.get("/{hire_id}/snapshots", summary="The post's API readings")

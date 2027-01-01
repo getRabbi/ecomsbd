@@ -141,7 +141,7 @@ export function ListingSeller({ id }: { id: string }) {
 
   return (
     <div className="lp">
-      <Link className="lp__back" href="/creators/deals">
+      <Link className="lp__back" href="/creators/work?tab=products">
         {t('lp.back')}
       </Link>
       <header className="lp__head">
@@ -263,7 +263,7 @@ export function ListingSeller({ id }: { id: string }) {
               ) : null}
               <div className="lp__addorder">
                 <span>{t('lp.addOrderLine')}</span>
-                <Link className="btn btn--sm" href="/creators/deals?tab=orders&add=1">
+                <Link className="btn btn--sm" href="/creators/orders?add=1">
                   {t('lp.addOrder')}
                 </Link>
               </div>

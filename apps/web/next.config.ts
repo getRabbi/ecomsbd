@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 
+import { oldSellerRedirects } from './old-routes.mjs';
 import { shellRewrites } from './shell-routes.mjs';
 
 /**
@@ -41,13 +42,6 @@ const STATIC_SITE = process.env.SITE_BUILD === 'static';
 
 /** Only our own Worker knows the staff panel's address: a build on another host has no panel. */
 const NO_PANEL = process.env.VERCEL ? [{ source: '/admin/:path*', destination: '/_no-such-page' }] : [];
-
-/** R2 F1: old path → where its job lives now (docs/build/ROUTES.md). */
-const LEGACY_ROUTES: [string, string][] = [
-  // D9: Creators is one screen (Search · Recommended for your deals · Shortlists).
-  ['/creators', '/creators/explore'],
-  ['/creators/discover', '/creators/explore'],
-];
 
 /**
  * The web dashboard is a browser client for the existing FastAPI. It has no
@@ -93,9 +87,10 @@ const nextConfig: NextConfig = {
         destination: '/sign-in?mode=signup',
         permanent: false,
       },
-      // R2 F1 (R5): old or orphan network paths go where their job lives now, from
-      // the routing layer. There are no catch-all pages: any other unknown path is a 404.
-      ...LEGACY_ROUTES.map(([source, destination]) => ({ source, destination, permanent: false })),
+      // R2 F1 (R5), seller final (D1): old network paths go where their job lives now, with
+      // their query, from the routing layer (`old-routes.mjs`). There are no catch-all
+      // pages: any other unknown path is a 404.
+      ...oldSellerRedirects(),
     ];
   },
 

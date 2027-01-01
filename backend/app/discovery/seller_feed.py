@@ -537,7 +537,8 @@ class SellerFeedService:
         db = self._db
         joined: dict[str, datetime] = {}
         test: set[str] = set()
-        creators = await _creators(db, set(), verified=True, joined=joined, test=test)
+        everyone = await _creators(db, set(), verified=True, joined=joined, test=test)
+        creators = [c for c in everyone if c.shown]
         ids = [c.tenant_id for c in creators]
         if not ids:
             return Crowd((), frozenset(), {}, {}, {}, {}, {}, {}, ())

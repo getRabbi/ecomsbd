@@ -1,7 +1,7 @@
 'use client';
 
 import { config } from './config';
-import { type AppName, createGetHub } from './get-hub';
+import { type AppName, createGetHub, type Read } from './get-hub';
 import { forgetAnswers } from './last-answers';
 import { holdLoader, isBackgroundWrite, withLoader } from './logo-loader';
 import { withQuietRetry } from './retry';
@@ -258,8 +258,8 @@ const hub = createGetHub({
 });
 
 /** The app shell's first reads in one call; GETs for them share its answer. */
-export function startBootstrap(app: AppName, who: string): void {
-  hub.startBoot(app, who);
+export function startBootstrap(app: AppName, who: string, ahead: readonly Read[]): void {
+  hub.startBoot(app, who, ahead);
 }
 
 /** Forget the bootstrap answers and the last screens (another tab switched the shop). */

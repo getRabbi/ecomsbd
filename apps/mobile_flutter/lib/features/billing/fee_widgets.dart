@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
-import '../../core/money.dart';
 import '../../data/billing/billing_providers.dart';
 import '../../data/billing/models.dart';
 import '../../design/components/badges.dart';
@@ -14,6 +13,7 @@ import '../../design/glass.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../market_v2/mv_ui.dart';
 import '../shared/data_state.dart';
 import 'plans_card.dart';
 import 'workstation_screen.dart';
@@ -96,7 +96,7 @@ class _DealFeeState extends ConsumerState<DealFee> {
             Text(
               context.tr('fee.upTo', <String, Object?>{
                 'name': offer.name(bangla: isBangla(context)),
-                'amount': Money(quote.upToPaisa).format(),
+                'amount': context.taka(quote.upToPaisa),
               }),
               style: EcomsbdType.caption,
             ),

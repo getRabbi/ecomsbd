@@ -21,9 +21,10 @@ test('the Studio deal page shows the shop rating when the API sends one', async 
   assert.match(page, /d\.seller_rating \?[\s\S]*data-testid="deal-rating"/);
 });
 
-test('Shop profile links to Reviews & badges', async () => {
-  const page = await read('../app/(app)/(seller)/creators/shop-profile/page.tsx');
-  assert.match(page, /href="\/creators\/reviews"/);
+test('The shop page has the reviews and the badges itself', async () => {
+  const page = await read('../components/seller/shop/ShopPage.tsx');
+  assert.match(page, /<Reviews \/>/);
+  assert.match(await read('../components/seller/shop/Reviews.tsx'), /<SellerBadgesCard /);
 });
 
 /** Q-4: the later dictionary in lib/i18n.ts silently wins, so one key may live in one file only. */
@@ -31,7 +32,8 @@ test('Q-4: no string key is defined in two dictionary files', () => {
   const dir = new URL('../lib/', import.meta.url);
   const home = new Map();
   const twice = [];
-  for (const file of readdirSync(dir).filter((name) => name.endsWith('.ts'))) {
+  // `seller-words.ts` says shared keys again in a shop's own words, on purpose (seller final, D2).
+  for (const file of readdirSync(dir).filter((name) => name.endsWith('.ts') && name !== 'seller-words.ts')) {
     const keys = new Set([...readFileSync(new URL(file, dir), 'utf8').matchAll(/^\s*'([\w.]+)':\s*['"`]/gm)].map((m) => m[1]));
     for (const key of keys) {
       if (home.has(key)) twice.push(`${key}: ${home.get(key)} and ${file}`);
@@ -43,7 +45,7 @@ test('Q-4: no string key is defined in two dictionary files', () => {
 });
 
 test('Q-4: Seller Home sits inside the padded content area like every other page', () => {
-  assert.match(readFileSync(new URL('../app/(app)/(seller)/home/page.tsx', import.meta.url), 'utf8'), /className="content stack"/);
+  assert.match(readFileSync(new URL('../components/seller/home/SellerHome.tsx', import.meta.url), 'utf8'), /className="content sf-page sl-home"/);
 });
 
 test('Q-4: loading chart bars stay grey, never brand orange like real numbers', () => {
@@ -58,9 +60,7 @@ test('Q-4: page cards get a gap and class-less form fields get the shared look, 
   assert.match(css, /textarea:not\(\[class\]\)/);
 });
 
-test('Q-3: the pay slider keeps a usable width, and two-column grids fit a card on a phone', () => {
+test('Q-3: two-column grids fit a card on a phone', () => {
   const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
-  assert.match(css, /\.slideconfirm \{[^}]*min-width: min\(100%, 240px\)/);
   assert.match(css, /\.grid2 \{[^}]*minmax\(min\(100%, 340px\), 1fr\)/);
-  assert.match(readFileSync(new URL('../components/glass/SlideToConfirm.tsx', import.meta.url), 'utf8'), /className="slideconfirm"/);
 });

@@ -41,7 +41,7 @@ const NOT_FOUND = /this page could not be found|^404$/im;
  */
 const ALLOWED = [
   { from: 'network', to: 'workstation', prefix: '/money', why: 'Payments: COD stays in the Workstation (D8)' },
-  { from: 'network', to: 'workstation', prefix: '/settings', why: 'Settings: Workstation settings line' },
+  { from: 'network', to: 'workstation', prefix: '/settings/', why: 'Settings: the pages of the Workstation\'s own rules (delivery, SMS, voice)' },
   { from: 'network', to: 'workstation', prefix: '/couriers', why: 'courier accounts live only in the Workstation (ledger gap)' },
   { from: 'network', to: 'workstation', prefix: '/orders', why: 'Home strip "Today in your Workstation" (D2)' },
   { from: 'network', to: 'workstation', prefix: '/dashboard', why: 'Home strip / Open Workstation' },
