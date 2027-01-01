@@ -1,5 +1,5 @@
-import { startBootstrap } from './api';
-import { bootApp, firstReads } from './get-hub';
+import { askLastAnswers, startBootstrap } from './api';
+import { bootApp, firstReads, homeReads } from './get-hub';
 import { rememberedKind } from './me';
 
 /** sessionStorage key of the app a shared page sits in (`APP_KEY` in components/shell). */
@@ -16,5 +16,11 @@ export function startWorkspace(userId: string, pathname: string, search: string)
     stored = window.sessionStorage.getItem(SHARED_APP_KEY);
   } catch {}
   const kind = rememberedKind();
-  startBootstrap(bootApp(pathname, kind, stored), userId, kind === 'CREATOR' ? [] : firstReads(pathname, search));
+  // A creator has one such page, the Studio's Home, and a shop may not read it. On a device
+  // that has seen neither, the page itself tells.
+  const studio = /^\/studio\/?$/.test(pathname);
+  const mine = kind === null || studio === (kind === 'CREATOR');
+  if (!startBootstrap(bootApp(pathname, kind, stored), userId, mine ? firstReads(pathname, search) : [])) return;
+  const home = mine ? homeReads(pathname) : [];
+  if (home.length) askLastAnswers(home);
 }

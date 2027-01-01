@@ -690,7 +690,9 @@ void main() {
           }),
       );
       await press(tester, 'first-shop_page');
-      final posts = api.requests.where((r) => r.method == 'POST').toList();
+      final posts = api.requests
+          .where((r) => r.method == 'POST' && r.path != '/app/last')
+          .toList();
       expect(posts.single.path, contains('/network/'));
       await leave(tester);
     });

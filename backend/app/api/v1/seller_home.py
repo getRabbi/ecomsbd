@@ -16,7 +16,7 @@ from statistics import quantiles
 from typing import Annotated, Any
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from app.api.deps import DbSession, Principal, SettingsDep
 from app.api.v1.explore import _card
@@ -25,6 +25,7 @@ from app.api.v1.market_overview import _count, draft_waits, read_numbers, work_c
 from app.api.v1.network_access import browse_open, viewer_is_test
 from app.attribution.models import MarketOrderAttribution
 from app.chat_orders.models import NEEDS_INFO, READY_FOR_REVIEW, ChatOrderDraft
+from app.common import last_answers
 from app.common.cache import get_cache
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.config import Settings
@@ -35,7 +36,6 @@ from app.db.tenancy import allow_cross_tenant
 from app.hires.models import Hire
 from app.hires.reviews import pending_hires
 from app.market import analytics as an
-from app.market import last_home
 from app.market import seller_home as home
 from app.market.deal_models import (
     ApplicationState,
@@ -286,11 +286,11 @@ async def usual_commission(
 
 
 @router.get("/seller-home/last", summary="Seller Home as it was last read, or null")
-async def seller_home_last(
-    principal: ProfileViewer, settings: SettingsDep
-) -> dict[str, Any] | None:
-    """Shown until ``/seller-home`` answers; costs no read of the database of its own."""
-    return await last_home.read(settings, principal.require_tenant(), str(principal.role))
+async def seller_home_last(principal: ProfileViewer, settings: SettingsDep) -> Response:
+    """For a web page opened before ``POST /v1/app/last`` took over (January 2027)."""
+    home = "/v1/market/seller-home"
+    kept = await last_answers.read(settings, principal, [home])
+    return Response(kept.get(home, "null"), media_type="application/json")
 
 
 @router.get("/seller-home", summary="Seller Home's first screen in one call")
@@ -310,7 +310,7 @@ async def seller_home(
     ready = home.setup(account, shop)
     works = bool(n["contracts"] or n["hires"] or n["orders"])
     needs = await _needs(db, settings, tenant, now, n) if in_market else []
-    answer = {
+    return {
         "shop_name": (shop.public_name if shop else None) or account.name,
         "category": (shop.shop_category if shop else None) or account.business_category,
         "in_market": in_market,
@@ -322,7 +322,3 @@ async def seller_home(
             db, settings, principal, tenant, bool(n["invited"] or n["contracts"])
         ),
     }
-    # The first steps of a new shop change with everything it does: always read fresh.
-    if not answer["start"]["new_shop"]:
-        await last_home.keep(settings, tenant, str(principal.role), answer)
-    return answer

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from './api';
-import { currentEra, forgetAnswer, isScreen, recall, remember } from './last-answers';
+import { comingAnswer, currentEra, forgetAnswer, isScreen, recall, remember } from './last-answers';
 import { holdForRead } from './logo-loader';
 import {
   keepIfUnchanged,
@@ -39,8 +39,8 @@ import {
  * so one more follows it.
  *
  * **A screen you come back to opens with its last answer** (Q-10, `./last-answers`),
- * and the same silent refresh brings it up to date. `lastAnswer` overrides the list of
- * screens there: for a path that a form reads too, say `true` where it is only shown.
+ * and the same silent refresh brings it up to date. So does a Home after a login or a reload,
+ * with what the API kept. `lastAnswer` overrides the list of screens there: for a path that a form reads too, say `true` where it is only shown.
  */
 export interface AsyncState<T> {
   data: T | null;
@@ -100,6 +100,19 @@ export function useApi<T>(
     const release = holdForRead(path, question, answered.current);
     const era = currentEra();
 
+    // Nothing to show yet: what the API kept of its last answer, until this one is here.
+    let old = false;
+    if (keeps && answered.current === null) {
+      void comingAnswer(question)?.then((answer) => {
+        const waiting = ticket === sequence.current && settledTicket.current !== ticket && !controller.signal.aborted;
+        if (answer === null || !waiting || era !== currentEra()) return;
+        old = true;
+        release(); // There is something to look at: no running logo over it.
+        setData(answer as T);
+        setSettledKey(key);
+      });
+    }
+
     api
       .get<T>(path, JSON.parse(queryKey), controller.signal)
       .then((result) => {
@@ -125,6 +138,8 @@ export function useApi<T>(
         forgetAnswer(question);
         // Not an answer: asking again is the person's own retry.
         answered.current = '';
+        // Never an old answer in place of an error.
+        if (old) setData(null);
         setError(caught);
         setSettledKey(key);
         followUp.current?.();

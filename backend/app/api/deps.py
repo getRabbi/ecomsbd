@@ -43,6 +43,7 @@ from app.auth.supabase import (
 from app.billing.models import DistributionChannel
 from app.billing.providers.registry import BillingProviderRegistry, build_registry, resolve_channel
 from app.billing.service import BillingService
+from app.common import last_answers
 from app.common.cache import RateLimiter, get_cache
 from app.common.feature_flags import FeatureFlagService
 from app.consignments.service import ConsignmentService
@@ -65,7 +66,6 @@ from app.couriers.returns import CourierReturnService
 from app.couriers.status_sync import StatusSyncService
 from app.db.session import session_scope
 from app.entitlements.service import EntitlementService
-from app.market import last_home
 from app.money.service import ReceivableService
 from app.notifications.transport import EmailTransport, build_email_transport
 from app.tenants.models import TenantKind
@@ -216,9 +216,9 @@ async def commit_before_answering(connection: HTTPConnection, db: DbSession) -> 
     if db.info.pop(_WROTE, False) or db.new or db.dirty or db.deleted:
         await db.commit()
         caller: Principal | None = getattr(connection.state, _PRINCIPAL_STATE, None)
-        seen_only = connection.url.path in last_home.SIGNALS
+        seen_only = connection.url.path in last_answers.SIGNALS
         if caller is not None and caller.tenant_id is not None and not seen_only:
-            await last_home.forget(get_settings(), caller.tenant_id)
+            await last_answers.changed(get_settings(), caller.tenant_id)
 
 
 # --------------------------------------------------------------------------- #

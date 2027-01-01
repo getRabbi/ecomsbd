@@ -17,6 +17,9 @@ List<Json> _items(Json json) => <Json>[
     item as Json,
 ];
 
+/// The answer of `/opportunities`.
+List<Json> opportunitiesOf(Json json) => _items(json);
+
 int _int(Object? value) => (value as num?)?.toInt() ?? 0;
 
 const hireStates = <String>[
@@ -286,7 +289,7 @@ class HireWorkRepository {
 
   // creator
   Future<List<Json>> opportunities() async =>
-      _items(await _api.get('/opportunities'));
+      opportunitiesOf(await _api.get('/opportunities'));
   Future<Json> opportunity(String id) => _api.get('/opportunities/$id');
   Future<Json> submitBid(String campaignId, Json body) =>
       _api.post('/opportunities/$campaignId/bids', body: body);

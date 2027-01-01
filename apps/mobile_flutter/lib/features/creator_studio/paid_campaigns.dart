@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/hire/work.dart';
+import '../../data/last_answers.dart';
 import '../../data/market/market_v2.dart' show jsonMap, jsonStrings;
 import '../../l10n/app_strings.dart';
 import '../hire/opportunity_screens.dart';
@@ -18,7 +19,11 @@ class PaidCampaigns extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(creatorHireProvider)) return const SizedBox.shrink();
-    final answer = ref.watch(opportunitiesProvider);
+    final answer = ref.orLast(
+      ref.watch(opportunitiesProvider),
+      '/opportunities',
+      opportunitiesOf,
+    );
     final open = <Json>[
       for (final item in answer.valueOrNull ?? const <Json>[])
         if (item['accepting'] == true &&

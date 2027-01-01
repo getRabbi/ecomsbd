@@ -136,13 +136,15 @@ test('M4: every value of a row has the name of its column', () => {
 // -------------------------------------------------------------- the first read ---
 
 test('the first read of a main screen leaves with the app, only for the plain address', () => {
-  assert.deepEqual(firstReads('/home', ''), [['/market/seller-home/last'], ['/market/seller-home']]);
+  assert.deepEqual(firstReads('/home', ''), [['/market/seller-home']]);
   assert.deepEqual(firstReads('/dashboard/', ''), [['/workstation/today']]);
-  assert.deepEqual([firstReads('/creators/work', '?tab=requests'), firstReads('/studio', ''), firstReads('/orders', '')], [[], [], []]);
+  assert.deepEqual([firstReads('/creators/work', '?tab=requests'), firstReads('/studio', '?a=1'), firstReads('/orders', '')], [[], [], []]);
   // The same words the screens ask with, or the answer would never be used.
   for (const [path, file] of [['/home', 'components/seller/home/SellerHome.tsx'], ['/creators/money', 'components/seller/money/SellerMoney.tsx'], ['/dashboard', 'components/seller/desk/WorkstationToday.tsx']]) {
     assert.ok(src(file).includes(`'${firstReads(path, '')[0][0]}'`), file);
   }
+  const studio = src('app/(app)/(studio)/studio/page.tsx') + src('components/market-v2/StudioHome.tsx');
+  for (const [path] of firstReads('/studio', '')) assert.ok(studio.includes(`'${path}'`), path);
 });
 
 test('a read that left early answers the screen once it asks, and a failed one is asked again', async () => {

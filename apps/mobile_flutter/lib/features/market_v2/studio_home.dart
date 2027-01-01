@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/photo.dart';
+import '../../data/last_answers.dart';
 import '../../data/market/deals.dart';
 import '../../data/market/market.dart' show creatorProfileProvider;
 import '../../data/market/market_v2.dart';
@@ -118,7 +119,11 @@ class MoneyPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final answer = ref.watch(earningsSummaryProvider);
+    final answer = ref.orLast(
+      ref.watch(earningsSummaryProvider),
+      '/market/earnings/summary',
+      EarningsSummary.fromJson,
+    );
     final data = answer.valueOrNull;
     if (data == null) {
       return answer.hasError
@@ -280,7 +285,11 @@ class WaitingForYou extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final answer = ref.watch(creatorCountsProvider);
+    final answer = ref.orLast(
+      ref.watch(creatorCountsProvider),
+      '/market/creator/counts',
+      (json) => json,
+    );
     final counts = answer.valueOrNull;
     if (counts == null && notThere(answer.error)) {
       return const SizedBox.shrink();
@@ -288,7 +297,14 @@ class WaitingForYou extends ConsumerWidget {
     int number(String key) => (counts?[key] as num?)?.toInt() ?? 0;
     // Only a creator with a deal or a hire can have a review to write.
     final reviews = number('contracts') + number('hires') > 0
-        ? ref.watch(reviewCountProvider).valueOrNull ?? 0
+        ? ref
+                  .orLast(
+                    ref.watch(reviewCountProvider),
+                    '/market/reviews/count',
+                    (json) => (json['pending'] as num?)?.toInt() ?? 0,
+                  )
+                  .valueOrNull ??
+              0
         : 0;
     final jobs = counts == null
         ? const <OpenJob>[]
@@ -362,7 +378,14 @@ class _ShareAndEarnState extends ConsumerState<ShareAndEarn> {
   Widget build(BuildContext context) {
     final active = <Contract>[
       for (final item
-          in ref.watch(contractsProvider).valueOrNull ?? const <Contract>[])
+          in ref
+                  .orLast(
+                    ref.watch(contractsProvider),
+                    '/market/contracts',
+                    contractsOf,
+                  )
+                  .valueOrNull ??
+              const <Contract>[])
         if (item.status == 'ACTIVE' && !item.offAir && item.linkCode != null)
           item,
     ];
@@ -481,7 +504,9 @@ class LevelPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(trustProvider).valueOrNull;
+    final data = ref
+        .orLast(ref.watch(trustProvider), '/market/trust', Trust.fromJson)
+        .valueOrNull;
     if (data == null || data.kind != 'CREATOR') return const SizedBox.shrink();
     String named(String? code) => context.maybe('trust.level.$code') ?? '';
     final next = data.nextLevel;
@@ -574,7 +599,13 @@ class _ProfileViewsState extends ConsumerState<ProfileViews> {
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(profileViewsProvider).valueOrNull;
+    final data = ref
+        .orLast(
+          ref.watch(profileViewsProvider),
+          '/network/profile-views',
+          (json) => json,
+        )
+        .valueOrNull;
     if (data == null) return const SizedBox.shrink();
     final shops = (data['shops'] as num?)?.toInt();
     if (shops != null) {

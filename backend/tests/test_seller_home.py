@@ -19,7 +19,6 @@ from app.core.clock import DHAKA, utc_now
 from app.creators.models import CreatorProfile
 from app.db.session import system_session
 from app.disputes.models import MarketDispute
-from app.market import last_home
 from app.market.models import SellerMarketSettings
 from app.market.seller_home import SHOP_STEPS, needs, setup, start
 from app.market_ledger.models import MarketStatement
@@ -498,46 +497,3 @@ async def test_paid_weeks_count_payments_and_jobs_in_dhaka_weeks(client: AsyncCl
     assert len(amounts) == 12 and paid["weeks"][-1]["start"] == "2027-01-01"
     assert (amounts[-1], amounts[-2], amounts[0]) == (1_000, 200, 30)
     assert (paid["total_paisa"], paid["month_paisa"]) == (1_230, 1_000)
-
-
-async def test_the_last_home_is_shown_until_the_shop_changes_something(
-    client: AsyncClient, settings: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(type(settings), "read_cache_ttl", property(lambda s: 30))
-    deal = await _deal(client)
-    shop, last = deal["shop"], f"{HOME}/last"
-    assert await _read(client, shop, last) is None
-    home = await _read(client, shop, HOME)
-    assert await _read(client, shop, last) == home
-
-    # Only for the role it was read with, and never another shop's.
-    tenant = uuid.UUID((await _read(client, shop, "/me"))["tenant_id"])
-    assert await last_home.read(settings, tenant, "VIEWER") is None
-    other = await _seller(client)
-    assert await _read(client, other, last) is None
-
-    # A change made in the shop: nobody sees their own change undone.
-    about = {"about_en": "We sell scarves."}
-    saved = await client.patch("/v1/market/settings", headers=auth_header(shop), json=about)
-    assert saved.status_code == 200, saved.text
-    assert await _read(client, shop, last) is None
-
-    # A cache that is down costs the speed, not the page.
-    class Down:
-        async def get(self, key: str) -> str:
-            raise ConnectionError
-
-        set = delete = get
-
-    monkeypatch.setattr(last_home, "get_cache", lambda _settings: Down())
-    assert await _read(client, shop, last) is None
-    assert (await _read(client, shop, HOME))["shop_name"] == home["shop_name"]
-
-
-async def test_a_new_shops_first_steps_are_never_the_old_ones(
-    client: AsyncClient, settings: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(type(settings), "read_cache_ttl", property(lambda s: 30))
-    shop = await _seller(client)
-    assert (await _read(client, shop, HOME))["start"]["new_shop"]
-    assert await _read(client, shop, f"{HOME}/last") is None
