@@ -505,6 +505,13 @@ class ParsePricing(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class ParseReaderResponse(BaseModel):
+    """Who reads a pasted message for this shop."""
+
+    #: The fields our rules cannot read may be read by an outside AI service.
+    ai: bool
+
+
 class ParseResponse(BaseModel):
     """Master spec section 96's normalized response.
 

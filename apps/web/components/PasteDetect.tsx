@@ -9,13 +9,14 @@ import { errorMessage, parseNoteKey, pasteMoney, pastePrefill, type OrderPrefill
 import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { parseWarningKey } from '@/lib/shop-switches';
+import { useApi } from '@/lib/useApi';
 
 /**
  * Paste → Detect: the mobile Inbox's manual fallback, on the desktop.
  *
- * The text goes to `POST /orders/parse` — the same deterministic, offline
- * parser the phone uses, with no model and no network. Nothing is created
- * here: the seller sees what was found, how sure the parser is, and every
+ * The text goes to `POST /orders/parse`, the parser the phone uses: our own rules
+ * first, and a model for what they cannot read when the shop has AI reading on. The
+ * line under the box says which of the two this shop has. Nothing is created here: the seller sees what was found, how sure the parser is, and every
  * warning, then reviews it in the normal order composer before saving. A field
  * the parser is unsure about comes back empty rather than guessed.
  */
@@ -26,6 +27,8 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
+  // An older API or an error says nothing: then nothing is claimed about AI either.
+  const reader = useApi<{ ai: boolean }>('/orders/parse/reader');
 
   async function detect(event: FormEvent) {
     event.preventDefault();
@@ -72,7 +75,13 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
             value={text}
             placeholder={t('pd.placeholder')}
             onChange={(event) => setText(event.target.value)}
+            aria-describedby={reader.data ? 'paste-reader' : undefined}
           />
+          {reader.data ? (
+            <span className="card__hint" id="paste-reader" data-testid="paste-reader" data-ai={reader.data.ai}>
+              {t(reader.data.ai ? 'pd.ai.on' : 'pd.ai.off')}
+            </span>
+          ) : null}
           <span className="field__hint">{t('pd.hint')}</span>
         </label>
         {error ? <p className="formerror">{error}</p> : null}

@@ -35,6 +35,7 @@ from app.api.v1.commerce_schemas import (
     OrderUpdatePayload,
     ParsedItemResponse,
     ParsePricing,
+    ParseReaderResponse,
     ParseRequest,
     ParseResponse,
 )
@@ -51,6 +52,7 @@ from app.orders.duplicates import DuplicateCheck
 from app.orders.models import Order, OrderStatus
 from app.orders.parser.enhanced import (
     EnhancedOrderParser,
+    ai_reading_on,
     build_ai_parse_client,
     last_address_lookup,
 )
@@ -431,6 +433,23 @@ async def check_duplicates(
         exclude_order_id=payload.exclude_order_id,
     )
     return _to_duplicate_response(check)
+
+
+@router.get(
+    "/parse/reader",
+    response_model=ParseReaderResponse,
+    summary="Who reads a pasted message for this shop",
+    dependencies=[Depends(require_permission(Permission.ORDER_WRITE))],
+)
+async def parse_reader(
+    principal: TenantPrincipal, db: DbSession, settings: SettingsDep
+) -> ParseReaderResponse:
+    """What the paste box says about AI: on only when ``POST /orders/parse`` may send
+    this shop's text to the model (platform flag, the shop's own switch and a provider)."""
+    tenant_id = principal.require_tenant()
+    return ParseReaderResponse(
+        ai=build_ai_parse_client(settings) is not None and await ai_reading_on(db, tenant_id)
+    )
 
 
 @router.get(

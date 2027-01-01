@@ -66,6 +66,7 @@ from app.market_ledger.service import LedgerService
 
 __all__ = [
     "AUTO_CONFIRM_DAYS",
+    "STATEMENT_WEEKDAY",
     "StatementService",
     "confirms_at",
     "held_clause",
@@ -82,6 +83,8 @@ log = get_logger(__name__)
 
 WEEK = timedelta(days=7)
 AUTO_CONFIRM_DAYS = 7
+#: Friday (Monday is 0): the day the weekly lists close.
+STATEMENT_WEEKDAY = 4
 MAX_PROOF_BYTES = 5_000_000
 _BDT = timedelta(hours=6)
 _TRX = re.compile(r"[^A-Za-z0-9\-]")
@@ -94,7 +97,7 @@ PAIRS_PER_RUN = 5000
 def period_end_for(now: datetime) -> datetime:
     """The latest Friday 10:00 BDT at or before ``now`` (UTC)."""
     local = now + _BDT
-    friday = (local - timedelta(days=(local.weekday() - 4) % 7)).replace(
+    friday = (local - timedelta(days=(local.weekday() - STATEMENT_WEEKDAY) % 7)).replace(
         hour=10, minute=0, second=0, microsecond=0
     )
     if friday > local:

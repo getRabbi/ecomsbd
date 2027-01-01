@@ -52,7 +52,7 @@ from app.promotions.models import (
     PromotionType,
     RedemptionState,
 )
-from app.promotions.schema import CreditGrant
+from app.promotions.schema import CreditGrant, needs_phone
 from app.promotions.stats import credit_cost
 
 __all__ = ["CodeContext", "CodeResult", "OfferService", "brief", "site_offers"]
@@ -139,7 +139,16 @@ async def site_offers(db: AsyncSession, now: datetime) -> list[dict[str, Any]]:
         )
         .order_by(Promotion.created_at, Promotion.id)
     )
-    return [{**brief(row), "id": str(row.id), "ends_at": row.valid_to.isoformat()} for row in rows]
+    return [
+        {
+            **brief(row),
+            "id": str(row.id),
+            "ends_at": row.valid_to.isoformat(),
+            # One per person, unlocked by proving a phone: said where it is advertised.
+            "needs_phone": needs_phone(row.type),
+        }
+        for row in rows
+    ]
 
 
 def _why_not(reason: str, promotion: Promotion) -> tuple[str, str]:

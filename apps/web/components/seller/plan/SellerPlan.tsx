@@ -25,7 +25,9 @@ import { feesCopy, notUsableKeys, pct, type MyOffers, type Packs } from '@/lib/f
 import { onlineCopy } from '@/lib/online-pay';
 import { errorMessage } from '@/lib/orders';
 import { CALC_DEFAULT_PAISA, choosable, planAdvice, planMonth, planName, plansCopy, type Plan, type PlanOptions } from '@/lib/plans';
+import { formatDate } from '@/lib/money';
 import { useShop } from '@/lib/shop';
+import { parseSiteConfig } from '@/lib/site-config';
 import { useApi } from '@/lib/useApi';
 
 /** The slider: ৳0 to ৳70,000 in steps of ৳500 (Plans.dc.html), further for a shop that pays more. */
@@ -123,9 +125,23 @@ function Choose({ options, onChanged }: { options: PlanOptions; onChanged: () =>
         ))}
       </div>
       <CurrentLine options={options} />
-      <p className="sf-soft">{t('s.plan.vat')}</p>
+      <p className="sf-soft">{t('s.plan.parts')}</p>
+      <PricesSince />
       {paying ? <PayFor plan={paying} options={options} onClose={() => setPaying(null)} onPaid={onChanged} /> : null}
     </>
+  );
+}
+
+/** Since when the prices count; nothing while the price book does not say. */
+function PricesSince() {
+  const { t, locale } = useSums();
+  const site = useApi<unknown>('/public/site-config');
+  const since = site.data ? parseSiteConfig(site.data).pricing?.since : null;
+  return (
+    <p className="sf-soft" data-testid="plan-since">
+      {since ? `${t('s.plan.since', { date: formatDate(since, { locale }) })} ` : ''}
+      {t('s.plan.vat')}
+    </p>
   );
 }
 
@@ -157,6 +173,7 @@ function PlanCard({ plan, below, deals, best, options, onPay, onChanged }: { pla
       <p className="sl-planbox__cost">
         {t('s.plan.would')}
         <b>{money(total)}</b>
+        <small data-testid="plan-total">{t('s.plan.total', { sum: money(deals), total: money(deals + total) })}</small>
         <small>{price ? t('s.plan.both', { price: money(price), fee: money(total - price) }) : t('s.plan.just', { rate: pct(plan.seller_fee_bps, locale), sum: money(deals) })}</small>
       </p>
       <ul>

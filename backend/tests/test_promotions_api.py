@@ -147,6 +147,8 @@ async def test_the_site_shows_only_advertised_offers_that_run(welcome_on: uuid.U
         offers = (await site.build_site_config(db, get_settings()))["offers"]
     assert [offer["id"] for offer in offers] == [str(welcome_on)]
     assert offers[0]["name_bn"] and offers[0]["rule_en"] and offers[0]["ends_at"]
+    # Who can use it is said where it is advertised.
+    assert offers[0]["needs_phone"] is True
 
 
 async def test_the_admin_writes_starts_and_ends_a_promotion(

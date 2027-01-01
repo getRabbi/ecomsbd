@@ -1,6 +1,7 @@
 // Paired translations keep the public, server-rendered Terms in sync.
 // Status: draft, pending legal review (docs/launch/LAUNCH_STATUS.md).
 // LEGAL REVIEW REQUIRED: section 3, second paragraph, the sentences on withdrawals (2026-12-29).
+// LEGAL REVIEW REQUIRED: section 3, the second and fourth paragraphs: the rates and the monthly SMS and calls now point to the Fees page (audit, 2027-01-02).
 // LEGAL REVIEW REQUIRED: section 10, the sentence on the YouTube player (2026-12-29).
 // LEGAL REVIEW REQUIRED: section 10, the paragraph on TikTok (2026-12-30).
 // LEGAL REVIEW REQUIRED: section 10, the paragraph on Facebook, Instagram and YouTube (2026-12-30).
@@ -8,7 +9,7 @@
 import { onlinePaymentTerms, reviewed } from '../../lib/online-payment-terms.ts';
 import type { PolicyLocale } from '../privacy-policy/content';
 
-export const termsUpdated = '2027-01-01';
+export const termsUpdated = '2027-01-02';
 
 export const termsSections: {
   id: string;
@@ -41,9 +42,9 @@ export const termsSections: {
     id: 'price',
     en: { title: '3. What is free and what costs money', paragraphs: [
       'The workstation is free: orders, customers, products, courier accounts, team members, reports and exports. Optional Growth and Pro plans, paid monthly or yearly, only lower the fee and add SMS, calls and AI order readings; a plan does not renew by itself. Some tools have a daily or monthly limit for fair use.',
-      'We charge one fee. When a creator earns from a deal with your shop (the commission on a delivered order, a sponsored post or a hire), your shop pays ecomsbd a fee on top of that amount: 15% on Free (10% until the date we announce in the app at least 7 days before), 7% on Growth and 5% on Pro. VAT is included in the fee. Creators pay us no fee on a deal. When a creator withdraws money from their ecomsbd balance, we keep a part of it at the rate shown on the Fees page, VAT included; while that page shows no such rate, we keep nothing. Nothing is kept when a shop pays the creator directly. If an order is returned after a withdrawal, the creator owes back the whole commission and the withdrawal fee is not returned. You see the fee and your total before you agree.',
+      'We charge one fee. When a creator earns from a deal with your shop (the commission on a delivered order, a sponsored post or a hire), your shop pays ecomsbd a fee on top of that amount. The rate depends on your plan. The Fees page shows the rate of each plan and the date it counts from, and you see your own rate before you agree to a deal. VAT is included in the fee. The fee is not part of the plan’s price, and neither of them is taken from the creator’s commission. Creators pay us no fee on a deal. When a creator withdraws money from their ecomsbd balance, we keep a part of it at the rate shown on the Fees page, VAT included; while that page shows no such rate, we keep nothing. Nothing is kept when a shop pays the creator directly. If an order is returned after a withdrawal, the creator owes back the whole commission and the withdrawal fee is not returned. You see the fee and your total before you agree.',
       'If an order is returned or cancelled before its commission is paid, there is no commission and no fee. If it happens later, the next statement corrects it.',
-      'SMS and automatic calls are free today, within a daily limit. Later, each month includes an amount that depends on your plan, and you may buy a pack (top up) if you need more. A pack lasts 90 days and never renews by itself. A pack is not refunded: SMS and calls left unused when it ends are not paid back. Nothing is charged unless you buy one.',
+      'Each plan includes a number of SMS and automatic calls a month, shown on the Fees page. What you spend on creator deals can add more. If you need more than that, you may buy a pack (top up). Daily safety limits apply as well. A pack lasts 90 days and never renews by itself. A pack is not refunded: SMS and calls left unused when it ends are not paid back. Nothing is charged unless you buy one.',
       ...reviewed(onlinePaymentTerms.en),
       'We tell you in the app at least 7 days before the fee goes up or a free amount goes down. A deal you already made keeps the fee it was made with; later orders of a commission deal pay the lower of that fee and your plan’s fee on the day.',
       'An offer or code can lower the fee or add SMS and calls. One offer applies to one deal, and every offer has a limit and an end date. Some are one per person and need a mobile number proved by text. If a shop and a creator look like the same people, or an offer looks used twice, we check it first. Until then the normal fee applies; if all is fine, you get the discount back.',
@@ -51,9 +52,9 @@ export const termsSections: {
     ] },
     bn: { title: '৩. কী ফ্রি, কীসে টাকা লাগে', paragraphs: [
       'ওয়ার্কস্টেশন ফ্রি: অর্ডার, ক্রেতা, পণ্য, কুরিয়ার অ্যাকাউন্ট, দলের সদস্য, রিপোর্ট ও এক্সপোর্ট। ঐচ্ছিক গ্রোথ ও প্রো প্ল্যান (মাসিক বা বাৎসরিক) শুধু ফি কমায় আর এসএমএস, কল ও এআই অর্ডার পড়া যোগ করে; প্ল্যান নিজে থেকে নবায়ন হয় না। ন্যায্য ব্যবহারের জন্য কিছু টুলে দৈনিক বা মাসিক সীমা আছে।',
-      'আমাদের ফি একটাই। আপনার দোকানের কোনো ডিল থেকে ক্রিয়েটর আয় করলে (ডেলিভারি হওয়া অর্ডারের কমিশন, স্পন্সরড পোস্ট বা হায়ার), আপনার দোকান সেই টাকার উপর ecomsbd-কে ফি দেয়: ফ্রি প্ল্যানে ১৫% (অ্যাপে অন্তত ৭ দিন আগে জানানো তারিখ পর্যন্ত ১০%), গ্রোথে ৭% আর প্রো-তে ৫%। ফি-এর ভেতরেই ভ্যাট ধরা আছে। ডিলে ক্রিয়েটরদের কোনো ফি নেই। ক্রিয়েটর তার ecomsbd ব্যালেন্স থেকে টাকা তুললে ফি পাতায় দেখানো হারে, ভ্যাট সহ, একটা অংশ কাটা হয়; সেখানে এমন কোনো হার না থাকলে কিছুই কাটা হয় না। দোকান সরাসরি ক্রিয়েটরকে টাকা দিলে কিছু কাটা হয় না। টাকা তোলার পর অর্ডার ফেরত এলে ক্রিয়েটরকে পুরো কমিশন ফেরত দিতে হয়, আর টাকা তোলার ফি ফেরত হয় না। রাজি হওয়ার আগেই আপনি ফি আর মোট টাকা দেখবেন।',
+      'আমাদের ফি একটাই। আপনার দোকানের কোনো ডিল থেকে ক্রিয়েটর আয় করলে (ডেলিভারি হওয়া অর্ডারের কমিশন, স্পন্সরড পোস্ট বা হায়ার), আপনার দোকান সেই টাকার উপর ecomsbd-কে ফি দেয়। ফি-র হার আপনার প্ল্যানের উপর নির্ভর করে। কোন প্ল্যানে কত হার আর তা কোন তারিখ থেকে চলছে, ফি পাতায় দেখানো থাকে; ডিলে রাজি হওয়ার আগে আপনি নিজের হারও দেখেন। ফি-এর ভেতরেই ভ্যাট ধরা আছে। ফি আর প্ল্যানের দাম আলাদা, আর কোনোটাই ক্রিয়েটরের কমিশন থেকে কাটা হয় না। ডিলে ক্রিয়েটরদের কোনো ফি নেই। ক্রিয়েটর তার ecomsbd ব্যালেন্স থেকে টাকা তুললে ফি পাতায় দেখানো হারে, ভ্যাট সহ, একটা অংশ কাটা হয়; সেখানে এমন কোনো হার না থাকলে কিছুই কাটা হয় না। দোকান সরাসরি ক্রিয়েটরকে টাকা দিলে কিছু কাটা হয় না। টাকা তোলার পর অর্ডার ফেরত এলে ক্রিয়েটরকে পুরো কমিশন ফেরত দিতে হয়, আর টাকা তোলার ফি ফেরত হয় না। রাজি হওয়ার আগেই আপনি ফি আর মোট টাকা দেখবেন।',
       'কমিশন দেওয়ার আগে অর্ডার ফেরত বা বাতিল হলে কমিশনও নেই, ফিও নেই। পরে হলে পরের স্টেটমেন্টে ঠিক করে দেওয়া হয়।',
-      'SMS ও অটো কল এখন ফ্রি, দৈনিক সীমার মধ্যে। পরে প্রতি মাসে আপনার প্ল্যান অনুযায়ী একটা পরিমাণ থাকবে, আর বেশি লাগলে প্যাক কিনে টপ আপ করতে পারবেন। একটা প্যাক ৯০ দিন চলে, নিজে থেকে কখনো রিনিউ হয় না। প্যাকের টাকা ফেরত হয় না: মেয়াদ শেষে না-খরচ হওয়া SMS ও কলের টাকা ফেরত দেওয়া হয় না। আপনি না কিনলে কোনো টাকা কাটা হবে না।',
+      'প্রতি প্ল্যানে মাসে নির্দিষ্ট সংখ্যক SMS ও অটো কল থাকে, ফি পাতায় তা দেখানো আছে। ক্রিয়েটর ডিলে খরচ করলে আরও যোগ হতে পারে। এর বেশি লাগলে প্যাক কিনে টপ আপ করতে পারবেন। সঙ্গে নিরাপত্তার জন্য দৈনিক সীমাও আছে। একটা প্যাক ৯০ দিন চলে, নিজে থেকে কখনো রিনিউ হয় না। প্যাকের টাকা ফেরত হয় না: মেয়াদ শেষে না-খরচ হওয়া SMS ও কলের টাকা ফেরত দেওয়া হয় না। আপনি না কিনলে কোনো টাকা কাটা হবে না।',
       ...reviewed(onlinePaymentTerms.bn),
       'ফি বাড়ার বা ফ্রি পরিমাণ কমার অন্তত ৭ দিন আগে আমরা অ্যাপে জানাব। আগে করা ডিল তার আগের ফিতেই চলবে; কমিশন ডিলের পরের অর্ডারে সেই ফি আর সেদিনের প্ল্যানের ফি-এর মধ্যে যেটা কম সেটাই লাগবে।',
       'অফার বা কোডে ফি কমতে পারে, অথবা বাড়তি SMS ও কল পাওয়া যেতে পারে। এক ডিলে একটাই অফার চলে, আর প্রতিটা অফারের সীমা ও শেষ তারিখ আছে। কিছু অফার একজনের জন্য একবার, আর তার জন্য SMS কোড দিয়ে মোবাইল নম্বর যাচাই করতে হয়। দোকান আর ক্রিয়েটর একই মানুষ মনে হলে, বা একই অফার দুবার নেওয়া হয়েছে মনে হলে, আমরা আগে দেখে নিই। ততক্ষণ সাধারণ ফি চলবে; সব ঠিক থাকলে ছাড়টা ফেরত পাবেন।',

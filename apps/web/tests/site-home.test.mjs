@@ -4,7 +4,8 @@ import { before, test } from 'node:test';
 
 import { homeWords } from '../lib/home-words.ts';
 import { parseSiteConfig } from '../lib/site-config.ts';
-import { calcMonth } from '../lib/site-home.ts';
+import { taka } from '../lib/fees.ts';
+import { calcMonth, wholeTaka } from '../lib/site-home.ts';
 import { bookAt, priceFacts } from '../lib/site-price.ts';
 import { conservative } from '../lib/site-static.ts';
 import { bundle, textOf } from './helpers/site-render.mjs';
@@ -24,15 +25,18 @@ const config = (fee, payout = 0) =>
 
 let draw;
 let html;
+let CALC;
 before(async () => {
-  const { page } = await bundle(`
+  const { page, CALC: ranges } = await bundle(`
     import { createElement as h } from 'react';
     import { renderToStaticMarkup } from 'react-dom/server';
     import { HomeBody } from '@/components/site/SiteHome';
     import { PriceContext } from '@/components/site/prices';
+    export { CALC } from '@/components/site/HomeLive';
     export const page = (locale, config, book) =>
       renderToStaticMarkup(h(PriceContext.Provider, { value: { locale, book } }, h(HomeBody, { locale, config })));
   `);
+  CALC = ranges;
   draw = (locale, build) => page(locale, build, bookAt(priceFacts(build), Date.now()));
   html = { en: draw('en', config(1500)), bn: draw('bn', config(1500)) };
 });
@@ -99,20 +103,46 @@ test('D11: the live counts show only when both are there, and nothing keeps thei
   for (const page of Object.values(html)) assert.ok(!page.includes('data-testid="live-strip"'));
 });
 
-test('D13: the calculator at its edges, with the fee on top', () => {
-  const near = (got, want) => assert.ok(Math.abs(got - want) < 0.01, `${got} ${want}`);
-  const month = calcMonth(1800, 12, 8, 1500);
-  near(month.sales, 1800 * 0.9 * 8 * 4.3);
-  near(month.commission, 194 * 8 * 4.3);
-  near(month.fee, (194 * 8 * 4.3 * 15) / 100);
-  const least = calcMonth(300, 5, 1, 1500);
-  near(least.sales, 1161);
-  near(least.commission, 14 * 4.3);
+test('D13: the calculator counts whole paisa, and only the screen rounds', () => {
+  // The audit's case: 5% of ৳270 is ৳13.50, not ৳14, so a month of 430 orders is ৳5,805.
+  const audit = calcMonth(300, 5, 100);
+  assert.equal(audit.commissionPaisa, 580_500);
+  assert.equal(taka(wholeTaka(audit.commissionPaisa), 'en'), '৳5,805');
+  assert.equal(audit.feePaisa, 0);
+  assert.equal(audit.totalPaisa, audit.commissionPaisa);
   const most = calcMonth(6000, 25, 100, 1500);
-  near(most.sales, 2_322_000);
-  near(most.commission, 1350 * 430);
-  near(most.fee, 1350 * 430 * 0.15);
-  assert.equal(calcMonth(1800, 12, 8).fee, 0);
+  assert.deepEqual([most.salesPaisa, most.commissionPaisa, most.feePaisa, most.totalPaisa], [232_200_000, 58_050_000, 8_707_500, 66_757_500]);
+});
+
+test('every place of the three sliders pays what the settlement pays', () => {
+  const { price, rate, week } = CALC;
+  let seen = 0;
+  for (const fee of [0, 500, 700, 1000, 1500]) {
+    for (let p = price.min; p <= price.max; p += price.step) {
+      for (let r = rate.min; r <= rate.max; r += rate.step) {
+        // By hand, in whole paisa: the discount and the commission round down, the fee half up.
+        const base = BigInt(p * 100) - (BigInt(p * 100) * 1000n) / 10_000n;
+        const commission = (base * BigInt(r * 100)) / 10_000n;
+        const charge = (commission * BigInt(fee) + 5000n) / 10_000n;
+        for (let w = week.min; w <= week.max; w += week.step) {
+          const month = calcMonth(p, r, w, fee);
+          const tenths = (each) => Number(each * BigInt(w) * 43n);
+          if (month.salesPaisa * 10 !== tenths(base) || month.commissionPaisa * 10 !== tenths(commission) || month.feePaisa * 10 !== tenths(charge) || month.totalPaisa * 10 !== tenths(commission + charge)) assert.fail(`${p} ${r} ${w} ${fee}`);
+          seen += 1;
+        }
+      }
+    }
+  }
+  assert.equal(seen, 241_500 * 5);
+});
+
+test('the sliders keep their ranges, and both readers see the same commission', () => {
+  const start = calcMonth(CALC.price.start, CALC.rate.start, CALC.week.start, 1500);
+  const words = textOf(html.en).join(' ');
+  const say = (paisa) => taka(wholeTaka(paisa), 'en');
+  for (const sum of [start.salesPaisa, start.commissionPaisa, start.feePaisa, start.totalPaisa]) assert.ok(words.includes(say(sum)), say(sum));
+  assert.match(html.en, new RegExp(`data-testid="calc-earn">${say(start.commissionPaisa)}<`));
+  assert.match(html.en, new RegExp(`data-testid="calc-sales">${say(start.salesPaisa)}<`));
   // Each slider has a name, limits and a value that is read aloud as it is written.
   for (const [locale, page] of Object.entries(html)) {
     const sliders = [...page.matchAll(/<label for="([^"]+)">[^<]+<\/label><output for="\1">([^<]+)<\/output><input id="\1" type="range" min="(\d+)" max="(\d+)" step="(\d+)" aria-valuetext="([^"]+)" value="(\d+)"\/>/g)];

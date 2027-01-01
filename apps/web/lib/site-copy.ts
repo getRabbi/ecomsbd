@@ -119,7 +119,7 @@ const bn = {
       commission: {
         name: 'কমিশন ডিল',
         body: 'প্রতিটি ডেলিভারড অর্ডারে নির্দিষ্ট টাকা বা শতাংশ। যত ক্রিয়েটর চান, ডিলটা নিতে পারেন।',
-        pay: 'ডেলিভারির পর, প্রতি অর্ডারে',
+        pay: 'প্রতি ডেলিভারি হওয়া অর্ডারে, রিটার্নের সময় শেষে',
       },
       campaign: {
         name: 'ক্যাম্পেইন ও বিড',
@@ -508,7 +508,7 @@ const en: SiteCopy = {
       commission: {
         name: 'Commission deal',
         body: 'A fixed amount or a percentage on each delivered order. Any number of creators can take the deal.',
-        pay: 'After delivery, per order',
+        pay: 'Per delivered order, after the return time',
       },
       campaign: {
         name: 'Campaign & bids',

@@ -54,7 +54,7 @@ const NEW = {
   packs: [{ code: 'SMS_200', kind: 'SMS', name_en: '207 SMS', name_bn: '২০৭ এসএমএস', units: 207, price_paisa: 17_700 }],
 };
 const offer = (id, ends_at) => ({ id, name_en: `Offer ${id}`, name_bn: `অফার ${id}`, rule_en: `rule ${id}`, rule_bn: `নিয়ম ${id}`, ends_at });
-const answer = (book, next = null, offers = []) => ({ pricing: { vat_bps: 1500, vat_included: true, ...book, next: next && { version: 9, effective_from: DAY, metered: true, ...next } }, offers, couriers: ['steadfast'] });
+const answer = (book, next = null, offers = []) => ({ pricing: { vat_bps: 1500, vat_included: true, effective_from: book === NEW ? DAY : '2026-01-01T00:00:00+06:00', ...book, next: next && { version: 9, effective_from: DAY, metered: true, ...next } }, offers, couriers: ['steadfast'] });
 
 /** What the build read before the change: the old book, and the new one waiting. */
 const BUILD = conservative(parseSiteConfig(answer(OLD, NEW)));

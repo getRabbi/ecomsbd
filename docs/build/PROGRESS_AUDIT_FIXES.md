@@ -12,6 +12,17 @@ Branch `fix/audit-p0`, from main `fe586f71`. No migration. **Not merged, not dep
 
 Tests added: `backend/tests/test_pack_use.py`, `test_paste_payments.py`, and cases in `test_market_money.py`, web `paste-money` and `fees`, phone `commerce_flows`, `fees_screens`, `market_money_screens`.
 
+## Phase 2 (2 January 2027): done in code
+
+| Item | What it does now | Main files |
+| --- | --- | --- |
+| 1 Homepage calculator | One order is counted by `lib/commission.ts` in whole paisa, the month is that times 4.3 weeks, and only the number on the screen is rounded. ৳300, 10% off, 5%, 100 a week is ৳5,805. All 241,500 slider places at five fee rates are in the web test; the 12,075 price, rate and fee combinations were also compared with the settlement engine (no difference) | `apps/web/lib/site-home.ts`, `components/site/HomeLive.tsx` |
+| 2 Prices | The source is the Pricing Book: version 5 is in force, Free 15%, Growth 7%, Pro 5%, SMS and calls counted by month. "10%" was left only in the Terms, and so was "SMS and calls are free today". The Terms now name no rate and point to the Fees page. `pricing.effective_from` is new in the public config, so the Fees page and the seller's plan page say since when the prices count and that an older deal keeps a lower fee. The calculator and the plan cards show commission, fee, plan price and the total apart. Offers say they are once per person after a phone check | `backend/app/site/config.py`, `promotions/offers.py`, web `fee-words.ts`, `home-words.ts`, `FeeNumbers.tsx`, `SellerPlan.tsx`, `terms/content.ts` |
+| 3 Payment timeline | `money.timeline` (new in the public config) gives the return time, the list day, the days to pay and, only while disputes are on, the days after which silence counts. One text module turns them into the six steps (five for protected payment); the homepage shows them and its FAQ uses the same days | `backend/app/site/config.py`, web `lib/money-timeline.ts`, `HomeLive.tsx` |
+| 4 AI in the paste box | `GET /v1/orders/parse/reader` says if this shop's text may go to the AI service (platform flag, the shop's own switch and a provider). The box says on or off from that, and nothing when there is no answer. Consent and data handling did not change | `backend/app/api/v1/orders.py`, web `PasteDetect.tsx`, `workstation-strings.ts` |
+
+**For the owner to read (legal):** Terms section 3, paragraphs 2 and 4 (marked `LEGAL REVIEW REQUIRED`; move `termsUpdated` to the release day). The Privacy Policy does not say that pasted order text can go to an outside AI service when a shop has AI reading on; it needs a sentence from the owner or a lawyer.
+
 ## Remaining
 
 1. **Pending payments (read-only look, not run on production).** After the release, a payment that is past 7 days with no answer stays pending until the creator answers or support looks at it. To see them first:

@@ -3,6 +3,7 @@
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 
 import { feeSum, taka } from '@/lib/fees';
+import { timelineValues } from '@/lib/money-timeline';
 import { bookAt, factsNow, priceText, type PriceBook, type PriceFacts, type PriceValues } from '@/lib/site-price';
 
 import { useLiveConfig } from './live';
@@ -39,15 +40,16 @@ export function PriceProvider({ locale, facts, at, children }: { locale: Locale;
 export const usePrices = () => useContext(PriceContext);
 
 /**
- * One sentence with prices in it: `{fee}`, `{creator}`, `{payout}`. With `deal` (paisa) it is an
- * example: `{price}`, `{fee}` and `{total}` are then the money of that deal.
+ * One sentence with prices in it: `{fee}`, `{creator}`, `{payout}`, and the days of a payment:
+ * `{hold}`, `{day}`, `{due}`. With `deal` (paisa) it is an example: `{price}`, `{fee}` and
+ * `{total}` are then the money of that deal.
  */
 export function PriceText({ text, payout, values, deal }: { text: string; payout?: string; values?: PriceValues; deal?: number }) {
   const { locale, book } = usePrices();
-  let all = values;
+  let all: PriceValues = { ...timelineValues(book.timeline, locale), ...values };
   if (deal !== undefined && book.pricing) {
     const sum = feeSum(deal, book.pricing.seller_fee_bps);
-    all = { ...values, price: taka(deal, locale), fee: taka(sum.feePaisa, locale), total: taka(sum.totalPaisa, locale) };
+    all = { ...all, price: taka(deal, locale), fee: taka(sum.feePaisa, locale), total: taka(sum.totalPaisa, locale) };
   }
   return <>{priceText(text, payout, book.pricing, locale, all)}</>;
 }
@@ -102,7 +104,7 @@ export function FaqList({ items, icon }: { items: FaqItem[]; icon: ReactNode }) 
   const escrow = useLiveConfig()?.money.escrow_live === true;
   const rows = items
     .filter((item) => shown(item, book))
-    .map((item) => ({ q: item.q, reader: item.reader, a: priceText((escrow && item.escrow) || item.a, item.payout, book.pricing, locale, item.values) }));
+    .map((item) => ({ q: item.q, reader: item.reader, a: priceText((escrow && item.escrow) || item.a, item.payout, book.pricing, locale, { ...timelineValues(book.timeline, locale), ...item.values }) }));
   return (
     <>
       {rows.map((row) => (

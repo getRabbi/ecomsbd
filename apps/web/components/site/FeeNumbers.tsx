@@ -100,7 +100,10 @@ export function FeePlans({ t, links }: { t: FeeWords; links: Links }) {
           {plans.map((plan) => (
             <PlanCard key={plan.code} plan={plan} best={best?.code === plan.code} deals={deals} t={t} locale={locale} links={links} />
           ))}
-          <p className={f.available}>{t.available}</p>
+          <p className={f.available}>
+            {book.pricing?.since ? `${say(t.since, { date: longDay(book.pricing.since, locale) })} ` : ''}
+            {t.available}
+          </p>
           <p className={f.spoken} aria-live="polite">
             {best ? say(t.bestNow, { name: planName(best, locale), total: taka(planMonth(best, deals), locale) }) : ''}
           </p>
@@ -124,6 +127,7 @@ export function FeeOffers({ t }: { t: FeeWords }) {
           <p key={offer.id}>
             <strong>{locale === 'bn' ? offer.name_bn : offer.name_en}</strong>
             {locale === 'bn' ? offer.rule_bn : offer.rule_en} {one ? null : say(t.until, { date: longDay(offer.ends_at, locale) })}
+            {offer.needs_phone ? ` ${t.who}` : null}
           </p>
         ))}
       </div>

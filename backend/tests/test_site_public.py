@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
+from datetime import datetime
 
 import pytest
 import pytest_asyncio
@@ -22,6 +23,8 @@ from httpx import AsyncClient
 from pydantic import SecretStr
 
 from app.common.feature_flags import FeatureFlag, FlagKey
+from app.core.clock import utc_now
+from app.core.config import get_settings
 from app.db.session import system_session
 from app.pricing.seed import V2_BODY
 from app.product_events.models import ProductEvent
@@ -120,6 +123,7 @@ async def test_fees_come_from_the_pricing_book_and_plans_from_the_catalogue(
         "market_creator_bps": 0,
     }
     pricing = body["pricing"]
+    assert datetime.fromisoformat(pricing["effective_from"]) <= utc_now()
     assert pricing["seller_fee_bps"] == V2_BODY["seller_fee_bps"] and pricing["vat_included"]
     assert pricing["packs"] == V2_BODY["packs"] and pricing["benefits"] == V2_BODY["benefits"]
     assert "cost_basis" not in str(pricing)
@@ -127,6 +131,23 @@ async def test_fees_come_from_the_pricing_book_and_plans_from_the_catalogue(
     for plan in body["plans"]:
         assert plan["monthly_price_paisa"] == 0 and plan["name"] == plan["code"].title()
         assert plan["limits"]["orders_monthly"] == -1
+
+
+@pytest.mark.usefixtures("site_flags")
+async def test_the_payment_days_are_the_ones_the_ledger_obeys(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "market_hold_default_days", 12)
+    monkeypatch.setattr(get_settings(), "market_statement_due_days", 5)
+    assert (await _config(client))["money"]["timeline"] == {
+        "hold_days": 12,
+        "statement_weekday": 4,
+        "statement_due_days": 5,
+        # Disputes are off: silence never settles a payment, so no day is promised.
+        "confirm_days": None,
+    }
+    await set_flags([str(FlagKey.MARKET_DISPUTES_ENABLED)])
+    assert (await _config(client))["money"]["timeline"]["confirm_days"] == 7
 
 
 @pytest.mark.usefixtures("site_flags")

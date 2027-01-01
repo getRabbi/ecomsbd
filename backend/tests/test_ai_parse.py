@@ -11,6 +11,7 @@ import uuid
 from collections.abc import AsyncIterator
 from decimal import Decimal
 from typing import Any
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -647,6 +648,33 @@ class TestParseEndpoint:
         assert body["parser"] == "deterministic"
         assert body["uncertain_fields"] == []
         assert AI_PARSE_UNAVAILABLE not in body["warnings"]
+
+    async def test_the_paste_box_says_ai_only_when_ai_can_read(
+        self,
+        client: AsyncClient,
+        unique_phone: str,
+        ai_parse_on: None,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        shop = await signed_in_shop(client, unique_phone)
+
+        async def says() -> bool:
+            response = await client.get("/v1/orders/parse/reader", headers=auth_header(shop))
+            assert response.status_code == 200, response.text
+            return bool(response.json()["ai"])
+
+        # The switches are on, but there is no provider: nothing leaves ecomsbd.
+        assert await says() is False
+        monkeypatch.setattr(
+            "app.api.v1.orders.build_ai_parse_client",
+            lambda settings: FakeAiParseClient(answer()),
+        )
+        assert await says() is True
+        # The shop's own switch is off: no AI, whatever the platform allows.
+        from app.tenants import switches
+
+        monkeypatch.setattr(switches, "shop_switch_on", AsyncMock(return_value=False))
+        assert await says() is False
 
     async def test_flag_on_merges_the_model_and_prefills_a_known_address(
         self,

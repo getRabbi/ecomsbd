@@ -394,6 +394,32 @@
   background: var(--band);
 }
 
+.days {
+  margin-top: 28px;
+}
+
+.days p {
+  margin-top: 4px;
+  color: var(--ink-2);
+}
+
+.days ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px 32px;
+  margin: 16px 0 0;
+  padding-left: 1.3em;
+}
+
+.days li strong,
+.days li span {
+  display: block;
+}
+
+.days li span {
+  color: var(--ink-2);
+}
+
 .sum > div {
   position: relative;
   min-height: 104px;

@@ -1,5 +1,6 @@
 import { breakEven, choosable, type Plan } from './plans.ts';
 import { payoutText, percentText } from './site-live.ts';
+import type { Timeline } from './money-timeline.ts';
 import type { SiteConfig, SiteOffer, SitePrices, SitePricing } from './site-config.ts';
 
 /**
@@ -17,6 +18,8 @@ export type PriceLocale = 'en' | 'bn';
 export interface PriceFacts {
   pricing: SitePricing | null;
   offers: SiteOffer[];
+  /** The days of a payment, beside the prices: both come from the same answer. */
+  timeline?: Timeline | null;
 }
 
 /** The prices that count at one moment. `null` prices: none is known, so none is shown. */
@@ -25,8 +28,8 @@ export interface PriceBook extends PriceFacts {
   next: SitePricing['next'];
 }
 
-export function priceFacts(config: Pick<SiteConfig, 'pricing' | 'offers'>): PriceFacts {
-  return { pricing: config.pricing, offers: config.offers };
+export function priceFacts(config: Pick<SiteConfig, 'pricing' | 'offers' | 'timeline'>): PriceFacts {
+  return { pricing: config.pricing, offers: config.offers, timeline: config.timeline };
 }
 
 /** The fee of Free is the fee the page calls "the fee": taken from the plan, when there are plans. */
@@ -37,19 +40,19 @@ function oneFee<P extends SitePrices>(prices: P): P {
 
 export function bookAt(facts: PriceFacts, now: number): PriceBook {
   const offers = facts.offers.filter((offer) => !(Date.parse(offer.ends_at) <= now));
-  const pricing = facts.pricing;
-  if (!pricing) return { pricing: null, offers, next: null };
+  const { pricing, timeline = null } = facts;
+  if (!pricing) return { pricing: null, offers, next: null, timeline };
   const { next, ...today } = pricing;
   if (next && Date.parse(next.effective_from) <= now) {
-    const { effective_from: _day, ...prices } = next;
-    return { pricing: oneFee({ ...today, ...prices, next: null }), offers, next: null };
+    const { effective_from: since, ...prices } = next;
+    return { pricing: oneFee({ ...today, ...prices, since, next: null }), offers, next: null, timeline };
   }
-  return { pricing: oneFee(pricing), offers, next };
+  return { pricing: oneFee(pricing), offers, next, timeline };
 }
 
 /** The live answer when it has whole prices, else the build's. Never some of each. */
 export function factsNow(build: PriceFacts, live: SiteConfig | null): PriceFacts {
-  return live?.pricing ? priceFacts(live) : { ...build, offers: live ? live.offers : build.offers };
+  return live?.pricing ? { ...priceFacts(live), timeline: live.timeline ?? build.timeline } : { ...build, offers: live ? live.offers : build.offers };
 }
 
 export type PriceValues = Record<string, string>;

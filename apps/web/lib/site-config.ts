@@ -1,4 +1,5 @@
 import { studioHref } from './market-growth.ts';
+import { parseTimeline, type Timeline } from './money-timeline.ts';
 import type { Plan, PlanNext } from './plans.ts';
 
 /**
@@ -30,6 +31,8 @@ export interface SitePrices {
 /** The Pricing Book's public part (`pricing`): the only numbers the site may show. */
 export interface SitePricing extends SitePrices {
   vat_bps: number;
+  /** Since when these prices count; null from an older API. */
+  since: string | null;
   /**
    * The version that waits for its day: the "From {date}" line before it, and the prices of the
    * page from that moment on (`lib/site-price.ts`), even when the API does not answer.
@@ -42,6 +45,8 @@ export interface SiteOffer {
   id: string;
   /** `WELCOME_DEAL` is the one the homepage names. */
   type?: string;
+  /** One per person, after proving a mobile number. */
+  needs_phone?: boolean;
   name_en: string;
   name_bn: string;
   rule_en: string;
@@ -71,6 +76,8 @@ export interface SiteConfig {
     /** Every shop on the web can pay ecomsbd online (EPS). A pilot shop does not count. */
     online_payments: boolean;
   };
+  /** When the money of a delivered order moves; null from an older API. */
+  timeline: Timeline | null;
   disputes: boolean;
   /** Platforms whose views ecomsbd reads from the platform's own API. */
   verified_platforms: VerifiedPlatform[];
@@ -175,6 +182,7 @@ const OFF_BASE: Omit<SiteConfig, 'status'> = {
   market: { public: false, creator_signup: 'CLOSED', open_deals: false },
   hire: { enabled: false, campaigns: false, direct: false, swarm: false, cpm: false, explore: false },
   money: { escrow_live: false, online_payments: false },
+  timeline: null,
   disputes: false,
   verified_platforms: [],
   pricing: null,
@@ -229,6 +237,7 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
       explore: bool(hire.explore),
     },
     money: { escrow_live: bool(money.escrow_live), online_payments: bool(money.online_payments) },
+    timeline: parseTimeline(money.timeline),
     disputes: bool(body.disputes),
     verified_platforms: Array.isArray(body.verified_platforms)
       ? PLATFORMS.filter((p) => (body.verified_platforms as unknown[]).includes(p))
@@ -273,6 +282,7 @@ function parsePricing(value: unknown): SitePricing | null {
   const raw = (value ?? {}) as Record<string, unknown>;
   const now: Omit<SitePricing, 'next'> = {
     ...rates,
+    since: typeof raw.effective_from === 'string' && !Number.isNaN(Date.parse(raw.effective_from)) ? raw.effective_from : null,
     // On its own: an API without it still has a whole price.
     payout_fee_bps: whole(raw.payout_fee_bps) ?? 0,
     benefits: { ...benefits, metered: given.benefits?.metered === true },
