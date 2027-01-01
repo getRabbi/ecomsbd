@@ -279,7 +279,7 @@ function PacksCard({ packs, onChanged }: { packs: Packs; onChanged: () => void }
         <summary>{t('s.plan.left')}</summary>
         <CreditNow credit={packs.credit} />
       </details>
-      <ul className="sl-packs">
+      <ul className="sl-topups">
         {packs.packs.map((pack) => (
           <li key={pack.code}>
             <span>

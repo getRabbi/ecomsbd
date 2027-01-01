@@ -20,6 +20,8 @@ export const sellerWordsEn: Record<string, string> = {
   'ea.paidHires': 'Paid jobs',
   'earn.state.STATEMENTED': 'On a payment list',
   'empty.joiningBody': 'The network is new: creators join every day. Invite the ones you already work with; they get their own Studio and your products.',
+  'fee.bonus':
+    'Every {amount} you pay creators in a month gives {sms} SMS and {calls} calls the next month, up to {smsCap} SMS and {callsCap} calls.',
   'fee.bonusTitle': 'Working with creators gives you more',
   'fee.creatorsFreePayout': 'Creators pay no fee on what you pay them. ecomsbd keeps {payout} when they withdraw their ecomsbd balance.',
   'fee.later': 'If that changes, we tell you {days} days before. Every month would then start with {sms} free SMS and {calls} free calls, work with creators would add more, and packs would be sold here.',
@@ -127,6 +129,8 @@ export const sellerWordsBn: Record<string, string> = {
   'ea.promise': 'ব্রিফ দিন, ক্রিয়েটররা দাম দেবেন, আর ভিডিও, রিলস ও লাইভের জন্য পছন্দের ক্রিয়েটরকে কাজ দিন।',
   'earn.state.STATEMENTED': 'পাওনার তালিকায়',
   'empty.joiningBody': 'নেটওয়ার্কটি নতুন: প্রতিদিন ক্রিয়েটর যোগ দিচ্ছেন। যাঁদের সাথে আগে থেকে কাজ করেন তাঁদের ডাকুন; তাঁরা নিজের স্টুডিও আর আপনার পণ্য পাবেন।',
+  'fee.bonus':
+    'এক মাসে ক্রিয়েটরদের প্রতি {amount} দিলে পরের মাসে {sms}টি এসএমএস আর {calls}টি কল পাবেন। সর্বোচ্চ {smsCap}টি এসএমএস আর {callsCap}টি কল।',
   'fee.bonusTitle': 'ক্রিয়েটরদের সাথে কাজ করলে আরও পাবেন',
   'fee.creatorsFreePayout': 'আপনি যা দেন তার ওপর ক্রিয়েটরের কোনো ফি নেই। ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} ফি কাটা হয়।',
   'fee.later': 'এটা বদলালে {days} দিন আগে জানাব। তখন প্রতি মাসে {sms}টি এসএমএস আর {calls}টি কল ফ্রি থাকবে, ক্রিয়েটরদের সাথে কাজ করলে আরও পাবেন, আর এখানে প্যাক কেনা যাবে।',

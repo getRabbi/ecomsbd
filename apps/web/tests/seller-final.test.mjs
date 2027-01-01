@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { NETWORK_NAV, visibleNav } from '../lib/nav.ts';
@@ -98,4 +98,15 @@ test('every new sentence is there in both languages', () => {
     assert.deepEqual([...bn].filter((hole) => !en.has(hole)), [], key);
     assert.deepEqual([...en].filter((hole) => !bn.has(hole) && hole !== 'name'), [], key);
   }
+});
+
+test("the seller's styles come after the Studio's, and a name means one thing", () => {
+  const files = (dir) => readdirSync(new URL(dir, import.meta.url), { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? files(`${dir}${entry.name}/`) : [`${dir}${entry.name}`]));
+  const users = ['../components/', '../app/'].flatMap(files).filter((file) => file.endsWith('.tsx')).map((file) => [file, readFileSync(new URL(file, import.meta.url), 'utf8')]).filter(([, text]) => /seller\.css'/.test(text));
+  assert.ok(users.length > 10);
+  // A page whose first import is the seller's file would load it first, and `.sf-card` would win over `.sl-job`.
+  for (const [file, text] of users) assert.match(text, /import '@\/components\/studio\/studio\.css';\r?\nimport '[^']*seller\.css';/, file);
+  const css = readFileSync(new URL('../components/seller/seller.css', import.meta.url), 'utf8');
+  const names = [...css.matchAll(/^(\.sl-[\w-]+) \{/gm)].map((match) => match[1]);
+  assert.deepEqual(names.filter((name, i) => names.indexOf(name) !== i), []);
 });

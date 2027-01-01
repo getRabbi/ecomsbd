@@ -118,7 +118,7 @@ export function SellerOrders() {
       <div className="content">
         <div className="sf-page sl-orders" data-testid="creator-orders">
           {toCheck > 0 ? (
-            <p className="sl-check" role="status" data-testid="orders-to-check">
+            <p className="sl-tocheck" role="status" data-testid="orders-to-check">
               {t('s.ord.inbox', { n: toCheck })}{' '}
               <Link href="/inbox" className="sf-link">
                 {t('s.ord.inboxGo')}

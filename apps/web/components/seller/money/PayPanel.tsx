@@ -108,7 +108,7 @@ export function PayPanel({ row, data, onClose, onNext, onReceipt, onChanged }: {
         ) : (
           <After row={row} words={words} onReceipt={onReceipt} onChanged={onChanged} />
         )}
-        {detail.data?.payout_note && week ? <p className="sf-soft sl-note">{num(detail.data.payout_note)}</p> : null}
+        {detail.data?.payout_note && week ? <p className="sf-soft sl-paynote">{num(detail.data.payout_note)}</p> : null}
         {week && detail.data ? <OrdersOf row={row} detail={detail.data} /> : null}
         {!week && row.hire_id ? (
           <Link className="sf-link" href={`/creators/hires/${row.hire_id}`}>

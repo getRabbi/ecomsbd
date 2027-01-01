@@ -8,7 +8,7 @@
 .shell[data-persona='seller'] .sf-ring {
   background: conic-gradient(#e04400 calc(var(--score) * 1%), #ffe7dc 0);
 }
-.shell[data-persona='seller'] .sf-card h2 {
+.shell[data-persona='seller'] :is(.sf-card, .mv-panel) h2 {
   font-size: 19px;
   font-weight: 800;
 }
@@ -272,15 +272,12 @@
   grid-template-columns: minmax(0, 5fr) minmax(280px, 3fr);
   gap: 20px;
 }
-.sl-sales,
-.sl-example {
-  border-radius: 16px;
-  background: var(--studio-money);
-  color: #fff;
-}
 .sl-sales {
   display: flex;
   flex-direction: column;
+  border-radius: 16px;
+  background: var(--studio-money);
+  color: #fff;
   gap: 2px;
   padding: 20px 22px;
 }
@@ -482,6 +479,9 @@
 }
 .sl-example {
   display: flex;
+  border-radius: 16px;
+  background: var(--studio-money);
+  color: #fff;
   flex-wrap: wrap;
   align-items: center;
   gap: 16px 40px;
@@ -836,10 +836,6 @@
   gap: 10px;
   min-height: 40px;
   cursor: pointer;
-}
-.sl-check .sf-link {
-  flex: none;
-  white-space: nowrap;
 }
 .sl-check input,
 .sl-pack input {
@@ -1676,6 +1672,7 @@
 }
 .sf-card.sl-many {
   display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 20px;
@@ -2687,16 +2684,23 @@ iframe.sl-film[data-tall] {
 .sl-payorders .sl-table :is(th, td):nth-child(2) {
   text-align: left;
 }
-.sl-note {
+.sl-paynote {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
 /* Orders from creators. */
-.sl-check {
+.sl-tocheck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 12px 16px;
   border-radius: 12px;
   background: #fff1ea;
+}
+.sl-tocheck .sf-link {
+  flex: none;
+  white-space: nowrap;
 }
 .sl-steps {
   display: grid;
@@ -2922,7 +2926,7 @@ iframe.sl-film[data-tall] {
   color: var(--studio-text-soft);
   font-weight: 600;
 }
-.sl-packs {
+.sl-topups {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px;
@@ -2930,7 +2934,7 @@ iframe.sl-film[data-tall] {
   padding: 0;
   list-style: none;
 }
-.sl-packs li {
+.sl-topups li {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2938,16 +2942,16 @@ iframe.sl-film[data-tall] {
   border: 1px solid var(--studio-line);
   border-radius: 12px;
 }
-.sl-packs span {
+.sl-topups span {
   flex: 1;
 }
-.sl-packs :is(b, small) {
+.sl-topups :is(b, small) {
   display: block;
 }
-.sl-packs b {
+.sl-topups b {
   font-weight: 600;
 }
-.sl-packs small {
+.sl-topups small {
   color: var(--studio-text-soft);
   font-size: 15px;
 }
@@ -3496,7 +3500,7 @@ iframe.sl-film[data-tall] {
   .sf-card.sl-planbox {
     padding: 18px;
   }
-  .sl-packs .sf-btn {
+  .sl-topups .sf-btn {
     min-height: 44px;
   }
   /* The list of chats is the page; an open chat covers it, with its own head. */

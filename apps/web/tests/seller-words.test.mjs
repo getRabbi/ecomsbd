@@ -76,8 +76,11 @@ export function offenders() {
   for (const file of sellerFiles()) {
     const text = src(file);
     const keys = new Set([...text.matchAll(/['"`]([a-zA-Z][\w-]*(?:\.[\w-]+)+)['"`]/g)].map((m) => m[1]));
-    // `t(`x.${kind}`)`: every key that starts so.
-    for (const [, start] of text.matchAll(/`([a-zA-Z][\w-]*(?:\.[\w-]+)*\.)\$\{/g)) for (const key of words.en.keys()) if (key.startsWith(start)) keys.add(key);
+    // `t(`x.${kind}`)` and `t(`x.${kind}.hint`)`: every key of that form.
+    for (const [, start, rest] of text.matchAll(/`([a-zA-Z][\w-]*(?:\.[\w-]+)*\.)\$\{([^`]*)`/g)) {
+      const tail = /\}((?:\.[\w-]+)*)$/.exec(rest)?.[1] ?? '';
+      for (const key of words.en.keys()) if (key.startsWith(start) && key.endsWith(tail)) keys.add(key);
+    }
     for (const key of keys) {
       const en = words.en.get(key);
       const bn = words.bn.get(key);
@@ -91,6 +94,7 @@ export function offenders() {
 const PHONE_ONLY = [
   'deal.inbox.protection',
   'deal.seller.contractsEmpty',
+  'fee.bonus',
   'fee.bonusTitle',
   'fee.creatorsFreePayout',
   'fee.later',

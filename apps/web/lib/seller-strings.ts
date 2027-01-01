@@ -919,7 +919,7 @@ export const sellerEn = {
   's.msg.suggestHint': 'Nothing is sent until you press Send.',
   's.msg.work': 'Work with {name}',
   's.msg.noWork': 'Nothing together yet',
-  's.msg.products': 'Sells {n} of your {n|product|products}',
+  's.msg.products': 'Sells {n} of your products',
   's.msg.delivered': '{n} delivered in {days} days',
   's.msg.next': 'Next payment {sum}',
   's.msg.latePay': '{sum} is {n} {n|day|days} late',
