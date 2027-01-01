@@ -244,8 +244,8 @@ test('EPS pictures are ours to serve, keep their shape and show only where payin
   assert.equal(parseSiteConfig({}).money.online_payments, false);
   // The static HTML never claims it; the browser adds it when the live answer says so.
   assert.equal(conservative(on).money.online_payments, false);
-  assert.match(read('components/site/live.tsx'), /useLiveConfig\(\)\?\.money\.online_payments \? <EpsStrip dark/);
-  assert.match(read('components/site/Footer.tsx'), /!STATIC_SITE && config\.money\.online_payments \? <EpsStrip dark/);
+  assert.match(read('components/site/live.tsx'), /useLiveConfig\(\)\?\.money\.online_payments \?\? initial\) \? <EpsStrip dark/);
+  assert.match(read('components/site/Footer.tsx'), /const online = config\.money\.online_payments;[\s\S]*<LiveEps [^>]*initial=\{online\}/);
   assert.match(read('app/(app)/(shared)/workstation/page.tsx'), /owner && credit\.data\?\.online\?\.available \? <EpsStrip/);
 });
 
