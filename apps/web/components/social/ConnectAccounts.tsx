@@ -28,13 +28,14 @@ function Avatar({ url, name }: { url: string | null; name: string }) {
 }
 
 function Account({
-  account, platform, manage, onConnect, onChanged,
+  account, platform, manage, onConnect, onChanged, onLeft,
 }: {
   account: SocialAccount;
   platform: SocialPlatform;
   manage: boolean;
   onConnect: () => void;
   onChanged: () => void;
+  onLeft?: () => void;
 }) {
   const { t, locale } = useSession();
   const [busy, setBusy] = useState(false);
@@ -47,18 +48,20 @@ function Account({
   const live = account.state === 'LIVE';
   const numbers = accountNumbers(platform.code, account);
 
-  async function run(work: () => Promise<unknown>, done: string | null) {
+  async function run(work: () => Promise<unknown>, done: string | null, after?: () => void) {
     setBusy(true);
     setError(null);
     setNote(null);
     try {
       await work();
       setNote(done);
-      onChanged();
+      after?.();
     } catch (caught) {
       setError(caught);
     } finally {
       setBusy(false);
+      // Also after an error: a refresh keeps the numbers it could read.
+      onChanged();
     }
   }
 
@@ -100,7 +103,7 @@ function Account({
             <button type="button" className="btn btn--sm" autoFocus onClick={() => setLeaving(false)}>{t('sc.no')}</button>
             <button
               type="button" className="btn btn--sm btn--danger" disabled={busy}
-              onClick={() => void run(() => api.delete(`/social/accounts/${account.id}`), null)}
+              onClick={() => void run(() => api.delete(`/social/accounts/${account.id}`), null, onLeft)}
             >
               {t('sc.yes')}
             </button>
@@ -133,12 +136,14 @@ function Account({
  * videos, so its accounts are managed in it.
  */
 export function ConnectAccounts({
-  accounts, manage = false, onChanged, children,
+  accounts, manage = false, onChanged, onLeft, children,
 }: {
   /** The page's own read, so that it can reload the card. */
   accounts?: AsyncState<SocialAccounts>;
   manage?: boolean;
   onChanged?: () => void;
+  /** An account was disconnected. */
+  onLeft?: () => void;
   children?: ReactNode;
 }) {
   const { t } = useSession();
@@ -187,7 +192,7 @@ export function ConnectAccounts({
               {platform.accounts.map((account) => (
                 <Account
                   key={account.id} account={account} platform={platform} manage={manage && platform.code !== 'tiktok'}
-                  onConnect={() => void connect(platform.code)} onChanged={() => { reload(); onChanged?.(); }}
+                  onConnect={() => void connect(platform.code)} onChanged={() => { reload(); onChanged?.(); }} onLeft={onLeft}
                 />
               ))}
               {!platform.accounts.length && platform.connect === null ? <p className="card__hint">{t('sc.soonNote', { name: platform.name })}</p> : null}

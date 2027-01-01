@@ -47,12 +47,13 @@ function Consent({ scopes }: { scopes: readonly string[] }) {
 }
 
 function Account({
-  account, canConnect, onConnect, onChanged,
+  account, canConnect, onConnect, onChanged, onLeft,
 }: {
   account: TikTokAccount;
   canConnect: boolean;
   onConnect: () => void;
   onChanged: (note: string | null) => void;
+  onLeft?: () => void;
 }) {
   const { t, locale } = useSession();
   const [busy, setBusy] = useState(false);
@@ -65,11 +66,12 @@ function Account({
   const link = safeUrl(profile?.profile_url);
   const known = error ? tiktokProblem(error) : null;
 
-  async function run(work: () => Promise<unknown>, note: string | null) {
+  async function run(work: () => Promise<unknown>, note: string | null, after?: () => void) {
     setBusy(true);
     setError(null);
     try {
       await work();
+      after?.();
       onChanged(note);
     } catch (caught) {
       setError(caught);
@@ -130,7 +132,7 @@ function Account({
             <button type="button" className="btn btn--sm" autoFocus onClick={() => setLeaving(false)}>{t('tt.no')}</button>
             <button
               type="button" className="btn btn--sm btn--danger" disabled={busy}
-              onClick={() => void run(() => api.delete(`/social/connections/${account.id}`), null)}
+              onClick={() => void run(() => api.delete(`/social/connections/${account.id}`), null, onLeft)}
             >
               {t('tt.yes')}
             </button>
@@ -167,11 +169,13 @@ function Account({
 
 /** Studio → Channels: the creator's TikTok accounts. */
 export function TikTokCard({
-  overview, onConnect, onChanged,
+  overview, onConnect, onChanged, onLeft,
 }: {
   overview: AsyncState<TikTokOverview>;
   onConnect: () => void;
   onChanged: () => void;
+  /** An account was disconnected. */
+  onLeft?: () => void;
 }) {
   const { t } = useSession();
   const [note, setNote] = useState<string | null>(null);
@@ -185,7 +189,7 @@ export function TikTokCard({
       {data?.accounts.map((account) => (
         <Account
           key={account.id} account={account} canConnect={data.available} onConnect={onConnect}
-          onChanged={(text) => { setNote(text); onChanged(); }}
+          onChanged={(text) => { setNote(text); onChanged(); }} onLeft={onLeft}
         />
       ))}
       {data && !data.accounts.length ? (data.available ? <Consent scopes={data.scopes} /> : <p className="muted">{t('tt.off')}</p>) : null}

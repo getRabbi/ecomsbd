@@ -251,7 +251,10 @@ async def sync_channel(
     videos: bool = True,
 ) -> int:
     """One channel; returns the items read. ``publish=False``: rebuild the public page only
-    when something on it changed. ``videos=False``: leave out TikTok's chosen videos."""
+    when something on it changed. ``videos=False``: leave out TikTok's chosen videos.
+
+    When only its posts cannot be read, the channel's own numbers are kept and the error
+    still goes to the caller."""
     if await _is_tiktok(channel_row_id):
         return await _sync_tiktok(channel_row_id, publish, videos)
     http = connections._http_client()
@@ -261,6 +264,8 @@ async def sync_channel(
             return 0
         adapter, external_id = opened
         stats = await adapter.channel_profile(None, external_id)
+        readings: list[StatsReading] = []
+        failure: SocialError | None = None
         try:
             if isinstance(adapter, MetaPageAdapter | InstagramAdapter):
                 readings = await adapter.recent_readings(external_id, limit)
@@ -269,10 +274,15 @@ async def sync_channel(
                 readings = await adapter.read_stats(refs, purpose="portfolio") if refs else []
         except (ScopeMissingError, ContentNotFoundError):
             # No permission for posts, or a channel without uploads: its numbers still count.
-            readings = []
+            pass
+        except SocialError as exc:
+            failure = exc
     finally:
         await http.aclose()
-    return await _store(channel_row_id, stats, readings, publish)
+    count = await _store(channel_row_id, stats, readings, publish)
+    if failure is not None:
+        raise failure
+    return count
 
 
 async def _expired(channel_row_id: uuid.UUID) -> None:

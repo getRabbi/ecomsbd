@@ -105,6 +105,11 @@ function Channels() {
     })();
   }, [ticket]);
 
+  /** "Connected" is over once an account is disconnected: the notice goes, also after a reload. */
+  function clearResult() {
+    if (result) window.history.replaceState(null, '', window.location.pathname);
+  }
+
   async function run(work: () => Promise<unknown>) {
     setError(null);
     try {
@@ -160,7 +165,7 @@ function Channels() {
         {ticket ? <div className="notice" role="status">{t('sc.finishing')}</div> : null}
         {error ? (problem ? <p className="notice notice--warn" role="alert">{t(problem)}</p> : <ErrorState error={error} />) : null}
         {channels.error ? <ErrorState error={channels.error} onRetry={channels.reload} /> : null}
-        <ConnectAccounts accounts={accounts} manage onChanged={reloadAll} />
+        <ConnectAccounts accounts={accounts} manage onChanged={reloadAll} onLeft={clearResult} />
         {byCode || waiting.length ? (
           <Card title={t('hire.ch.add')}>
             {closed ?? (
@@ -214,7 +219,7 @@ function Channels() {
         ) : null}
         {/* Choosing TikTok's videos, and what the creator allowed there. */}
         {tiktok.error || tiktok.data?.accounts.length ? (
-          <TikTokCard overview={tiktok} onConnect={() => void connectTikTok()} onChanged={reloadAll} />
+          <TikTokCard overview={tiktok} onConnect={() => void connectTikTok()} onChanged={reloadAll} onLeft={clearResult} />
         ) : null}
         <Card title={t('hire.pf.title')}>
           <p className="muted">{t('hire.pf.sub')}</p>
