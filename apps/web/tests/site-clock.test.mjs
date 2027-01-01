@@ -82,10 +82,10 @@ test('a minute before the change every number is the old one, a minute after the
     const old = draw(path, locale, ONLY(OLD), AT);
     const now = draw(path, locale, ONLY(NEW), AT);
     assert.notDeepEqual(old, now, where);
-    // Before: today's page, and on /fees one line more that tells what comes.
+    // Before: today's page, and on /fees one note more that tells what comes (its day, its fees).
     const before = draw(path, locale, BUILD, AT - MINUTE);
     const told = before.filter((line) => !old.includes(line));
-    assert.equal(told.length, path === '/fees' ? 1 : 0, `${where}: ${told}`);
+    assert.equal(told.length, path === '/fees' ? 2 : 0, `${where}: ${told}`);
     assert.deepEqual(before.filter((line) => !told.includes(line)), old, where);
     // After: nothing of the old book is left, with no answer from the API at all.
     assert.deepEqual(draw(path, locale, BUILD, AT + MINUTE), now, where);
@@ -157,7 +157,7 @@ test('a sentence takes its prices from the book and its other form while withdra
 
 test('no component of the site reads a price past the one source', () => {
   const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-  for (const file of ['FeeTable', 'FeesPage', 'SiteHome', 'RolePages', 'FeeCalc', 'FeeNumbers', 'FAQ', 'Door', 'FinalDoors']) {
+  for (const file of ['FeeTable', 'FeesPage', 'SiteHome', 'RolePages', 'FeeNumbers', 'FAQ', 'Door', 'FinalDoors']) {
     const source = read(`components/site/${file}.tsx`);
     assert.doesNotMatch(source, /_fee_bps[^,]*percent|percent\(|config\.pricing\.(seller|creator|payout)|pricing\[|feeSum\(config/, file);
   }

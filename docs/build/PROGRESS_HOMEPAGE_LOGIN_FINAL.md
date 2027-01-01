@@ -4,7 +4,7 @@ Brief: `docs/build/HOMEPAGE_LOGIN_FINAL_PROMPT.md`, design: `docs/design/homepag
 
 ## Now
 
-S0 to S3 are done. Next: S4, the fees page.
+S0 to S4 are done. Next: S5, login, sign-up, code, reset.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -12,8 +12,8 @@ S0 to S3 are done. Next: S4, the fees page.
 | S1 | Prices from one source | done | "site-final: S1 prices from one source" |
 | S2 | Menu, footer, language, logged-in button | done | "site-final: S2 menu, footer, language" |
 | S3 | Homepage | done | "site-final: S3 homepage" |
-| S4 | Fees page | next | |
-| S5 | Login, sign-up, code, reset | | |
+| S4 | Fees page | done | "site-final: S4 fees page" |
+| S5 | Login, sign-up, code, reset | next | |
 | S6 | First steps and the phone app | | |
 | S7 | Proof, then stop | | |
 
@@ -106,6 +106,15 @@ The HTML file itself keeps the numbers of its build until a script runs. After a
 - Removed: `HeroStack`, `HeroStackCards`, `HomeRail`, `ComingNext`, `WorkstationBand`, `Steps`, `Trust`, `Founding`, the fee table's home form, `siteCopy.home2`, `hero.stack` and about 900 lines of styles nothing used.
 - Differences from the design, on purpose: no "she" or "her" in the words; all six questions on a phone too; what the offer says comes from the offer itself; the calculator keeps room for two lines so the sliders do not move.
 
+## S4: the fees page
+
+- `FeesPage.tsx`, `FeeNumbers.tsx` (`FeePlans`, `FeeOffers`, `FeeExamples`, `FeeMore`), `fees.module.css`, words in `lib/fee-words.ts`. The slider ends past the border of the dearest plan (`sliderEnd`), so every plan wins somewhere on it with any price book. The change of the cheapest plan is read aloud.
+- Under the examples, as today's page had them: what is free without a limit, the monthly bonus, the packs, and a price change that is already decided.
+- Offers keep their own names and words from the API; the design's wording is not typed over them.
+- Two differences from the design: one line under the plans says that automatic calls and AI work where a shop has them switched on, and the buttons of Growth and Pro carry `next=/workstation`, where a plan is chosen.
+- On a phone the examples are two small lists instead of a table that moves sideways, and the button stays at the bottom.
+- Removed: `FeeCalc` (one deal), the four explaining cards (their facts are in the questions), the words behind them.
+
 ## Blockers
 
 None.
@@ -125,6 +134,7 @@ None.
 
 ## Log
 
+- 2027-01-01: S4 done. The fees page with the slider and the cheapest plan.
 - 2027-01-01: S3 done. The new homepage in both languages, for both readers.
 - 2027-01-01: S2 done. New bar, phone menu and footer; the language travels; the logged-in button; one more field in the public config.
 - 2027-01-01: S1 done. One source for prices, the clock test, four more fields in the API's `next` version.

@@ -373,6 +373,4 @@ test('G3-G5: descriptions fit a search result, one heading on the home page, no 
   }
   assert.equal(read('components/site/SiteHome.tsx').match(/<h1/g).length, 1);
   assert.equal(read('components/listings/ListingWizard.tsx').match(/<h1/g), null);
-  // The public fees page has no shop to speak of.
-  assert.match(read('components/site/FeeNumbers.tsx'), /note=\{plansCopy\[locale\]\.calcSample\}/);
 });

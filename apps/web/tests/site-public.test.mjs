@@ -23,6 +23,7 @@ import {
   verifiedViews,
   workModes,
 } from '../lib/site-config.ts';
+import { feeWords } from '../lib/fee-words.ts';
 import { listOr, siteCopy } from '../lib/site-copy.ts';
 
 /**
@@ -199,12 +200,12 @@ test('a price is shown only when the whole Pricing Book answer is there', () => 
 test('the fees page takes every number from the site config', async () => {
   const page = await readFile(new URL('../components/site/FeesPage.tsx', import.meta.url), 'utf8');
   const table = await readFile(new URL('../components/site/FeeTable.tsx', import.meta.url), 'utf8');
-  const calc = await readFile(new URL('../components/site/FeeCalc.tsx', import.meta.url), 'utf8');
+  const numbers = await readFile(new URL('../components/site/FeeNumbers.tsx', import.meta.url), 'utf8');
   assert.match(table, /if \(!config\.pricing\) return null;/);
-  assert.match(page, /<FeeCalc t=\{t\.calc\} \/>/);
-  assert.match(calc, /const \{ locale, book \} = usePrices\(\);/);
+  assert.match(page, /<FeePlans t=\{t\}/);
+  assert.match(numbers, /const \{ locale, book \} = usePrices\(\);/);
   // No fee, price or free amount is typed into the words.
-  const words = strings([siteCopy.en.fees, siteCopy.en.feesPage, siteCopy.bn.fees, siteCopy.bn.feesPage, siteCopy.en.faq.fee, siteCopy.bn.faq.fee, siteCopy.en.payout, siteCopy.bn.payout]).join('\n');
+  const words = strings([siteCopy.en.fees, feeWords.en, siteCopy.bn.fees, feeWords.bn, siteCopy.en.faq.fee, siteCopy.bn.faq.fee, siteCopy.en.payout, siteCopy.bn.payout]).join('\n');
   assert.doesNotMatch(words, /[0-9০-৯]+\s?%|৳\s?[0-9০-৯]/);
 });
 

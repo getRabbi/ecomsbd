@@ -1,3 +1,4 @@
+import { breakEven, choosable, type Plan } from './plans.ts';
 import { payoutText, percentText } from './site-live.ts';
 import type { SiteConfig, SiteOffer, SitePrices, SitePricing } from './site-config.ts';
 
@@ -68,4 +69,15 @@ export function priceValues(prices: SitePrices, locale: PriceLocale): PriceValue
 export function priceText(text: string, payout: string | undefined, prices: SitePrices | null, locale: PriceLocale, values: PriceValues = {}): string {
   const all = prices ? { ...priceValues(prices, locale), ...values } : values;
   return payoutText({ free: text, fee: payout ?? text, bps: prices?.payout_fee_bps ?? 0, locale, values: all });
+}
+
+/**
+ * Where the slider of `/fees` ends (paisa a month): past the amount from which the dearest plan
+ * is the cheapest, so every plan wins somewhere on it. Another price book moves it.
+ */
+export function sliderEnd(plans: Plan[]): number {
+  const list = choosable(plans);
+  const last = Math.max(0, ...list.slice(1).map((plan, i) => breakEven(list[i]!, plan) ?? 0));
+  const step = 1_000_000;
+  return Math.max(2 * step, Math.ceil((last * 1.4) / step) * step);
 }

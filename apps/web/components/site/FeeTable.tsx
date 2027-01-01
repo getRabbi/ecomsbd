@@ -12,22 +12,13 @@ import s from './site.module.css';
 
 /**
  * Fees program P6: the one fee table, from the Pricing Book in the site config: the seller's
- * fee on top, the creator's, and the free Workstation. `short` (`/sell`) links
- * to `/fees`; `full` is `/fees`. One early-access note, never a badge per row.
+ * fee on top, the creator's, and the free Workstation. It links
+ * to `/fees`. One early-access note, never a badge per row.
  */
-export function FeeTable({
-  locale,
-  config,
-  variant = 'short',
-}: {
-  locale: SiteLocale;
-  config: SiteConfig;
-  variant?: 'short' | 'full';
-}) {
+export function FeeTable({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
   if (!config.pricing) return null;
   const t = siteCopy[locale].fees;
   const payout = siteCopy[locale].payout;
-  const full = variant === 'full';
   const dealsEarly = workModes(config).commission !== 'LIVE';
   const hiresEarly = !paidWorkLive(config);
   const earlyNote = dealsEarly && hiresEarly ? t.earlyBoth : dealsEarly ? t.earlyDeals : hiresEarly ? t.earlyHires : null;
@@ -37,14 +28,9 @@ export function FeeTable({
     { key: 'workstation', name: t.workstation, price: t.free, note: t.workstationNote },
   ];
   return (
-    <section
-      className={`${s.section} ${s.toneBand}`}
-      aria-labelledby={full ? undefined : 'fees-title'}
-      aria-label={full ? t.title : undefined}
-      id="fees"
-    >
+    <section className={`${s.section} ${s.toneBand}`} aria-labelledby="fees-title" id="fees">
       <div className={s.wrap}>
-        {full ? null : <SectionHead eyebrow={t.eyebrow} title={t.title} lead={t.lead} id="fees-title" center />}
+        <SectionHead eyebrow={t.eyebrow} title={t.title} lead={t.lead} id="fees-title" center />
         {earlyNote ? (
           <LiveEarly>
             <p className={s.feeNote}>
@@ -67,14 +53,12 @@ export function FeeTable({
           ))}
         </div>
         <Offers title={t.offers} until={t.until} />
-        {full ? null : (
-          <p className={s.centerLink}>
-            <Link prefetch={false} className={s.textLink} href={sitePath('/fees', locale)}>
-              {t.all}
-              <Glyph name="arrow" size={18} className={s.arrow} />
-            </Link>
-          </p>
-        )}
+        <p className={s.centerLink}>
+          <Link prefetch={false} className={s.textLink} href={sitePath('/fees', locale)}>
+            {t.all}
+            <Glyph name="arrow" size={18} className={s.arrow} />
+          </Link>
+        </p>
       </div>
     </section>
   );

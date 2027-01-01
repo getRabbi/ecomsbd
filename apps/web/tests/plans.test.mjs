@@ -164,9 +164,10 @@ test('C5: a plan promises calls and AI reading only where they run', async () =>
   assert.match(card, /on=\{options\.features\?\.auto_calls !== false\} why=\{c\.callsSoon\}/);
   assert.match(card, /on=\{options\.features\?\.ai_parse !== false\} why=\{c\.aiSoon\}/);
   assert.deepEqual([plansCopy.en.soon, plansCopy.bn.soon], ['Soon', 'শিগগির']);
-  const site = await read('../lib/site-copy.ts');
-  assert.equal(site.match(/(calls|ai): '[^']*, where available'/g).length, 3);
-  assert.equal(site.match(/(calls|ai): '[^']*\(যেখানে চালু আছে\)'/g).length, 3);
+  // The public fees page says it once, under the three plans.
+  const { feeWords } = await import('../lib/fee-words.ts');
+  assert.match(feeWords.en.available, /Automatic calls and AI work in shops where they are switched on/);
+  assert.match(feeWords.bn.available, /যেসব দোকানে চালু আছে/);
 });
 
 test('E3, E8: a greyed Upgrade says why, and Top up always opens the packs', async () => {

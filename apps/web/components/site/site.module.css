@@ -1614,71 +1614,6 @@ main > .section:not(:first-child):not(.eager) {
 /* ===================================== kept from WP-S1 (specimens etc.) === */
 
 /* -- fees page explainer -- */
-.explainGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.explainCard {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  padding: 24px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-lg);
-  background: #fff;
-}
-
-.explainTop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-}
-
-.explainWho {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 15px;
-}
-
-.explainWho strong {
-  color: var(--ink);
-}
-
-.example {
-  display: grid;
-  gap: 4px;
-  margin: 4px 0 0;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--band);
-  color: var(--ink-2);
-  font-size: 15px;
-}
-
-.example strong {
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.site[lang='bn'] .example strong {
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-@media (max-width: 820px) {
-  .explainGrid {
-    grid-template-columns: 1fr;
-  }
-}
 
 /* -- mini cards -- */
 .mini {
@@ -2259,32 +2194,6 @@ main > .section:not(:first-child):not(.eager) {
   font-size: 15px;
 }
 
-.planRows {
-  display: grid;
-  gap: 0;
-  margin: 0;
-}
-
-.planRow {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding: 9px 0;
-  border-top: 1px solid var(--line);
-  font-size: 15px;
-}
-
-.planRow dt {
-  color: var(--ink-2);
-}
-
-.planRow dd {
-  margin: 0;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
 /* A second <dd> (a <small> beside dt/dd broke the list: Lighthouse definition-list). */
 
 .feeNotes {
@@ -2695,80 +2604,9 @@ main > .section:not(:first-child):not(.eager) {
    HomeDesktop / HomeMobile.dc.html. The role switch sets data-site-role on .home2;
    both versions are laid out and one is shown. */
 
-.calcGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--s6);
-  align-items: center;
-}
-
-.calc {
-  display: grid;
-  gap: var(--s4);
-  padding: var(--s5);
-  border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.calcRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s3);
-}
-
 /* The plan calculator (/fees, plans section) on the light section. */
-.planCalcLabel {
-  margin: var(--s2) 0;
-}
-
-.planCalcInput {
-  width: 12ch;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid rgba(17, 22, 29, 0.22);
-  border-radius: 12px;
-  background: #fff;
-  color: inherit;
-  font: inherit;
-  font-size: 20px;
-  font-weight: 700;
-}
 
 /* The fee calculator (/fees) on the dark section. */
-.calcInput {
-  width: 9ch;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 12px;
-  background: transparent;
-  color: #fff;
-  font: inherit;
-  font-size: 20px;
-  font-weight: 700;
-  text-align: end;
-}
-
-.calcRows .planRow {
-  border-top-color: rgba(255, 255, 255, 0.14);
-}
-
-.calcRows .planRow dt {
-  color: #b8c2cf;
-}
-
-.calcRows .planRow:last-child dd {
-  color: #ffb59a;
-  font-size: 28px;
-}
-
-@media (max-width: 960px) {
-  .calcGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 /* Phones fold the fees to one line (HomeMobile screen 3); wider screens show the table. */
 

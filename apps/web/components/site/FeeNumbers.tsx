@@ -1,138 +1,234 @@
 'use client';
 
-import { PlanCalc } from '@/components/fees/PlanCalc';
-import { count, pct, taka } from '@/lib/fees';
-import { CALC_DEFAULT_PAISA, choosable, planName, plansCopy, type Plan } from '@/lib/plans';
+import { useState } from 'react';
 
-import { longDay, usePrices } from './prices';
-import s from './site.module.css';
+import type { FeeWords } from '@/lib/fee-words';
+import { count, feeSum, pct, taka } from '@/lib/fees';
+import { bestPlan, choosable, planMonth, planName, type Plan } from '@/lib/plans';
+import { priceText, sliderEnd } from '@/lib/site-price';
+
+import { Glyph } from './glyphs';
+import { WhenLive } from './live';
+import { longDay, PriceText, usePrices, type Locale } from './prices';
+import f from './fees.module.css';
 
 /** The parts of `/fees` that are mostly numbers. All of them read `usePrices()`. */
 
-type Words<K extends string> = Record<K, string>;
-
 const say = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_all, key: string) => values[key] ?? '');
 
-/** Free, Growth and Pro side by side, and the calculator; only Free's line when there are no plans. */
-export function PlanTable({ t }: { t: Words<'plan' | 'month' | 'year' | 'fee' | 'sms' | 'calls' | 'ai' | 'priority' | 'trial' | 'free' | 'yes' | 'no' | 'calcTitle' | 'calcLead' | 'next'> }) {
-  const { locale, book } = usePrices();
-  const plans = choosable(book.pricing?.plans ?? []);
-  if (plans.length < 2) return null;
-  const rows: [string, (plan: Plan) => string][] = [
-    [t.month, (plan) => (plan.price_monthly_paisa ? taka(plan.price_monthly_paisa, locale) : t.free)],
-    [t.year, (plan) => (plan.price_yearly_paisa ? taka(plan.price_yearly_paisa, locale) : t.free)],
-    [t.fee, (plan) => pct(plan.seller_fee_bps, locale)],
-    [t.sms, (plan) => count(plan.sms_segments, locale)],
-    [t.calls, (plan) => count(plan.auto_calls, locale)],
-    [t.ai, (plan) => count(plan.ai_parse_monthly, locale)],
-    [t.priority, (plan) => (plan.priority_support ? t.yes : t.no)],
+/** What the slider starts with, and its step (taka a month paid to creators). */
+const START = 10_000;
+const STEP = 500;
+
+type Links = { free: string; paid: string };
+
+function PlanCard({ plan, best, deals, t, locale, links }: { plan: Plan; best: boolean; deals: number; t: FeeWords; locale: Locale; links: Links }) {
+  const name = planName(plan, locale);
+  const price = taka(plan.price_monthly_paisa, locale);
+  const fee = pct(plan.seller_fee_bps, locale);
+  const total = planMonth(plan, deals);
+  const free = plan.price_monthly_paisa === 0;
+  const points = [
+    say(t.rate, { fee }),
+    say(t.units, { sms: count(plan.sms_segments, locale), calls: count(plan.auto_calls, locale) }),
+    say(t.ai, { n: count(plan.ai_parse_monthly, locale) }),
+    ...(plan.trial_days ? [say(t.trial, { n: count(plan.trial_days, locale) })] : []),
+    ...(plan.priority_support ? [t.priority] : []),
   ];
-  const later = (code: string) => book.next?.plans.find((plan) => plan.code === code)?.seller_fee_bps;
-  const [free, growth, pro] = ['free', 'starter', 'pro'].map(later);
+  return (
+    <article className={f.plan} data-plan={plan.code} data-best={best ? '' : undefined}>
+      <h2>
+        {name} <span className={f.best}>{best ? t.best : ''}</span>
+      </h2>
+      <p className={f.price}>
+        <strong>{price}</strong> <span>{t.month}</span>
+        <span>{free ? t.noCard : say(t.year, { price: taka(plan.price_yearly_paisa, locale) })}</span>
+      </p>
+      <p className={f.cost}>
+        <span>{t.cost}</span>
+        <strong data-testid={`cost-${plan.code}`}>{taka(total, locale)}</strong>
+        <span>{free ? say(t.howFree, { fee, deals: taka(deals, locale) }) : say(t.howPaid, { price, fee: taka(total - plan.price_monthly_paisa, locale) })}</span>
+      </p>
+      <ul>
+        {points.map((point) => (
+          <li key={point}>
+            <Glyph name="check" size={20} />
+            <span>{point}</span>
+          </li>
+        ))}
+      </ul>
+      <a className={best ? f.go : f.plain} href={free ? links.free : links.paid} data-cta="seller" data-cta-pos="split">
+        {say(free ? t.cta.free : plan.trial_days ? t.cta.trial : t.cta.paid, { name })}
+      </a>
+    </article>
+  );
+}
+
+/** The question, the slider and the three plans: the cheapest at that amount is marked. */
+export function FeePlans({ t, links }: { t: FeeWords; links: Links }) {
+  const { locale, book } = usePrices();
+  const [amount, setAmount] = useState(START);
+  const plans = choosable(book.pricing?.plans ?? []);
+  const pick = plans.length > 1;
+  const deals = amount * 100;
+  const best = bestPlan(plans, deals);
+  const shown = taka(deals, locale);
   return (
     <>
-      <div style={{ overflowX: 'auto' }}>
-        <table className={s.table} data-testid="fees-plans">
-          <thead>
-            <tr>
-              <th scope="col">{t.plan}</th>
-              {plans.map((plan) => (
-                <th scope="col" key={plan.code}>
-                  {planName(plan, locale)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(([label, value]) => (
-              <tr key={label}>
-                <th scope="row">{label}</th>
-                {plans.map((plan) => (
-                  <td key={plan.code}>{value(plan)}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {plans
-        .filter((plan) => plan.trial_days)
-        .map((plan) => (
-          <p className={s.body} key={plan.code}>
-            {planName(plan, locale)}: {say(t.trial, { n: count(plan.trial_days, locale) })}
+      <section className={f.head} data-pick={pick ? '' : undefined} id="calculator">
+        <div className={f.wrap}>
+          <div>
+            <h1 id="page-title">{t.title}</h1>
+            <p>{priceText(t.lead, t.leadPayout, book.pricing, locale)}</p>
+          </div>
+          {pick ? (
+            <div className={f.slider}>
+              <label htmlFor="fee-month">{t.ask}</label>
+              <output htmlFor="fee-month">{shown}</output>
+              <input id="fee-month" type="range" min={0} max={sliderEnd(plans) / 100} step={STEP} value={amount} aria-valuetext={shown} onChange={(event) => setAmount(Number(event.target.value))} />
+            </div>
+          ) : book.pricing ? (
+            <p className={f.slider}>
+              <strong>{priceText('{fee}', undefined, book.pricing, locale)}</strong>
+              <span>{priceText(t.rate, undefined, book.pricing, locale)}</span>
+            </p>
+          ) : null}
+        </div>
+      </section>
+      {pick ? (
+        <section className={f.plans} aria-label={t.plans} id="plans">
+          {plans.map((plan) => (
+            <PlanCard key={plan.code} plan={plan} best={best?.code === plan.code} deals={deals} t={t} locale={locale} links={links} />
+          ))}
+          <p className={f.available}>{t.available}</p>
+          <p className={f.spoken} aria-live="polite">
+            {best ? say(t.bestNow, { name: planName(best, locale), total: taka(planMonth(best, deals), locale) }) : ''}
+          </p>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+/** The advertised offers, in their own words. One end date for all stands in the title. */
+export function FeeOffers({ t }: { t: FeeWords }) {
+  const { locale, book } = usePrices();
+  if (!book.offers.length) return null;
+  const days = new Set(book.offers.map((offer) => longDay(offer.ends_at, locale)));
+  const one = days.size === 1;
+  return (
+    <section className={`${f.wrap} ${f.block}`} aria-labelledby="offers-title" id="offers">
+      <h2 id="offers-title">{one ? say(t.offers, { date: [...days][0]! }) : t.offersNow}</h2>
+      <div className={f.offers} data-testid="site-offers">
+        {book.offers.map((offer) => (
+          <p key={offer.id}>
+            <strong>{locale === 'bn' ? offer.name_bn : offer.name_en}</strong>
+            {locale === 'bn' ? offer.rule_bn : offer.rule_en} {one ? null : say(t.until, { date: longDay(offer.ends_at, locale) })}
           </p>
         ))}
-      {book.next && free !== undefined && growth !== undefined && pro !== undefined ? (
-        <p className={s.body} data-testid="fees-next">
-          {say(t.next, { date: longDay(book.next.effective_from, locale), free: pct(free, locale), growth: pct(growth, locale), pro: pct(pro, locale) })}
-        </p>
-      ) : null}
-      <h3 className={s.h3}>{t.calcTitle}</h3>
-      <p className={s.body}>{t.calcLead}</p>
-      <PlanCalc plans={plans} locale={locale} startPaisa={CALC_DEFAULT_PAISA} note={plansCopy[locale].calcSample} ui={{ label: s.planCalcLabel!, input: s.planCalcInput!, best: s.chip! }} />
-    </>
+      </div>
+    </section>
+  );
+}
+
+/** One order and one reel, counted with the fee of Free. */
+const ORDER_PAISA = 21_600;
+const REEL_PAISA = 300_000;
+
+export function FeeExamples({ t }: { t: FeeWords['examples'] }) {
+  const { locale, book } = usePrices();
+  if (!book.pricing) return null;
+  const bps = book.pricing.seller_fee_bps;
+  const row = (deal: number, name: React.ReactNode, back: string) => {
+    const sum = feeSum(deal, bps);
+    return (
+      <tr>
+        <th scope="row">{name}</th>
+        <td data-label={t.gets}>{taka(deal, locale)}</td>
+        <td data-label={priceText(t.fee, undefined, book.pricing, locale)}>{taka(sum.feePaisa, locale)}</td>
+        <td data-label={t.pays}>
+          <strong>{taka(sum.totalPaisa, locale)}</strong>
+        </td>
+        <td data-label={t.back}>{back}</td>
+      </tr>
+    );
+  };
+  const reel = taka(REEL_PAISA, locale);
+  return (
+    <section className={`${f.wrap} ${f.block}`} aria-labelledby="examples-title" id="examples">
+      <h2 id="examples-title">{book.pricing.plans.length ? t.title : t.titleBare}</h2>
+      <table className={f.examples} data-testid="fees-examples">
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">{t.gets}</th>
+            <th scope="col">
+              <PriceText text={t.fee} />
+            </th>
+            <th scope="col">{t.pays}</th>
+            <th scope="col">{t.back}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {row(ORDER_PAISA, say(t.order, { price: taka(ORDER_PAISA, locale) }), taka(0, locale))}
+          {row(REEL_PAISA, <WhenLive feature="paid_work" live={say(t.reel, { price: reel })} until={say(t.reelSoon, { price: reel })} />, t.notOrders)}
+        </tbody>
+      </table>
+    </section>
   );
 }
 
 /** The Pricing Book gives the bonus for each ৳1,000 of creator deals. */
-const BONUS_STEP_TAKA = 1000;
+const BONUS_STEP_PAISA = 100_000;
 
-/** What every shop has for free; SMS and calls as the Pricing Book says. */
-export function FreeList({ t }: { t: Words<'unlimited' | 'orders' | 'couriers' | 'team' | 'reports' | 'sms' | 'calls' | 'freeNow' | 'monthly' | 'bonus'> }) {
+/** What the design has no place for: what is free, the bonus, the packs, and a change to come. */
+export function FeeMore({ t }: { t: FeeWords['more'] }) {
   const { locale, book } = usePrices();
   if (!book.pricing) return null;
-  const { benefits, ad_bonus: bonus } = book.pricing;
-  const messages = (units: number) => (benefits.metered ? say(t.monthly, { n: count(units, locale) }) : t.freeNow);
-  const rows: [string, string][] = [
-    [t.orders, t.unlimited],
-    [t.couriers, t.unlimited],
-    [t.team, t.unlimited],
-    [t.reports, t.unlimited],
-    [t.sms, messages(benefits.sms_segments)],
-    [t.calls, messages(benefits.auto_calls)],
-  ];
+  const { benefits, ad_bonus: bonus, packs } = book.pricing;
+  const later = (code: string) => book.next?.plans.find((plan) => plan.code === code)?.seller_fee_bps;
+  const [free, growth, pro] = [later('free') ?? book.next?.seller_fee_bps, later('starter'), later('pro')];
+  const rate = (bps?: number) => (bps === undefined ? '' : pct(bps, locale));
   return (
-    <>
-      <dl className={`${s.planRows} ${s.explainCard}`}>
-        {rows.map(([name, value]) => (
-          <div className={s.planRow} key={name}>
-            <dt>{name}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {benefits.metered ? (
-        <p className={s.body}>
-          {say(t.bonus, { step: count(BONUS_STEP_TAKA, locale), sms: count(bonus.sms_per_1000, locale), calls: count(bonus.calls_per_1000, locale) })}
+    <section className={`${f.wrap} ${f.block}`} aria-labelledby="more-title" id="workstation">
+      <h2 id="more-title">{t.title}</h2>
+      {book.next && free !== undefined ? (
+        <p className={f.next} data-testid="fees-next">
+          <strong>{say(t.next.title, { date: longDay(book.next.effective_from, locale) })}</strong>
+          {say(growth !== undefined && pro !== undefined ? t.next.line : t.next.bare, { free: rate(free), growth: rate(growth), pro: rate(pro) })}
         </p>
       ) : null}
-    </>
-  );
-}
-
-/** The packs on sale. */
-export function PackTable({ t }: { t: Words<'pack' | 'units' | 'price'> }) {
-  const { locale, book } = usePrices();
-  return (
-    <div style={{ overflowX: 'auto' }}>
-      <table className={s.table} data-testid="fees-packs">
-        <thead>
-          <tr>
-            <th scope="col">{t.pack}</th>
-            <th scope="col">{t.units}</th>
-            <th scope="col">{t.price}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(book.pricing?.packs ?? []).map((pack) => (
-            <tr key={pack.code}>
-              <td>{locale === 'bn' ? pack.name_bn : pack.name_en}</td>
-              <td>{count(pack.units, locale)}</td>
-              <td>{taka(pack.price_paisa, locale)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+      <div className={f.more}>
+        <p>
+          <strong>{t.free.title}</strong>
+          {t.free.line}
+        </p>
+        {benefits.metered ? (
+          <p>
+            <strong>{t.bonus.title}</strong>
+            {say(t.bonus.line, { step: taka(BONUS_STEP_PAISA, locale), sms: count(bonus.sms_per_1000, locale), calls: count(bonus.calls_per_1000, locale) })}
+          </p>
+        ) : (
+          <p>
+            <strong>{t.now.title}</strong>
+            {t.now.line}
+          </p>
+        )}
+        {benefits.metered && packs.length ? (
+          <div id="credits">
+            <strong>{t.packs.title}</strong>
+            <p>{t.packs.line}</p>
+            <dl data-testid="fees-packs">
+              {packs.map((pack) => (
+                <div key={pack.code}>
+                  <dt>{locale === 'bn' ? pack.name_bn : pack.name_en}</dt>
+                  <dd>{taka(pack.price_paisa, locale)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ) : null}
+      </div>
+    </section>
   );
 }
