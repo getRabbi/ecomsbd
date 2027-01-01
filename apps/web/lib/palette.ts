@@ -92,13 +92,9 @@ export const paletteEn = {
   'bell.seeAll': 'See all',
   'bell.empty': 'Nothing new here',
   'bell.failed': 'Could not load notifications',
-  'inbox.emptySeller': 'A chat starts when a creator asks to sell a product, when you invite one, or when a job begins.',
   'inbox.emptyCreator': 'Chats start when you apply to a deal, a shop invites you, or a hire begins.',
   'inbox.unread': '{n} unread',
   'inbox.back': '← All chats',
-  'inbox.aboutDeal': 'About the deal',
-  'inbox.aboutHire': 'About the hire',
-  'inbox.openContext': 'Open',
 } as const;
 
 export type PaletteKey = keyof typeof paletteEn;
@@ -127,11 +123,7 @@ export const paletteBn: Record<PaletteKey, string> = {
   'bell.seeAll': 'সব দেখুন',
   'bell.empty': 'এখানে নতুন কিছু নেই',
   'bell.failed': 'নোটিফিকেশন লোড করা গেল না',
-  'inbox.emptySeller': 'কোনো ক্রিয়েটর পণ্য বেচতে চাইলে, আপনি কাউকে ডাকলে বা কোনো কাজ শুরু হলে চ্যাট শুরু হয়।',
   'inbox.emptyCreator': 'আপনি কোনো ডিলে আবেদন করলে, কোনো শপ আমন্ত্রণ জানালে বা কোনো হায়ার শুরু হলে চ্যাট শুরু হয়।',
   'inbox.unread': '{n}টি অপঠিত',
   'inbox.back': '← সব চ্যাট',
-  'inbox.aboutDeal': 'ডিল সম্পর্কে',
-  'inbox.aboutHire': 'হায়ার সম্পর্কে',
-  'inbox.openContext': 'খুলুন',
 };

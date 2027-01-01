@@ -344,9 +344,19 @@ class SlSum extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        Text(
-          sum,
-          style: slStrong.copyWith(fontSize: strong ? 16.5 : 14.5, color: ink),
+        // Also a buyer's name and number stand here: they break, the sum does not.
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * .56,
+          ),
+          child: Text(
+            sum,
+            textAlign: TextAlign.end,
+            style: slStrong.copyWith(
+              fontSize: strong ? 16.5 : 14.5,
+              color: ink,
+            ),
+          ),
         ),
       ],
     );
@@ -355,13 +365,15 @@ class SlSum extends StatelessWidget {
 
 enum SlTone { plain, main, tint }
 
-/// A button of the shop: at least 44 px high; [big] ones end a page and take its width.
+/// A button of the shop: at least 44 px high. [big] ones end a page and take its width;
+/// beside something else in a row they are as [wide] as their words.
 class SlButton extends StatelessWidget {
   const SlButton(
     this.label, {
     required this.onPressed,
     this.tone = SlTone.plain,
     this.big = false,
+    this.wide = true,
     this.busy = false,
     this.icon,
     super.key,
@@ -371,6 +383,7 @@ class SlButton extends StatelessWidget {
     this.label, {
     required this.onPressed,
     this.big = false,
+    this.wide = true,
     this.busy = false,
     this.icon,
     super.key,
@@ -380,6 +393,7 @@ class SlButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final SlTone tone;
   final bool big;
+  final bool wide;
   final bool busy;
   final IconData? icon;
 
@@ -423,7 +437,9 @@ class SlButton extends StatelessWidget {
         ],
       ),
     );
-    return big ? SizedBox(width: double.infinity, child: button) : button;
+    return big && wide
+        ? SizedBox(width: double.infinity, child: button)
+        : button;
   }
 }
 

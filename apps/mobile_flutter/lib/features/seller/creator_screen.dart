@@ -615,6 +615,7 @@ class _CreatorScreenState extends ConsumerState<CreatorScreen> {
       context.mv('s.offer.send'),
       key: const ValueKey<String>('send-offer'),
       big: true,
+      wide: false,
       busy: _busy,
       onPressed: quote == null
           ? null

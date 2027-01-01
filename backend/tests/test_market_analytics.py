@@ -360,6 +360,14 @@ async def test_report_counts_with_the_definitions(client: AsyncClient) -> None:
     assert r["changes"]["commission_paisa"]["good"] is False  # more commission than before
     assert r["empty"] is False
     assert sum(p["orders"] for p in r["series"]) == 11
+    # Each day of the chart adds up to the numbers above, and so do the days one period earlier.
+    for rows, sums in ((r["daily"], cur), (r["daily_before"], r["previous"])):
+        assert len(rows) == 30
+        for key in ("orders", "sales_paisa", "commission_paisa"):
+            assert sum(d[key] for d in rows) == sums[key], key
+    assert r["daily"][-1]["day"] == r["last_day"] and r["daily"][0]["day"] == r["first_day"]
+    assert r["daily_before"][-1]["day"] < r["first_day"]
+    assert any(d["orders"] == 0 and d["sales_paisa"] == 0 for d in r["daily"])
     assert r["funnel"]["orders"] == 11 and r["funnel"]["people"] == 0
     assert r["funnel"]["orders_of_people_bps"] is None
     assert len(r["creators"]) == 1

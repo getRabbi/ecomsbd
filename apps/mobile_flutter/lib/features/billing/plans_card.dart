@@ -13,6 +13,7 @@ import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../market_v2/mv_ui.dart';
 import '../shared/data_state.dart';
 import 'fee_widgets.dart';
 import 'workstation_screen.dart';
@@ -236,7 +237,7 @@ class _PlanTile extends StatelessWidget {
                     ? context.tr('plan.free')
                     : context.tr(
                         yearly ? 'plan.perYear' : 'plan.perMonth',
-                        <String, Object?>{'price': Money(price).format()},
+                        <String, Object?>{'price': context.taka(price)},
                       ),
                 style: EcomsbdType.bodyStrong,
               ),
@@ -453,7 +454,7 @@ class _PlanPayFormState extends ConsumerState<PlanPayForm> {
         ),
         Text(
           context.tr('plan.sendTo', <String, Object?>{
-            'amount': Money(price).format(),
+            'amount': context.taka(price),
           }),
           key: const ValueKey<String>('plan-amount'),
         ),
@@ -581,7 +582,7 @@ class _PlanCalcState extends State<PlanCalc> {
                 ),
                 Text(
                   context.tr('plan.calcMonth', <String, Object?>{
-                    'total': Money(plan.month(deals)).format(),
+                    'total': context.taka(plan.month(deals)),
                   }),
                   style: best?.code == plan.code
                       ? EcomsbdType.bodyStrong.copyWith(color: Tone.good.ink)
@@ -601,7 +602,7 @@ class _PlanCalcState extends State<PlanCalc> {
             Text(
               context.tr('plan.breakEven', <String, Object?>{
                 'name': list[i].name(bangla: bangla),
-                'amount': Money(((from + 99) ~/ 100) * 100).format(),
+                'amount': context.taka(((from + 99) ~/ 100) * 100),
               }),
               style: EcomsbdType.caption,
             ),
@@ -780,8 +781,8 @@ class PlanSaveLine extends ConsumerWidget {
     return Text(
       context.tr('plan.saveLine', <String, Object?>{
         'name': saving.plan.name(bangla: isBangla(context)),
-        'fee': Money(saving.feePaisa).format(),
-        'save': Money(saving.savePaisa).format(),
+        'fee': context.taka(saving.feePaisa),
+        'save': context.taka(saving.savePaisa),
       }),
       key: const ValueKey<String>('fee-plan-save'),
       style: EcomsbdType.caption,

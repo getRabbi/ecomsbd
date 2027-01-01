@@ -146,7 +146,10 @@ NeedWords needWords(SellerNeed need, NeedSay say, DateTime now) {
     _ => t('s.need.$kind.why'),
   };
   return (
-    title: t('s.need.$kind${one && _many.contains(kind) ? '.one' : ''}', vars),
+    title: t(
+      one && _many.contains(kind) ? 's.need.$kind.one' : 's.need.$kind',
+      vars,
+    ),
     detail: detail,
     action: t(
       kind == 'PAY' && need.count > 1 ? 's.need.PAY.list' : 's.need.$kind.go',

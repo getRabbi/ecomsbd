@@ -30,7 +30,7 @@ import 'commerce_harness.dart';
 /// * deal detail (take with one confirm), My deals (the feed is Phase M5's,
 ///   `discovery_screens_test.dart`);
 /// * the deal chat with the masking notice and an offer to answer;
-/// * the seller's contracts and requests (approve in one tap);
+/// * the seller's contracts (the requests are in `seller_final_screens_test.dart`);
 /// * every screen fits 360×800 in English and Bangla.
 
 AccountProfile _profile(String kind) =>
@@ -913,52 +913,6 @@ void main() {
         );
         expect(tester.takeException(), isNull);
       });
-
-      testWidgets('an application is approved in one tap', (tester) async {
-        final auth = await _pump(
-          tester,
-          const SellerRequestsScreen(),
-          locale: locale,
-          kind: 'SELLER',
-          routes: (auth) {
-            auth.adapter.onJson(
-              'GET',
-              '/market/applications',
-              <String, dynamic>{
-                'items': <Map<String, dynamic>>[
-                  <String, dynamic>{
-                    'id': 'app-1',
-                    'listing': _listing,
-                    'counterpart': <String, dynamic>{
-                      'name': 'Rima Styles',
-                      'handle': 'rimastyles',
-                    },
-                    'state': 'PENDING',
-                    'note': 'I post Eid looks every week',
-                  },
-                ],
-              },
-            );
-            auth.adapter.onJson(
-              'GET',
-              '/market/sample-requests',
-              <String, dynamic>{'items': <Map<String, dynamic>>[]},
-            );
-            auth.adapter.onJson(
-              'POST',
-              '/market/applications/app-1/approve',
-              <String, dynamic>{'contract_id': 'contract-1'},
-            );
-          },
-        );
-        expect(tester.takeException(), isNull);
-        await tester.tap(find.byIcon(Icons.check_circle_outline_rounded));
-        await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
-        expect(
-          auth.adapter.to('POST', '/market/applications/app-1/approve'),
-          hasLength(1),
-        );
-      });
     });
   }
 
@@ -1071,80 +1025,43 @@ void main() {
     );
   }
 
-  testWidgets('a seller approves a claim and sees the creator on an order', (
+  testWidgets('an order says who brought it, and what it costs', (
     tester,
   ) async {
-    final auth = await _pump(
+    await _pump(
       tester,
       const Scaffold(
-        body: SingleChildScrollView(
-          child: Column(
-            children: <Widget>[
-              SizedBox(height: 600, child: SellerRequestsScreen()),
-              _ReadsAuth(),
-              OrderCreatorLine(orderId: 'order-1'),
-            ],
-          ),
+        body: Column(
+          children: <Widget>[
+            _ReadsAuth(),
+            OrderCreatorLine(orderId: 'order-1'),
+          ],
         ),
       ),
       kind: 'SELLER',
-      routes: (auth) {
-        auth.adapter.onJson('GET', '/market/applications', <String, dynamic>{
-          'items': <Map<String, dynamic>>[],
-        });
-        auth.adapter.onJson('GET', '/market/sample-requests', <String, dynamic>{
-          'items': <Map<String, dynamic>>[],
-        });
-        auth.adapter.onJson(
-          'GET',
-          '/market/attribution-claims',
-          <String, dynamic>{
-            'items': <Map<String, dynamic>>[
-              <String, dynamic>{
-                'id': 'claim-1',
-                'order_number': 'NF-0042',
-                'creator_handle': 'rimastyles',
-                'state': 'PENDING',
-              },
-            ],
-          },
-        );
-        auth.adapter.onJson(
-          'POST',
-          '/market/attribution-claims/claim-1/decide',
-          <String, dynamic>{'id': 'claim-1', 'state': 'APPROVED'},
-        );
-        auth.adapter.onJson(
-          'GET',
-          '/market/orders/order-1/attribution',
-          <String, dynamic>{
-            'attribution': <String, dynamic>{
-              'method': 'CODE',
-              'creator': <String, dynamic>{
-                'name': 'Rima',
-                'handle': 'rimastyles',
-              },
+      routes: (auth) => auth.adapter.onJson(
+        'GET',
+        '/market/orders/order-1/attribution',
+        <String, dynamic>{
+          'attribution': <String, dynamic>{
+            'method': 'CODE',
+            'creator': <String, dynamic>{
+              'name': 'Rima',
+              'handle': 'rimastyles',
             },
-            'commissions': <Map<String, dynamic>>[
-              <String, dynamic>{
-                'state': 'EARNED',
-                'seller_cost_paisa': 12000,
-                'estimate': false,
-              },
-            ],
           },
-        );
-      },
+          'commissions': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'state': 'EARNED',
+              'seller_cost_paisa': 12000,
+              'estimate': false,
+            },
+          ],
+        },
+      ),
     );
     expect(tester.takeException(), isNull);
-    // The claim row and the order's creator line.
-    expect(find.text('@rimastyles'), findsNWidgets(2));
-    await tester.tap(find.byIcon(Icons.check_circle_outline_rounded));
-    await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
-    expect(
-      auth.adapter.to('POST', '/market/attribution-claims/claim-1/decide'),
-      hasLength(1),
-    );
+    expect(find.text('@rimastyles'), findsOneWidget);
   });
 }
 

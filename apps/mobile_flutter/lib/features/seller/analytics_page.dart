@@ -585,15 +585,16 @@ class _BarLine extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 5),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: share,
-            minHeight: 8,
-            color: good ? EcomsbdColors.goodInk : slMain,
-            backgroundColor: const Color(0xFFF1F2F7),
-            semanticsLabel: '',
-            semanticsValue: '',
+        // The number above says it; the bar is only for the eye.
+        ExcludeSemantics(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: share,
+              minHeight: 8,
+              color: good ? EcomsbdColors.goodInk : slMain,
+              backgroundColor: const Color(0xFFF1F2F7),
+            ),
           ),
         ),
         if (note != null && note!.isNotEmpty) ...<Widget>[

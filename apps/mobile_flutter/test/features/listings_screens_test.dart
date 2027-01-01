@@ -133,14 +133,14 @@ void main() {
       ..discountPct = 10;
     expect(draftEarnPaisa(draft), 26460);
     expect(firstProblem(draft), isNull);
-    expect(firstProblem(ListingDraft())?.$1, 1);
+    expect(firstProblem(ListingDraft()), 'ls.err.product');
     expect(
       firstProblem(
         draft
           ..destination = 'WEBSITE'
           ..destinationUrl = 'http://x.com',
-      )?.$1,
-      4,
+      ),
+      'ls.err.url',
     );
     expect(takaToPaisa('২৪৫০'), 245000);
     expect(hashtagList('#Eid, kurti'), <String>['#Eid', '#kurti']);

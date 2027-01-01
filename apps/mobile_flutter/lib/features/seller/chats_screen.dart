@@ -557,6 +557,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               context.mv('s.msg.send'),
               key: const ValueKey<String>('chat-send'),
               big: true,
+              wide: false,
               busy: _busy,
               onPressed: () => unawaited(_send()),
             ),

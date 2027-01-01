@@ -60,9 +60,6 @@ export const networkEn = {
   'oc.customerPhone': 'Customer phone',
   'glass.kom': 'Kom effect (less effect)',
   'glass.komHint': 'Turns off the glass motion and blur on this device. Faster on older phones and laptops.',
-  'money.markPaidConfirm': 'Yes, I paid this statement',
-  'money.markPaidPending': 'Marking paid…',
-  'money.markPaidDone': 'Marked paid ✓',
 };
 
 export type NetworkKey = keyof typeof networkEn;
@@ -125,7 +122,4 @@ export const networkBn: Record<NetworkKey, string> = {
   'oc.customerPhone': 'কাস্টমারের ফোন',
   'glass.kom': 'কম ইফেক্ট',
   'glass.komHint': 'এই ডিভাইসে গ্লাসের মোশন আর ব্লার বন্ধ করে। পুরোনো ফোন ও ল্যাপটপে দ্রুত চলে।',
-  'money.markPaidConfirm': 'হ্যাঁ, এই স্টেটমেন্ট পরিশোধ করেছি',
-  'money.markPaidPending': 'পরিশোধ লেখা হচ্ছে…',
-  'money.markPaidDone': 'পরিশোধ লেখা হয়েছে ✓',
 };

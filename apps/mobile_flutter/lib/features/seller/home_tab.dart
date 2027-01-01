@@ -146,7 +146,6 @@ class _ShopLineState extends ConsumerState<_ShopLine> {
         : IconButton(
             onPressed: () => unawaited(_hide()),
             tooltip: context.mv('s.set.hide'),
-            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.close_rounded, size: 20, color: slSoft),
           );
     final words = Column(
