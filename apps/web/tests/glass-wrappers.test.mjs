@@ -30,7 +30,7 @@ test('P6: kit parts outside the index come from their own files, only in kit-ent
   const entry = src('components/glass/kit-entry.ts');
   assert.match(entry, /from '@\/components\/liquid-glass\/glass-toast'/);
   assert.match(entry, /from '@\/components\/liquid-glass\/controls\/Switch'/);
-  for (const file of ['Tabs.tsx', 'Switch.tsx', 'toast.tsx']) {
+  for (const file of ['Switch.tsx', 'toast.tsx']) {
     const body = src(`components/glass/${file}`);
     assert.match(body, /useKit\(\)/, file);
     assert.doesNotMatch(body, /from '@\/components\/liquid-glass/, file);

@@ -116,7 +116,7 @@ export function ProductPart({
               </button>
             ))}
             {photos.length < 6 && verified ? (
-              <label className="sl-pick">
+              <label className="sf-btn sf-btn--soft sl-pick">
                 {t('ls.s2.addPhoto')}
                 <input
                   type="file"

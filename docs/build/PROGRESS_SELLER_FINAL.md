@@ -4,7 +4,7 @@ Brief: `docs/build/SELLER_FINAL_PROMPT.md`, design: `docs/design/seller-final/` 
 
 ## Now
 
-S0 to S7 are built; the test pass over S4 to S7 is running (L21). **Done:** the backend files named below (SQLite), and the web tests near the changed files (each repaired file run on its own). **Next:** new web tests (Workstation, settings switches, phone tables, first reads), the backend files not run yet, the Flutter tests (old ones import deleted screens), all pictures in EN and BN; then S8.
+S0 to S8 are built and proven on a local stack. **Stopped: waits for the operator's yes for the release** (see "Release note"). PR #231 (Creator Studio) goes first. Nothing was merged, deployed or switched, and production was not touched.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -12,11 +12,11 @@ S0 to S7 are built; the test pass over S4 to S7 is running (L21). **Done:** the 
 | S1 | Tokens, menu, shared parts | done | "seller-final: S1 menu, tokens, shared parts" |
 | S2 | Data the screens need (backend) | done | "seller-final: S2 data for the screens" |
 | S3 | Home and shop page | done | "seller-final: S3 Home and the shop page" |
-| S4 | Find creators, creator page, hire | built, **not tested yet** | "seller-final: S4 Find creators and the offer" |
-| S5 | Work, review, post a product | built, **not tested yet** | "seller-final: S5 Work, the draft and posting a product" |
-| S6 | Orders, Payments, plan, messages | built, **not tested yet** | "seller-final: S6 Payments, orders, plan and messages" |
-| S7 | Analytics, Settings, Workstation, speed, Flutter | built, **not tested yet** | "seller-final: S7 Analytics, Settings, the Workstation, speed and the phone app" |
-| S8 | Proof, then stop | | |
+| S4 | Find creators, creator page, hire | done | "seller-final: S4 Find creators and the offer" |
+| S5 | Work, review, post a product | done | "seller-final: S5 Work, the draft and posting a product" |
+| S6 | Orders, Payments, plan, messages | done | "seller-final: S6 Payments, orders, plan and messages" |
+| S7 | Analytics, Settings, Workstation, speed, Flutter | done; speed partly (L43) | "seller-final: S7 Analytics, Settings, the Workstation, speed and the phone app" |
+| S8 | Proof, then stop | done, stopped for the release yes | "seller-final: S8 proof" and the commits before it |
 
 **Migrations:** the head on this branch is `a91001` (Creator Studio). Open PRs with one of their own: #227 (`a87001`), #229 (`a89001`), #231 (`a90001`, `a91001`). This branch: `a92001` on `a91001` (one empty column, one new table), `a93001` on it (one empty column).
 
@@ -160,21 +160,86 @@ Paths are under `backend/app/` unless they start with `apps/`.
 - **L47.** The phone pass (part 5) measured every seller page at 360, 390 and 412 px and with 130% text: none scrolls sideways. The older Workstation tables become lists on a phone through one helper (`components/PhoneTables.tsx`, which writes each column's name on its values) and one block of styles, not page by page. Found on the way and mended: the phone header's search button sat inside the messages link.
 - **L48.** The layout guard of the creator pages compared addresses with `?tab=jobs`, which a path never has, so a job's own page asked for the wrong feature. It asks for hires and campaigns by their paths again.
 
+- **L49.** D2 on shared screens: `lib/seller-words.ts` says some shared sentences again for a shop only ("You pay", "Ask for changes", "Report a problem"). The Studio keeps its own. Codes and TrxIDs stay in Latin digits in Bangla too: they are typed into another app.
+- **L50.** "It did not come" is answered on the payment itself and waits on Home until it is answered, with the date from the dispute. After the answer the line says that our team looks at both sides. The API gives `answer_by` only while an answer is possible.
+- **L51.** A job says until when its numbers are counted before the last payment (`settles_at`, 7 days after the post), and a new draft shows what the shop asked for last time.
+- **L52.** Orders on their way show what the creator will earn if the parcel arrives. Before, they showed nothing, which looked like no commission.
+- **L53.** Every price of a creator has the fee in it, also under "People also look at", in the five matches and in "Rising". The sum comes from the API (`/creators/totals`), never from the app.
+- **L54.** On a phone a payment is one line: name, method and state, sum, button. "New product" asks for photos after the blue tick, because the API keeps none before it, and says so.
+
+## S8: the walks
+
+Local stack, test shops and test creators only, web in EN and BN at 1440, 820 and 360. No page error in any of them.
+
+| Walk | Result |
+| --- | --- |
+| A new shop from zero to its first product and three invites | passed |
+| A creator's order from "call first" to delivered | passed |
+| Payment on time | passed: a TrxID that is too short is refused, the creator confirms, the shop sees it |
+| Payment late | passed: the pink notice names the creator and the sum, and is gone at once after paying |
+| "It did not come" | passed after L50: Home, the answer, then "our team looks at both sides" |
+| A job from offer to paid, one round of changes | passed: offer with an advance, draft, a note at 0:12, second draft, post, last payment, review |
+| Hires off | passed, 14 pages: no price of a job and no "Hire"; only Work and the page for a brief name paid jobs, as early access, opened shop by shop |
+| Every page of the menu and of "More tools" | 60 pages at 360 and 1440: none missing, none scrolls sideways |
+
+**Nothing lost (point 3).** The table "Every feature of today's screens" was checked against the built app, and every API path the old web app used is still used by the new one. Old addresses lead to their new place. Removed on purpose: 28 files of the web app that the new pages replace.
+
+**Suites, once.** Web 809, backend on SQLite and PostgreSQL, Flutter, types, lint and analyzer in the CI of the last commit. Found there: five billing tests used a subscription that ran out on 1 January 2027 (main has the same fault; mended here).
+
+**Found in the walks and mended:** commission of open orders, L50, L51, L53, the payment line on a phone, "Bkash" for "bKash", a job page that spoke to the creator, rude verbs in a few Bangla sentences, a photo button 21 px high.
+
+### Differences from the design that stay
+
+- Everything in "Where the design says something the code does not do" and "Design blocks without a data source yet", and what L27, L29, L38, L41, L42 and L45 leave out.
+- **Find creators:** a "Filters" button, and the chips wrap onto a second line. "New" or "Not known" where a creator has no numbers yet.
+- **Creator page:** one more column, "Engagement".
+- **Work:** the brief button reads "Write a brief" only where briefs are open.
+- **Post a product:** a panel that says what is missing before the button works.
+- **Orders:** times in 24 hours in EN; "Back" and "Next" (L36).
+- **Payments, Problems:** the shared list and form of disputes, with dates as 01/01/2027.
+- **Job page:** the example of an ad placement stays (it exists today).
+- **Analytics:** a choice of product.
+
+## Release note
+
+**What it is.** One merge of PR #232 after PR #231. Two migrations that only add: `a92001` (one empty column, one small table), `a93001` (one empty column). API, worker, web. The public site is not touched. The phone app gets its part with the next store release; the apps in use keep working, no field was removed or renamed. No new setting, no switch to change.
+
+**Order** (`docs/runbooks/RELEASE_ORDER.md`)
+
+1. Pause the automatic build and deploy of the API. Merge #231, then point #232 at main (GitHub does it when the branch of #231 is deleted), CI green, merge.
+2. Backup of the public schema, with the revision and the time in its name.
+3. `alembic upgrade head`: `a88001` to `a93001` (both PRs, four steps). The running build stays ready (`ahead`).
+4. API, then worker. `/health/ready` is 200 with `at_head`. Check `MARKET_MIN_PAYOUT_PAISA` first (release note of #231).
+5. Web, from the merged main. Only after the API: the new Home, Orders and Payments ask for calls the old API does not have.
+6. Two minutes later a light look: sign-in, `/home`, `/creators/explore`, `/creators/work`, `/creators/orders`, `/creators/money`, `/analytics`, `/dashboard`, one Studio page; ten minutes on the logs. Then the automatic build on again.
+
+One release for both PRs is the shorter way: one backup, one migration, one downtime risk. They can also go one after the other, #231 first.
+
+**Rollback.** Web back to its version from before, then API and worker back to the build of `b796bae`. The database stays at `a93001`: the old build runs on it. Web first, because the new web does not work with the old API; the old web works with both.
+
+**What sellers see on the first day**
+
+- A new menu of nine lines and the Workstation apart; on a phone five tabs at the bottom. Old links and bookmarks lead to the new place.
+- Home says what needs them today. A shop that has nothing yet sees three first steps.
+- Find creators shows "New" for "Orders arrive" and "On time" for everybody until the first night, when the worker fills them (L23). Creators without a photo, a channel or the blue tick are no longer in the lists.
+- Payments in one list, with what is late on top; a screenshot can go with a payment and a TrxID can be changed.
+- Orders from creators have a page of their own.
+- The plan page is under Settings; the Workstation opens on "Today".
+- Hires stay as they are for each shop.
+- No notice and no message goes out because of this release. Creators see no new page from #232: a shop's notes on a draft can now carry a time, and a creator without a photo, a channel or the blue tick is no longer shown to shops (L12). Staff see nothing new.
+
+**Other open PRs.** #227 (`a87001`) and #229 (`a89001`) have migrations of their own: whichever comes after this release moves its migration onto `a93001`. #218 changes six files that this branch changed too, one of them a page that is gone here (`/creators/applications`): merge main into it first.
+
 ## Blockers
 
-None that stop the work. The release waits for #231.
+None that stop the work. PARTIAL: a first visit with an empty cache takes 4.4 to 4.7 s on a slow phone, not 2.5 s (L43).
 
-## Tests still to run
-
-- S4: `test_seller_find` (last change: leaving the last list), `test_hire_match`, `test_perf_home`, `test_market_today`, `test_reviews_counted`, `test_hire_bids`, `test_perf_r3`; ruff and mypy; `tests/seller-find.test.mjs` and the older web tests that read the replaced files; pictures at 1440, 820, 360 in both languages, jobs on and off.
-- S5: `test_seller_work` (new), `test_hires`, `test_hire_deliverables`, `test_market_deals`, `test_market_samples`, `test_products`, `test_seller_home`, `test_perf_home`; `tests/seller-jobs`, `tests/seller-post` (new) and the older web tests that read Work and the form (`seller-screens`, `listings`, `listing-edit`, `fees`, `last-answers`, `q1-settings`, `site-static`, `network-pages`, `hire-work`, `hire-deliver`); pictures of Work's four tabs, a draft, a job, the form, new and edited.
-- S6: `test_seller_payments` (new), `test_seller_home`, `test_market_money`, the invoice tests of the fees, `test_entitlements`; `tests/seller-pay` (new) and the older web tests that read the money page, `MoneyViews`, `CreatorOrders`, `DealInbox`, `PlansCard`, `/workstation` (`seller-screens`, `network-pages`, `q1-bundle`, `plans`, `fees`, `online-pay`, `last-answers`); pictures of Payments (nine states), the pay panel, Orders, the plan page and Messages, also at 130% text.
-
-- S7: `test_market_analytics` (with `daily`, `daily_before`), `test_workstation` (to write), `test_orders`; web: `workstation-words` (green), the get hub's early reads, `lib/workstation.ts`, `lib/seller-settings.ts`, `lib/phone-tables.ts`, "notification switches save", and the older tests that read the menu, the shell, Settings, the first page of the Workstation and the split dictionary; Flutter: every seller widget test (the old screens are gone), new ones for Home, Payments and Pay at 360 and 412 wide, EN and BN, text at 1.0 and 1.3, and the words against the web's.
+**One question about money for the operator.** The design says that the due date waits while a creator has no payout number. The code does not do that: the date runs on and the shop can be blocked although the creator has not said where to send the money. The screens promise nothing. Should the date wait? It is a small change in the API, not part of this release.
 
 ## Operator actions
 
 - [ ] Say yes to the Creator Studio release (#231) first; this branch stands on it.
+- [ ] Say yes to the release of this branch ("Release note"), and answer the question about the due date under "Blockers".
 - [ ] Say which creator accounts are tests, so they can be hidden.
 - [ ] Decide if and for which shops hires open (`hire_enabled` per shop). The design works with it on and off.
 - [ ] Check that every live text says the fee that is really charged from 1 January 2027.
@@ -182,6 +247,7 @@ None that stop the work. The release waits for #231.
 
 ## Log
 
+- 2027-01-01, session 9: S8: four walks, hires off, every page at two widths, feature list, release note. Stopped for the operator's yes.
 - 2027-01-01, session 8: test pass, first half. Real faults found and fixed: an order handed to a courier without being confirmed stayed in "call first"; the link to a free sample's order had no page; the plan page had no way back; a job without a posting day said "by" and nothing. The shop side left in the Studio's chat, job page and statements is gone, with the slider nobody used.
 - 2027-01-01, session 6 and 7: S7 built: Analytics, Settings, the Workstation, speed, the phone app, the phone pass (types, lint, analyzer clean; not tested, L21).
 - 2027-01-01, session 5: S6 built and compiled, not tested (L21).
