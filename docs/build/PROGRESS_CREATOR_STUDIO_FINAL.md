@@ -4,7 +4,7 @@ Brief: `docs/build/CREATOR_STUDIO_FINAL_PROMPT.md`, design: `docs/design/creator
 
 ## Now
 
-S7 is built and proven. **Waits for the operator's yes for the release** (see "Release note"). Turning withdrawals on is a separate yes, after D10.
+S7 is built and proven. **Released on 1 January 2027** with everything else that was ready: `docs/build/RELEASE_2027-01-01.md`. Turning withdrawals on is a separate yes, after D10.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ S7 is built and proven. **Waits for the operator's yes for the release** (see "R
 | S4 | Home line, Earnings, withdraw (web) | done | "studio-final: S4 home, earnings, withdraw" |
 | S5 | Payout method, verification, profile | done, e-mail code PARTIAL | "studio-final: S5 method, verification, profile" |
 | S6 | My work, Messages, Settings, phone | done | "studio-final: S6 my work, messages, settings, phone" |
-| S7 | Proof, then stop | done, waits for the operator | "studio-final: S7 proof" |
+| S7 | Proof, then stop | done, released | "studio-final: S7 proof" |
 
 **Migrations:** the head on main is `a88001`. Two open PRs add one: #227 (`a87001`, its parent must move to the head before its merge) and #229 (`a89001` on `a88001`). This branch has `a90001` and `a91001`, on `a88001`. Looked at again in S7: main has nothing new, one head (`a91001`). Whichever of #227 and #229 is merged after this one moves its parent to the head at that time.
 

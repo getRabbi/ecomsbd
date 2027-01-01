@@ -4,7 +4,7 @@ Brief: `docs/build/HOMEPAGE_LOGIN_FINAL_PROMPT.md`, design: `docs/design/homepag
 
 ## Now
 
-S0 to S7 are built and proven. **Waiting for the operator's yes for the release.** Nothing is merged or deployed.
+S0 to S7 are built and proven. **Released on 1 January 2027** with everything else that was ready: `docs/build/RELEASE_2027-01-01.md`.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ S0 to S7 are built and proven. **Waiting for the operator's yes for the release.
 | S4 | Fees page | done | "site-final: S4 fees page" |
 | S5 | Login, sign-up, code, reset | done | "site-final: S5 login, sign-up, code, reset" |
 | S6 | First steps and the phone app | done | "site-final: S6 first steps and the phone app" |
-| S7 | Proof, then stop | done, stopped | "site-final: S7 proof" |
+| S7 | Proof, then stop | done, released | "site-final: S7 proof" |
 
 **Migrations:** none planned. **Flags:** none planned; code login has a build switch (L8).
 
