@@ -33,7 +33,7 @@ import { navPath, personaLinks } from '@/lib/personas';
 import { parentOf, sectionTabsOf } from '@/lib/section-nav';
 import { useNavCounts, type NavCounts } from '@/lib/seller-counts';
 import { readPref, useMediaQuery, usePersistedFlag, writePref } from '@/lib/prefs';
-import { useSession } from '@/lib/session';
+import { ShopWords, useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
 
@@ -1040,6 +1040,7 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
   return (
     <ShellAppContext.Provider value={app}>
     <PageTitleContext.Provider value={setPageTitle}>
+    <ShopWords on={persona === 'seller'}>
     <div className="shell" data-collapsed={collapsed} data-navopen={narrow && navOpen} data-persona={persona} data-app={app}>
       {persona === 'seller' ? <PhoneTables /> : null}
       <a className="skiplink" href="#main">
@@ -1077,6 +1078,7 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
       {narrow && app !== 'workstation' ? <BottomTabs app={app} counts={counts} /> : null}
       {paletteOpen ? <CommandPalette app={app} onClose={closePalette} /> : null}
     </div>
+    </ShopWords>
     </PageTitleContext.Provider>
     </ShellAppContext.Provider>
   );

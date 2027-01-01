@@ -4,6 +4,7 @@ import '@/lib/network-screen-register';
 import '@/lib/market-v2-register';
 import '@/lib/seller-register';
 import '@/components/market-v2/market-v2.css';
+import '@/components/studio/studio.css';
 import '../seller.css';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -21,7 +22,7 @@ import { PageHeader } from '@/components/shell';
 import { Holding, Panel, Pill, useSums } from '@/components/studio/parts';
 import { ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
-import { formatName, platformName, termsLine } from '@/lib/channel';
+import { formatName, jobTitle, platformName, termsLine } from '@/lib/channel';
 import type { DeliverableView, HireWithWork } from '@/lib/hire-deliver';
 import { briefText, goLink, hireActions, type MilestoneView } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
@@ -95,7 +96,7 @@ export function JobPage({ id }: { id: string }) {
 
   return (
     <>
-      <PageHeader title={h.title} subtitle={`${nameOf(h)}, ${sum(h)}`} />
+      <PageHeader title={jobTitle(h.title, locale)} subtitle={`${nameOf(h)}, ${sum(h)}`} />
       <div className="content">
         <div className="sf-page" data-testid="job-page" data-bar={reviewing || undefined}>
           {error ? <ErrorState error={error} /> : null}

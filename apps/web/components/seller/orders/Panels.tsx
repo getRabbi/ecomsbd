@@ -49,13 +49,13 @@ function useWork(onDone: () => void) {
 }
 
 function What({ order }: { order: SellerOrder }) {
-  const { t, money, num } = useSums();
+  const { t, money } = useSums();
   return (
     <div className="sl-orderhead">
       <Thumb url={order.image_url} name={order.product ?? ''} size={54} />
       <span>
         <b>{order.product}</b>
-        <small>{[num(order.order_number), order.quantity > 1 ? t('s.ord.times', { n: order.quantity }) : null, order.more ? t('s.ord.andMore', { n: order.more }) : null].filter(Boolean).join(', ')}</small>
+        <small>{[order.order_number, order.quantity > 1 ? t('s.ord.times', { n: order.quantity }) : null, order.more ? t('s.ord.andMore', { n: order.more }) : null].filter(Boolean).join(', ')}</small>
       </span>
       <b>{money(order.price_paisa)}</b>
     </div>
@@ -142,13 +142,13 @@ export function CallBuyer({ order, onClose, onDone }: { order: SellerOrder; onCl
 
 /** Send: book a connected courier, or send it by hand and close it later. */
 export function SendOrder({ order, onClose, onDone }: { order: SellerOrder; onClose: () => void; onDone: () => void }) {
-  const { t, num } = useSums();
+  const { t } = useSums();
   const { busy, run, alert } = useWork(onDone);
   const [how, setHow] = useState<'courier' | 'hand'>('courier');
   const [tracking, setTracking] = useState('');
   const detail = useApi<OrderDetail>(how === 'courier' ? `/orders/${order.id}` : null);
   return (
-    <SidePanel title={t('s.ord.send.title', { n: num(order.order_number) })} back={t('s.ord.title')} onClose={onClose}>
+    <SidePanel title={t('s.ord.send.title', { n: order.order_number })} back={t('s.ord.title')} onClose={onClose}>
       <div className="sl-paypanel" data-testid="send-order">
         <What order={order} />
         <div className="sf-chips" role="group" aria-label={t('s.ord.do.send')}>
@@ -201,10 +201,10 @@ export function OrderPanel({ order, onClose, onAct, onFinish }: { order: SellerO
     [t('s.ord.col.place'), placeOf(order)],
     [t('s.ord.col.date'), when(order.created_at)],
     [t('s.ord.cod'), money(order.cod_paisa)],
-    [t('s.ord.parcel'), [order.courier && order.courier !== 'manual' ? order.courier : null, order.tracking_code ? num(order.tracking_code) : null].filter(Boolean).join(', ')],
+    [t('s.ord.parcel'), [order.courier && order.courier !== 'manual' ? order.courier : null, order.tracking_code].filter(Boolean).join(', ')],
   ];
   return (
-    <SidePanel title={num(order.order_number)} back={t('s.ord.title')} onClose={onClose}>
+    <SidePanel title={order.order_number} back={t('s.ord.title')} onClose={onClose}>
       <div className="sl-paypanel" data-testid="order-panel">
         <What order={order} />
         <div>

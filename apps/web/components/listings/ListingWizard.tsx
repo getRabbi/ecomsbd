@@ -4,6 +4,7 @@ import '@/lib/network-screen-register';
 import '@/lib/market-v2-register';
 import '@/lib/seller-register';
 import '@/components/market-v2/market-v2.css';
+import '@/components/studio/studio.css';
 import '@/components/seller/seller.css';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

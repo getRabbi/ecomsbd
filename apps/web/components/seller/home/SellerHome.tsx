@@ -3,6 +3,7 @@
 import '@/lib/market-v2-register';
 import '@/lib/seller-register';
 import '@/components/market-v2/market-v2.css';
+import '@/components/studio/studio.css';
 import '../seller.css';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';

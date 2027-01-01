@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Panel, useSums } from '@/components/studio/parts';
 import { ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
-import { embedUrl } from '@/lib/channel';
+import { embedUrl, jobTitle } from '@/lib/channel';
 import { clock, FILE_FORMATS, parseClock, type DeliverableView, type HireWithWork } from '@/lib/hire-deliver';
 import { firstName } from '@/lib/market-v2';
 import { readPref, writePref } from '@/lib/prefs';
@@ -20,7 +20,7 @@ export type Answered = 'approved' | 'asked' | 'refused';
  * notes at a time in the video, the exact deadline and what happens without an answer.
  */
 export function ReviewDraft({ hire, work, onAnswered, onChanged }: { hire: HireWithWork & SellerHire; work: DeliverableView & { notes?: DraftNote[] }; onAnswered: (how: Answered) => void; onChanged: () => void }) {
-  const { t, num, money, whenDay, when } = useSums();
+  const { t, locale, num, money, whenDay, when } = useSums();
   const name = firstName(nameOf(hire));
   const round = work.revision_count + 1;
   const player = useRef<HTMLVideoElement | null>(null);
@@ -111,7 +111,7 @@ export function ReviewDraft({ hire, work, onAnswered, onChanged }: { hire: HireW
   return (
     <div className="sl-review" data-testid="review-draft">
       <div className="sl-review__film">
-        <Film work={work} film={film} title={hire.title} player={player} onTime={setAt} />
+        <Film work={work} film={film} title={jobTitle(hire.title, locale)} player={player} onTime={setAt} />
       </div>
       <div className="sl-review__side">
         <p className="sl-soft">{t(work.draft_submitted_at ? 's.rev.sent' : 's.rev.sentNoDay', { name: nameOf(hire), when: work.draft_submitted_at ? when(work.draft_submitted_at) : '' })}</p>

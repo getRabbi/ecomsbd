@@ -44,10 +44,17 @@ final BroughtOrder _toCall = BroughtOrders.fromJson(
 
 final RegExp _latinSum = RegExp('৳[0-9]');
 
+/// D2: a shop reads product, job and payment.
+final RegExp _notAShop = RegExp(
+  r'\b(deals?|listings?|statements?|hires|(a|the) hire)\b|ডিল|লিস্টিং|স্টেটমেন্ট|হায়ার',
+  caseSensitive: false,
+);
+
 /// Nothing said is a bare key, and money in Bangla has Bangla digits.
 void _wellSaid(Set<String> texts, AppLocale locale) {
   for (final text in texts) {
     expect(text.trim(), isNot(matches(_bareKey)));
+    expect(text, isNot(contains(_notAShop)));
     if (locale == AppLocale.bn) expect(text, isNot(contains(_latinSum)));
   }
 }

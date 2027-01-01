@@ -3,6 +3,7 @@
 import '@/lib/market-v2-register';
 import '@/lib/seller-register';
 import '@/components/market-v2/market-v2.css';
+import '@/components/studio/studio.css';
 import '../seller.css';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -14,6 +15,7 @@ import { PageHeader } from '@/components/shell';
 import { Holding, Nothing, useAddress, useSums, useTitle } from '@/components/studio/parts';
 import { ErrorState } from '@/components/ui';
 import { api, upload } from '@/lib/api';
+import { jobTitle } from '@/lib/channel';
 import type { StringKey } from '@/lib/i18n';
 import { lastLine, percentOffer, percentProblem, rateLabel, SYSTEM_MESSAGES, type MessagesPage, type MessageView, type ThreadView } from '@/lib/market-deals';
 import { firstName } from '@/lib/market-v2';
@@ -89,7 +91,8 @@ export function SellerMessages() {
 
 function useAbout() {
   const title = useTitle();
-  return (thread: ThreadView) => title({ title_en: thread.listing.title_en ?? null, title_bn: thread.listing.title_bn ?? null }) || thread.subject || '';
+  const { locale } = useSums();
+  return (thread: ThreadView) => title({ title_en: thread.listing.title_en ?? null, title_bn: thread.listing.title_bn ?? null }) || jobTitle(thread.subject ?? '', locale);
 }
 
 /** A time today, else the day. */
@@ -267,7 +270,7 @@ function Chat({ id, onBack, onChanged }: { id: string; onBack: () => void; onCha
             <Link className="sl-chat__draft" href={`/creators/hires/${draft.id}`} data-testid="chat-draft">
               <Face name={name} url={data?.thread.counterpart.avatar_url ?? null} size={56} />
               <span>
-                <b>{t('s.msg.draft', { title: draft.title })}</b>
+                <b>{t('s.msg.draft', { title: jobTitle(draft.title, locale) })}</b>
                 {draft.review_due_at ? <small>{t('s.msg.draftBy', { when: whenDay(draft.review_due_at) })}</small> : null}
                 <em>{t('s.msg.draftGo')}</em>
               </span>
@@ -380,7 +383,7 @@ function Chat({ id, onBack, onChanged }: { id: string; onBack: () => void; onCha
 
 /** Beside the words: the jobs, the products and the next payment with this creator. */
 function WorkWith({ work, now }: { work: ChatWork; name: string; now: number }) {
-  const { t, money, dayMonth } = useSums();
+  const { t, locale, money, dayMonth } = useSums();
   const { payment } = work;
   if (!work.jobs.length && !work.products && !payment) return <p className="sf-soft">{t('s.msg.noWork')}</p>;
   return (
@@ -390,7 +393,7 @@ function WorkWith({ work, now }: { work: ChatWork; name: string; now: number }) 
         return (
           <li key={job.id}>
             <Link className="sf-link" href={`/creators/hires/${job.id}`}>
-              {job.title}
+              {jobTitle(job.title, locale)}
             </Link>
             <small>{[stand.mine ? t('s.job.yours') : null, job.protection === 'COMMISSION_ONLY' ? null : money(job.funding_paisa)].filter(Boolean).join(', ')}</small>
           </li>

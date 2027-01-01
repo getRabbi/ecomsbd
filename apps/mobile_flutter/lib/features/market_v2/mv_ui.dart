@@ -16,6 +16,17 @@ import '../hire/hire_page.dart' show errorText;
 
 // -------------------------------------------------------------------- words ---
 
+/// What the server calls a job without a name (`hires/formats.yaml`), where that is not the
+/// app's own word.
+const Map<String, String> _written = <String, String>{
+  'Lower-third overlay bar': 'OVERLAY_LOWER_THIRD',
+  'Corner badge or logo': 'OVERLAY_CORNER',
+  'Top banner strip': 'OVERLAY_TOP_BANNER',
+  'Story set (3–5 frames)': 'STORY_SET',
+  'Shout-out in a live': 'LIVE_SHOUTOUT',
+  'Bundle (several formats in one hire)': 'BUNDLE',
+};
+
 extension MvText on BuildContext {
   bool get bangla => AppStrings.of(this).locale == AppLocale.bn;
 
@@ -62,6 +73,21 @@ extension MvText on BuildContext {
       if (englishStrings.containsKey(key)) return tr(key);
     }
     return code;
+  }
+
+  /// A job's title: its own name, or its format's name in this language. The server names a
+  /// job after its format when the shop gave none.
+  String jobTitle(String title) {
+    final code =
+        _written[title] ??
+        englishStrings.entries
+            .where(
+              (one) => one.key.startsWith('ad.formats.') && one.value == title,
+            )
+            .firstOrNull
+            ?.key
+            .substring('ad.formats.'.length);
+    return code == null ? title : tr('ad.formats.$code');
   }
 
   /// "2026-12" → "Dec 2026".

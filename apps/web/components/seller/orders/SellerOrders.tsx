@@ -4,6 +4,7 @@ import '@/lib/market-v2-register';
 import '@/lib/network-screen-register';
 import '@/lib/seller-register';
 import '@/components/market-v2/market-v2.css';
+import '@/components/studio/studio.css';
 import '../seller.css';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -264,7 +265,7 @@ function Rows({ items, actions }: { items: SellerOrder[]; actions: Actions }) {
           return (
             <tr key={order.id} data-step={order.step} data-testid="order-row">
               <th scope="row" className="sl-o-number">
-                <b>{num(order.order_number)}</b>
+                <b>{order.order_number}</b>
                 <small>{when(order.created_at)}</small>
               </th>
               <td className="sl-o-buyer">

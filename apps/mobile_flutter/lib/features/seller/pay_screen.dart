@@ -698,10 +698,7 @@ class _AfterState extends ConsumerState<_After> {
                 'got',
                 row.confirmedAt == null ? '' : context.moment(row.confirmedAt!),
               ),
-              (
-                'how',
-                row.trxRef == null ? '' : context.digits(paidLine(row.trxRef!)),
-              ),
+              ('how', row.trxRef == null ? '' : paidLine(row.trxRef!)),
             ])
               if (value.isNotEmpty) SlSum(context.mv('s.pay.r.$key'), value),
             if (got) Text(context.mv('s.pay.r.note'), style: slHint),

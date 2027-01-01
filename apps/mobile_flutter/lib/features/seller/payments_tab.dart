@@ -120,7 +120,7 @@ String payWhat(BuildContext context, PayRow row) => row.week
         row.part == 'ADVANCE' || row.part == 'FINAL'
             ? 's.pay.job.${row.part}'
             : 's.pay.job.other',
-        <String, Object?>{'title': row.title ?? ''},
+        <String, Object?>{'title': context.jobTitle(row.title ?? '')},
       );
 
 /// The navy card: all that creators are owed, late and not yet due.
@@ -465,8 +465,7 @@ class _SentState extends ConsumerState<_Sent> {
                     title: row.name,
                     sub: <String>[
                       if (row.sentAt != null) context.shortDate(row.sentAt!),
-                      if (row.trxRef != null)
-                        context.digits(paidLine(row.trxRef!)),
+                      if (row.trxRef != null) paidLine(row.trxRef!),
                     ].join(', '),
                     sum: context.taka(row.amountPaisa),
                     onTap: () => unawaited(

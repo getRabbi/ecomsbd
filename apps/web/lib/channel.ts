@@ -128,6 +128,22 @@ export function formatName(code: string, locale: NetLocale): string {
   return names ? names[locale === 'bn' ? 1 : 0] : code;
 }
 
+/** What the server calls a job without a name of its own (`hires/formats.yaml`), where that differs from ours. */
+const WRITTEN: Record<string, string> = {
+  'Lower-third overlay bar': 'OVERLAY_LOWER_THIRD',
+  'Corner badge or logo': 'OVERLAY_CORNER',
+  'Top banner strip': 'OVERLAY_TOP_BANNER',
+  'Story set (3–5 frames)': 'STORY_SET',
+  'Shout-out in a live': 'LIVE_SHOUTOUT',
+  'Bundle (several formats in one hire)': 'BUNDLE',
+};
+
+/** A job's title: its own name as it was written, or its format's name in the reader's language. */
+export function jobTitle(title: string, locale: string): string {
+  const code = WRITTEN[title] ?? FORMAT_CODES.find((one) => formatName(one, 'en') === title);
+  return code ? formatName(code, locale === 'bn' ? 'bn' : 'en') : title;
+}
+
 const words = {
   en: {
     home: 'Home', videos: 'Videos', rates: 'Rate card', reviews: 'Reviews', shop: 'Shop', about: 'About',

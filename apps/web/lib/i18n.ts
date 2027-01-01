@@ -415,15 +415,24 @@ export function registerStrings(en: Record<string, string>, bn: Record<string, s
   Object.assign(strings.bn as Record<string, string>, bn);
 }
 
+const shopWords: Record<Locale, Record<string, string>> = { en: {}, bn: {} };
+
+/** A shop's own words for keys the Studio has too (`seller-words.ts`). */
+export function registerShopWords(en: Record<string, string>, bn: Record<string, string>): void {
+  Object.assign(shopWords.en, en);
+  Object.assign(shopWords.bn, bn);
+}
+
 export function translate(
   locale: Locale,
   key: StringKey,
   vars?: Record<string, string | number>,
+  shop = false,
 ): string {
   const table = strings[locale] ?? strings.en;
   // Falling back to English rather than showing the key: a missing Bangla
   // string should read as English, not as `orders.title`.
-  let value: string = (table as Record<string, string>)[key] ?? (strings.en as Record<string, string>)[key] ?? key;
+  let value: string = (shop ? shopWords[locale]?.[key] : undefined) ?? (table as Record<string, string>)[key] ?? (strings.en as Record<string, string>)[key] ?? key;
   if (vars) {
     value = plural(value, vars);
     for (const [name, replacement] of Object.entries(vars)) {

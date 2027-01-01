@@ -32,7 +32,7 @@ const usePaidState = () => {
 
 /** What was paid, as a table; on a phone each payment is a list item. A row opens the payment. */
 export function PaidTable({ rows, onOpen }: { rows: PayRow[]; onOpen: (id: string) => void }) {
-  const { t, money, num, dayMonth } = useSums();
+  const { t, money, dayMonth } = useSums();
   const what = usePayWhat();
   const stateOf = usePaidState();
   return (
@@ -56,7 +56,7 @@ export function PaidTable({ rows, onOpen }: { rows: PayRow[]; onOpen: (id: strin
               </button>
             </th>
             <td data-label={t('s.pay.col.on')}>{row.sent_at ? dayMonth(row.sent_at) : ''}</td>
-            <td data-label={t('s.pay.col.how')}>{row.trx_ref ? num(paidLine(row.trx_ref)) : ''}</td>
+            <td data-label={t('s.pay.col.how')}>{row.trx_ref ? paidLine(row.trx_ref) : ''}</td>
             <td data-label={t('s.pay.col.sum')}>
               <b>{money(row.amount_paisa)}</b>
             </td>
@@ -163,7 +163,7 @@ export function PayReceipt({ row, onClose }: { row: PayRow; onClose: () => void 
     ['for', what(row)],
     ['sent', row.sent_at ? dayYear(row.sent_at) : ''],
     ['got', row.confirmed_at ? dayYear(row.confirmed_at) : ''],
-    ['how', row.trx_ref ? num(paidLine(row.trx_ref)) : ''],
+    ['how', row.trx_ref ? paidLine(row.trx_ref) : ''],
   ];
   return (
     <SidePanel

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { jobTitle } from '../lib/channel.ts';
+
 import { sellerBn, sellerEn } from '../lib/seller-strings.ts';
 import { askedFor, changeText, draftChoice, JOB_STEPS, jobNow, notesOf, playable, sortJobs } from '../lib/seller-jobs.ts';
 import { knownAbout, productState, sellerTab, sortProducts } from '../lib/seller-work.ts';
@@ -117,4 +119,16 @@ test('D9: without paid jobs there is no Jobs and no Finished', () => {
   assert.equal(sellerTab('finished', false), 'products');
   assert.equal(sellerTab(null, true), 'jobs');
   assert.equal(sellerTab('requests', false), 'requests');
+});
+
+test("a job the shop gave no name has its format's name, in the reader's language", () => {
+  const formats = readFileSync(new URL('../../../backend/app/hires/formats.yaml', import.meta.url), 'utf8');
+  const named = [...formats.matchAll(/^ {4}name_en: "?(.*?)"?\r?$/gm)].map((match) => match[1]);
+  assert.ok(named.length >= 14, String(named.length));
+  for (const name of named) {
+    assert.match(jobTitle(name, 'bn'), /[ঀ-৿]/, name);
+    assert.doesNotMatch(jobTitle(name, 'en'), /\bhire\b/, name);
+  }
+  assert.equal(jobTitle('Reel / Short / TikTok', 'en'), 'Reel / Short / TikTok');
+  assert.equal(jobTitle('Saree border video', 'bn'), 'Saree border video');
 });

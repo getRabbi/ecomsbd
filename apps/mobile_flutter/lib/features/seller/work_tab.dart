@@ -212,7 +212,7 @@ class _JobCard extends StatelessWidget {
       children: <Widget>[
         SlLine(
           lead: SlPicture(name: hire.counterpart, url: hire.photo, size: 46),
-          title: hire.title,
+          title: context.jobTitle(hire.title),
           sub: '${hire.counterpart}, ${jobSum(context, hire)}',
         ),
         SlSteps(
@@ -270,7 +270,7 @@ class _Finished extends ConsumerWidget {
                         name: job.hire.counterpart,
                         url: job.hire.photo,
                       ),
-                      title: job.hire.title,
+                      title: context.jobTitle(job.hire.title),
                       sub: <String>[
                         job.hire.counterpart,
                         context.format(job.hire.format),

@@ -4,6 +4,8 @@ import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { sellerWordsBn, sellerWordsEn } from '../lib/seller-words.ts';
+
 /**
  * Seller final, D2: one word for each thing. No seller screen says "statement", "deal",
  * "listing" or "hire" as a thing; it says payment, product and job. The seller's screens are
@@ -52,7 +54,7 @@ export function sellerFiles() {
 /** Every word of the dictionary, from the string files (`'key': 'text'` or the text on the next line). */
 export function dictionary() {
   const found = { en: new Map(), bn: new Map() };
-  for (const name of readdirSync(join(web, 'lib')).filter((file) => file.endsWith('.ts'))) {
+  for (const name of readdirSync(join(web, 'lib')).filter((file) => file.endsWith('.ts') && file !== 'seller-words.ts')) {
     const text = src(`lib/${name}`);
     for (const match of text.matchAll(/^\s*'([a-zA-Z][\w.-]*\.[\w.-]+)':\s*\n?\s*(['"`])((?:\\.|(?!\2).)*)\2/gms)) {
       const side = /[ঀ-৿]/.test(match[3]) ? 'bn' : 'en';
@@ -67,6 +69,9 @@ const NOT_BN = /ডিল|লিস্টিং|স্টেটমেন্ট|�
 
 export function offenders() {
   const words = dictionary();
+  // What a shop reads instead, where the Studio has the same sentence (`ShopWords`).
+  for (const [key, text] of Object.entries(sellerWordsEn)) words.en.set(key, text);
+  for (const [key, text] of Object.entries(sellerWordsBn)) words.bn.set(key, text);
   const bad = [];
   for (const file of sellerFiles()) {
     const text = src(file);
@@ -82,34 +87,83 @@ export function offenders() {
   return bad;
 }
 
-/** Screens in their final form, phase by phase; at the end this list is every seller file. */
-export const FINISHED = [
-  'app/(app)/(seller)/creators/layout.tsx',
-  'app/(app)/(seller)/creators/orders/page.tsx',
-  'app/(app)/(seller)/creators/shop-profile/page.tsx',
-  'app/(app)/(seller)/creators/work/page.tsx',
-  'app/(app)/(seller)/home/page.tsx',
-  'components/icons.tsx',
-  'components/market-v2/actions.tsx',
-  'components/seller/ShopSetupLine.tsx',
-  'components/seller/home/NewShop.tsx',
-  'components/seller/home/SellerHome.tsx',
-  'components/seller/parts.tsx',
-  'components/seller/shop/EditPart.tsx',
-  'components/seller/shop/Reviews.tsx',
-  'components/seller/shop/ShopPage.tsx',
-  'components/seller/work/SellerWork.tsx',
+/** Sentences that only the phone app has. */
+const PHONE_ONLY = [
+  'deal.inbox.protection',
+  'deal.seller.contractsEmpty',
+  'fee.bonusTitle',
+  'fee.creatorsFreePayout',
+  'fee.later',
+  'fee.onlyPayout',
+  'fee.saved',
+  'fee.source.AD_BONUS',
+  'fee.upTo',
+  'lp.copyLink',
+  'money.payToMissing',
+  'mv.h.knowBody',
+  'mv.h.listings',
+  'mv.h.noListings',
+  'mv.p.freeStartBody',
+  'mv.p.hire',
+  'mv.p.hireMost',
+  'mv.p.noRates',
+  'mv.x.inviteIs',
+  'net.requestBody',
+  'plan.breakEven',
+  'plan.calcExample',
+  'plan.fee',
+  'plan.saveLine',
+  'priv.shopHires',
+  'trust.seller.subtitle',
 ];
 
-test('D2: a product is a product, a job a job, a payment a payment, on every finished seller screen', () => {
+/** In these files too, but only a creator reads it, or it is the courier's statement. */
+const NOT_A_SHOP = [
+  'acct.export.CREATOR_DEALS',
+  'acct.export.CREATOR_HIRES',
+  'auth.roleCreatorHint',
+  'deal.offAir.CREATOR',
+  'ea.c.meanwhile',
+  'hire.g.joinHint',
+  'hire.g.joined',
+  'hire.w.myHires',
+  'hire.w.protectedOnly',
+  'money.creator.statementsEmpty',
+  'nav.creatorDeals',
+  'onb.creatorSubtitle',
+  'onb.manualBody',
+  'pal.placeholder.studio',
+  'pal.studioDeals',
+  'top.search.studio',
+  'trust.level.unlocks.1',
+  'trust.level.unlocks.3',
+];
+
+test('D2: a product is a product, a job a job, a payment a payment, on every seller screen', () => {
   const files = new Set(sellerFiles());
-  for (const file of FINISHED) assert.ok(existsSync(join(web, file)), file);
-  assert.ok(files.has('components/seller/work/SellerWork.tsx'));
-  assert.deepEqual(offenders().filter((line) => FINISHED.includes(line.split(': ')[0])), []);
+  for (const file of ['components/seller/work/SellerWork.tsx', 'components/listings/ListingSeller.tsx', 'components/seller/money/SellerMoney.tsx']) assert.ok(files.has(file), file);
+  assert.deepEqual(offenders().filter((line) => !NOT_A_SHOP.includes(line.split(': ')[1])), []);
   // The menu, on every screen.
   const words = dictionary();
   for (const [, key] of src('lib/network-strings.ts').matchAll(/'(nav\.[\w.]+)':/g)) {
     assert.doesNotMatch(words.en.get(key) ?? '', NOT, key);
     assert.doesNotMatch(words.bn.get(key) ?? '', NOT_BN, key);
   }
+});
+
+test("a shop's own words stand in for sentences that exist, with the same places to fill", () => {
+  const words = dictionary();
+  const holes = (text) => [...text.matchAll(/\{(\w+)[|}]/g)].map((match) => match[1]).sort().join();
+  for (const [side, own] of [['en', sellerWordsEn], ['bn', sellerWordsBn]]) {
+    for (const [key, text] of Object.entries(own)) {
+      if (PHONE_ONLY.includes(key)) continue;
+      assert.ok(words[side].has(key), `${side} ${key}`);
+      for (const hole of holes(text).split(',')) assert.ok(holes(words[side].get(key)).includes(hole), `${side} ${key}: {${hole}}`);
+    }
+  }
+  // Every English change that needs one has its Bangla.
+  for (const key of Object.keys(sellerWordsEn)) assert.ok(key in sellerWordsBn || !NOT_BN.test(words.bn.get(key) ?? ''), key);
+  // The Studio keeps its own: only the shell of a shop turns them on.
+  assert.match(src('components/shell.tsx'), /<ShopWords on=\{persona === 'seller'\}>/);
+  assert.equal([...src('lib/session.tsx').matchAll(/translate\([^)]*true\)/g)].length, 1);
 });

@@ -8,7 +8,7 @@ import { JobSteps } from '@/components/seller/parts';
 import { Holding, Nothing, Pill, useSums } from '@/components/studio/parts';
 import { ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
-import { formatName } from '@/lib/channel';
+import { formatName, jobTitle } from '@/lib/channel';
 import { EARLY_ACCESS_KEY } from '@/lib/features';
 import type { NetLocale } from '@/lib/network';
 import { firstName } from '@/lib/market-v2';
@@ -42,7 +42,7 @@ export const messageHref = (hire: Pick<SellerHire, 'thread_id'>) => (hire.thread
 
 /** One running job: who, for how much, its step of the five, what happens next, one button (D12). */
 function JobCard({ hire, now }: { hire: SellerHire; now: number }) {
-  const { t } = useSums();
+  const { t, locale } = useSums();
   const line = useJobLine();
   const sum = useJobSum();
   const stand = jobNow(hire, now);
@@ -56,7 +56,7 @@ function JobCard({ hire, now }: { hire: SellerHire; now: number }) {
         <Face name={name} url={hire.counterpart.avatar_url ?? null} size={54} />
         <div className="sl-job__who">
           <h2>
-            <Link href={page}>{hire.title}</Link>
+            <Link href={page}>{jobTitle(hire.title, locale)}</Link>
           </h2>
           <p className="sl-soft">
             {name}, {sum(hire)}
@@ -117,7 +117,7 @@ export function FinishedJobs({ jobs, items, hiring }: { jobs: AsyncState<{ items
               <Face name={nameOf(hire)} url={hire.counterpart.avatar_url ?? null} size={46} />
               <span className="sl-list__words">
                 <Link href={`/creators/hires/${hire.id}`}>
-                  <b>{hire.title}</b>
+                  <b>{jobTitle(hire.title, locale)}</b>
                 </Link>
                 <small>{[nameOf(hire), formatName(hire.format, locale as NetLocale), stand.at === 5 ? sum(hire) : ''].filter(Boolean).join(', ')}</small>
                 <small>{line(hire, stand)}</small>

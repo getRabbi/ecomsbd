@@ -4,6 +4,7 @@ import '@/lib/network-screen-register';
 import '@/lib/market-v2-register';
 import '@/lib/seller-register';
 import '@/components/market-v2/market-v2.css';
+import '@/components/studio/studio.css';
 import '../seller.css';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -22,7 +23,7 @@ import { Holding, Nothing, Panel, Pill, useAddress, useSums } from '@/components
 import { ErrorState } from '@/components/ui';
 import { WhenNear } from '@/components/WhenNear';
 import { api } from '@/lib/api';
-import { availabilityLine, percent, platformName, type ChannelStat } from '@/lib/channel';
+import { availabilityLine, jobTitle, percent, platformName, type ChannelStat } from '@/lib/channel';
 import { featureOpen } from '@/lib/features';
 import type { Shortlist, WithYou } from '@/lib/hire-explore';
 import type { StringKey } from '@/lib/i18n';
@@ -174,7 +175,7 @@ export function CreatorProfile() {
               <section className="sf-card sl-openjob" data-first data-testid="open-job">
                 <span>
                   <b>{t('s.cp.job', { name })}</b>
-                  <small>{page.job.title}</small>
+                  <small>{jobTitle(page.job.title, locale)}</small>
                 </span>
                 <Link className="sf-btn sf-btn--soft" href={`/creators/hires/${page.job.id}`}>
                   {t('s.offer.follow')}

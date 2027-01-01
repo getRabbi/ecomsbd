@@ -2285,3 +2285,238 @@ const sellerFinalBn = <String, String>{
   's.set.dataHint': 'ডাউনলোড করুন, বা দোকান মুছে দিন',
   's.set.edit': 'বদলান',
 };
+
+/// What a shop reads where the Studio has its own word (D2): see `seller-words.ts` on the web.
+const shopWordsEn = <String, String>{
+  'deal.inbox.protection':
+      'Keep the work and the payments on ecomsbd: holds, disputes and verified numbers only work here.',
+  'deal.inbox.system.CONTRACT_STARTED':
+      'You can start selling together. Links and code are ready.',
+  'deal.offAir.SELLER':
+      "This product is not live now. New clicks on this creator's link do not count until it is back.",
+  'deal.seller.contractsEmpty': 'No creator has started to sell yet.',
+  'deal.share.noFiles': 'This product has no photos yet.',
+  'dispute.kind.CONTENT_BREACH': 'Content against what was agreed',
+  'earn.state.STATEMENTED': 'On a payment list',
+  'empty.joiningBody':
+      'The network is new: creators join every day. Invite the ones you already work with; they get their own Studio and your products.',
+  'fee.bonusTitle': 'Working with creators gives you more',
+  'fee.creatorsFreePayout':
+      'Creators pay no fee on what you pay them. ecomsbd keeps {payout} when they withdraw their ecomsbd balance.',
+  'fee.later':
+      'If that changes, we tell you {days} days before. Every month would then start with {sms} free SMS and {calls} free calls, work with creators would add more, and packs would be sold here.',
+  'fee.onlyPayout':
+      'Our fee is {rate} on top of what a creator earns, VAT included. ecomsbd keeps {payout} when a creator withdraws their ecomsbd balance.',
+  'fee.saved': 'Code saved. It is used on your next product or job.',
+  'fee.source.AD_BONUS': 'Bonus from your work with creators',
+  'fee.upTo': '{name}: saves up to {amount} here.',
+  'hire.d.dash.hint':
+      'Verified views, clicks on each job’s link, orders and spend.',
+  'hire.d.dash.none': 'Results show here once a job is paid for.',
+  'hire.d.dash.total': 'All jobs',
+  'hire.d.disputeHint':
+      'The money of this job stays held until support decides.',
+  'hire.g.cardHint':
+      'An image of this job’s results to share. The shop must agree first.',
+  'hire.i.learned': 'Adjusted with finished jobs',
+  'hire.i.onTime': '{done} of {of} jobs on time',
+  'hire.w.action.cancel': 'Cancel the job',
+  'hire.w.hires': 'Jobs',
+  'hire.w.noHires': 'No jobs yet.',
+  'hire.w.problem.above_direct_max':
+      'Too large for a job without protected payment.',
+  'hire.w.problem.seller_overdue': 'First pay the creators you owe.',
+  'hire.w.unprotectedOk': 'I understand this job is unprotected.',
+  'lp.copyLink': 'Copy product page link',
+  'lp.noCreators': 'No creator sells this yet. Invite a few who fit.',
+  'lp.open': 'Open product',
+  'ls.effect.checking': 'Checking what this changes for creators…',
+  'ls.effect.failed':
+      'We could not check what this changes for creators. You can still save: better terms apply at once, and lower ones give them the notice first.',
+  'ls.held': 'Your product is waiting for a quick check before it goes live.',
+  'ls.part.dates': 'the dates it is on sale',
+  'ls.published': 'Your product is live.',
+  'mkt.join.body':
+      'Creators promote your products; you pay commission only on delivered orders. Read and accept the marketplace terms to put products up.',
+  'money.payToMissing':
+      'The creator has not added a receive number yet. Ask them in the chat.',
+  'ms.dealNone': 'Not selling together yet',
+  'ms.dealOn': 'Sells your product',
+  'ms.safe':
+      'Keep the work and the payments inside ecomsbd. We can only help with what happens here.',
+  'mv.auto.NEW_LISTING': 'New product',
+  'mv.c.listing': 'Your product (optional)',
+  'mv.c.listingNone': 'No product',
+  'mv.h.knowBody':
+      'Send them your link. They are approved sooner and come straight to your products.',
+  'mv.h.listings': 'Your products',
+  'mv.h.noListings': 'No product yet. Post one and creators can apply.',
+  'mv.i.body': 'Pick the product you want {name} to sell.',
+  'mv.i.none': 'You need a live product to invite {name}.',
+  'mv.i.title': 'Which product?',
+  'mv.m.for': 'For your product',
+  'mv.msg.body': 'Pick the product you want to talk to {name} about.',
+  'mv.msg.none': 'You need a live product to message {name}.',
+  'mv.p.contact':
+      'Phone and email stay hidden until you work together. Chat works right away.',
+  'mv.p.freeStartBody':
+      'A commission starts from a product: you pay when a parcel is delivered.',
+  'mv.p.noRates':
+      'No packages yet. Invite them to a product, or send a message.',
+  'mv.sp.last': 'The last {n} weekly payments',
+  'mv.sp.onTime': 'payments on time',
+  'mv.x.inviteIs':
+      'Invite asks a creator to sell your product for commission; it does not book a package.',
+  'mv.x.post': 'Post a product',
+  'net.requestBody':
+      'Explore creators, open full profiles and save shortlists now. To invite, hire, message or put products up, ask support for network access.',
+  'notif.cat.MARKET': 'Work with creators',
+  'ov.goHires': 'Go to your work',
+  'ov.none': 'Pick a job or a product first',
+  'ov.noneHint':
+      'Overlays are made for one job or product: open it and press Make overlays.',
+  'plan.breakEven':
+      '{name} pays for itself when you pay creators {amount} a month.',
+  'plan.calcExample': 'An example: you paid no creator in the last 30 days.',
+  'plan.fee': '{rate} fee on what creators earn',
+  'plan.saveLine': 'On {name} the fee here would be {fee} (save {save}).',
+  'priv.shopHires': 'Briefs and jobs with creators',
+  'sf.empty.following':
+      'Follow creators from their cards to see their new posts here.',
+  'sf.empty.for_you':
+      'No matches yet. Post a product and fill in your shop page to get better matches.',
+  'sf.field.posts': '2 posts added to your products',
+  'trust.badge.how.PAYS_ON_TIME':
+      '{done} of {needed} payments made within {days} days',
+  'trust.badge.how.PAYS_ON_TIME.overdue': 'Withheld while a payment is late.',
+  'trust.deal.notYet':
+      'You can review when the work ends, or 14 days after the first payment.',
+  'trust.reviews.pendingEmpty':
+      'Nothing to review. A job opens for reviews when it is paid. A product opens when a creator stops selling it, or 14 days after the first payment.',
+  'trust.seller.subtitle':
+      'Creators review the work with you; badges come from how you pay, deliver and reply.',
+};
+
+const shopWordsBn = <String, String>{
+  'deal.inbox.protection':
+      'কাজ ও পেমেন্ট ecomsbd-তেই রাখুন: হোল্ড, বিরোধ নিষ্পত্তি ও যাচাই করা পরিসংখ্যান শুধু এখানেই কাজ করে।',
+  'deal.inbox.system.CONTRACT_STARTED':
+      'এখন একসাথে বিক্রি শুরু করতে পারেন। লিংক ও কোড তৈরি।',
+  'deal.offAir.SELLER':
+      'এই পণ্য এখন চালু নেই। আবার চালু না হওয়া পর্যন্ত এই ক্রিয়েটরের লিংকের নতুন ক্লিক গোনা হবে না।',
+  'deal.seller.contractsEmpty': 'এখনো কোনো ক্রিয়েটর বিক্রি শুরু করেননি।',
+  'deal.share.noFiles': 'এই পণ্যে এখনো ছবি নেই।',
+  'dispute.kind.CONTENT_BREACH': 'যা ঠিক হয়েছিল তার বাইরের কনটেন্ট',
+  'earn.state.STATEMENTED': 'পাওনার তালিকায়',
+  'empty.joiningBody':
+      'নেটওয়ার্কটি নতুন: প্রতিদিন ক্রিয়েটর যোগ দিচ্ছেন। যাঁদের সাথে আগে থেকে কাজ করেন তাঁদের ডাকুন; তাঁরা নিজের স্টুডিও আর আপনার পণ্য পাবেন।',
+  'fee.bonusTitle': 'ক্রিয়েটরদের সাথে কাজ করলে আরও পাবেন',
+  'fee.creatorsFreePayout':
+      'আপনি যা দেন তার ওপর ক্রিয়েটরের কোনো ফি নেই। ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} ফি কাটা হয়।',
+  'fee.later':
+      'এটা বদলালে {days} দিন আগে জানাব। তখন প্রতি মাসে {sms}টি এসএমএস আর {calls}টি কল ফ্রি থাকবে, ক্রিয়েটরদের সাথে কাজ করলে আরও পাবেন, আর এখানে প্যাক কেনা যাবে।',
+  'fee.onlyPayout':
+      'আমাদের ফি ক্রিয়েটরের আয়ের উপর {rate}, ভ্যাট সহ। ক্রিয়েটর ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} ফি কাটা হয়।',
+  'fee.saved': 'কোড রাখা হয়েছে। আপনার পরের পণ্য বা কাজে লাগবে।',
+  'fee.source.AD_BONUS': 'ক্রিয়েটরদের সাথে কাজের বোনাস',
+  'fee.upTo': '{name}: এখানে সর্বোচ্চ {amount} বাঁচবে।',
+  'hire.d.dash.hint': 'যাচাই করা ভিউ, প্রতিটি কাজের লিংকে ক্লিক, অর্ডার ও খরচ।',
+  'hire.d.dash.total': 'সব কাজ',
+  'hire.d.disputeHint': 'সাপোর্টের সিদ্ধান্ত পর্যন্ত এই কাজের টাকা আটকে থাকবে।',
+  'hire.g.cardHint':
+      'শেয়ার করার জন্য এই কাজের ফলাফলের ছবি। আগে দোকানের সম্মতি লাগবে।',
+  'hire.i.acceptInside':
+      'এই সীমার মধ্যের দামে {pct}% বার কাজ দেওয়া হয়েছে ({n}টি দাম)।',
+  'hire.i.learned': 'শেষ হওয়া কাজ দিয়ে ঠিক করা',
+  'hire.i.onTime': '{of}টি কাজের {done}টি সময়মতো',
+  'hire.i.teamEdit':
+      'যাঁকে চান না তাঁর টিক তুলে দিন, তারপর নিচের দাম থেকে একজন একজন করে কাজ দিন।',
+  'hire.w.action.cancel': 'কাজ বাতিল করুন',
+  'hire.w.action.hire': 'কাজ দিন',
+  'hire.w.bidState.ACCEPTED': 'কাজ পেয়েছেন',
+  'hire.w.campaignsHint':
+      'ব্রিফ দিন, দাম মিলিয়ে দেখুন, ক্রিয়েটরদের পেইড কাজ দিন।',
+  'hire.w.confirmHire': 'এখনই কাজ দিন',
+  'hire.w.draftTooEarly':
+      'পেইড কাজ দেওয়ার আগেই ড্রাফটের দিন শেষ হয়ে যাবে। {date}-এর পরের একটি তারিখ বেছে নিন।',
+  'hire.w.hires': 'কাজ',
+  'hire.w.noHires': 'এখনো কোনো কাজ নেই।',
+  'hire.w.notYet': 'পেইড কাজ এখনো দিতে পারবেন না, তাই পেইড কাজটি ড্রাফট থাকবে।',
+  'hire.w.problem.above_direct_max':
+      'সুরক্ষিত পেমেন্ট ছাড়া এত বড় অঙ্কের কাজ দেওয়া যায় না।',
+  'hire.w.problem.creator_level':
+      'এই ক্রিয়েটরকে শুধু সুরক্ষিত পেমেন্টে কাজ দেওয়া যায়।',
+  'hire.w.problem.seller_new':
+      'ecomsbd-এ ৩০ দিন হলে সুরক্ষা ছাড়া কাজ দেওয়া যায়।',
+  'hire.w.problem.seller_overdue': 'আগে ক্রিয়েটরদের বকেয়া টাকা দিন।',
+  'hire.w.unprotectedOk': 'আমি বুঝেছি এই কাজে সুরক্ষা নেই।',
+  'lp.copyLink': 'পণ্যের পেজের লিংক কপি করুন',
+  'lp.noCreators':
+      'এখনো কোনো ক্রিয়েটর এটি বিক্রি করছেন না। মানানসই কয়েকজনকে ডাকুন।',
+  'lp.open': 'পণ্য খুলুন',
+  'ls.effect.checking': 'ক্রিয়েটরদের জন্য কী বদলাবে, দেখা হচ্ছে…',
+  'ls.held': 'চালুর আগে আপনার পণ্য একটি ছোট যাচাইয়ের অপেক্ষায়।',
+  'ls.part.dates': 'বিক্রির মেয়াদ',
+  'ls.published': 'আপনার পণ্য চালু হয়েছে।',
+  'mkt.join.body':
+      'ক্রিয়েটররা আপনার পণ্য প্রচার করবেন; কমিশন দেবেন শুধু ডেলিভারি হওয়া অর্ডারে। পণ্য দিতে মার্কেটপ্লেসের শর্ত পড়ে মেনে নিন।',
+  'money.payToMissing':
+      'ক্রিয়েটর এখনো টাকা নেওয়ার নম্বর দেননি। চ্যাটে জিজ্ঞেস করুন।',
+  'ms.dealNone': 'এখনো একসাথে বিক্রি শুরু হয়নি',
+  'ms.dealOn': 'আপনার পণ্য বিক্রি করেন',
+  'ms.safe':
+      'কাজ ও টাকার কথা ecomsbd এর ভেতরেই রাখুন। বাইরের কিছুতে আমরা সাহায্য করতে পারি না।',
+  'mv.auto.NEW_LISTING': 'নতুন পণ্য',
+  'mv.c.listing': 'আপনার পণ্য (না দিলেও চলে)',
+  'mv.c.listingNone': 'পণ্য ছাড়া',
+  'mv.h.knowBody':
+      'লিংক পাঠান। তাঁরা আগে অনুমোদন পাবেন, সরাসরি আপনার পণ্যে আসবেন।',
+  'mv.h.listings': 'আপনার পণ্য',
+  'mv.h.noListings': 'এখনো পণ্য নেই। একটি দিলে ক্রিয়েটররা আবেদন করতে পারবেন।',
+  'mv.i.body': '{name} কোন পণ্য বিক্রি করবেন, বেছে নিন।',
+  'mv.i.none': '{name}কে ডাকতে আপনার একটি চালু পণ্য লাগবে।',
+  'mv.i.title': 'কোন পণ্য?',
+  'mv.m.for': 'আপনার পণ্য:',
+  'mv.msg.body': '{name}-এর সাথে কোন পণ্য নিয়ে কথা বলবেন, বেছে নিন।',
+  'mv.msg.none': '{name}কে মেসেজ দিতে আপনার একটি চালু পণ্য লাগবে।',
+  'mv.p.contact':
+      'একসাথে কাজ শুরু না হওয়া পর্যন্ত ফোন ও ইমেইল লুকানো থাকে। চ্যাট এখনই করা যায়।',
+  'mv.p.freeStartBody':
+      'কমিশনের কাজ পণ্য দিয়ে শুরু হয়: পার্সেল ডেলিভারি হলে টাকা দেবেন।',
+  'mv.p.hire': '{price} দিয়ে {name}কে কাজ দিন',
+  'mv.p.hireMost': '{name}কে কাজ দিন',
+  'mv.p.noRates': 'এখনো কোনো প্যাকেজ নেই। পণ্য বেচতে ডাকুন, বা মেসেজ দিন।',
+  'mv.sp.last': 'শেষ {n}টি সাপ্তাহিক পেমেন্ট',
+  'mv.sp.onTime': 'পেমেন্ট সময়মতো',
+  'mv.x.inviteIs':
+      'ইনভাইট মানে কমিশনে আপনার পণ্য বিক্রি করতে ডাকা; এতে কোনো প্যাকেজ বুক হয় না।',
+  'mv.x.post': 'পণ্য দিন',
+  'net.requestBody':
+      'এখনই ক্রিয়েটর খুঁজুন, পুরো প্রোফাইল দেখুন আর শর্টলিস্ট রাখুন। ইনভাইট করতে, কাজ দিতে, মেসেজ বা পণ্য দিতে সাপোর্টের কাছে নেটওয়ার্ক অ্যাক্সেস চান।',
+  'notif.cat.MARKET': 'ক্রিয়েটরদের সাথে কাজ',
+  'ov.goHires': 'কাজে যান',
+  'ov.none': 'আগে একটি কাজ বা পণ্য বাছুন',
+  'ov.noneHint':
+      'ওভারলে একটি কাজ বা পণ্যের জন্য বানানো হয়: সেটি খুলে ওভারলে বানান চাপুন।',
+  'plan.breakEven':
+      'মাসে ক্রিয়েটরদের {amount} দিলে {name} নিজের খরচ তুলে নেয়।',
+  'plan.calcExample': 'একটি উদাহরণ: গত ৩০ দিনে কোনো ক্রিয়েটরকে টাকা দেননি।',
+  'plan.fee': 'ক্রিয়েটরের আয়ের ওপর {rate} ফি',
+  'plan.saveLine': '{name}-এ এখানে ফি হতো {fee} ({save} সাশ্রয়)।',
+  'priv.shopHires': 'ক্রিয়েটরদের ব্রিফ ও কাজ',
+  'sf.empty.following':
+      'কার্ড থেকে ক্রিয়েটর ফলো করুন, তাঁদের নতুন পোস্ট এখানে আসবে।',
+  'sf.empty.for_you':
+      'এখনো মিল নেই। একটি পণ্য দিন ও দোকানের পেজ পূরণ করুন, আরও ভালো মিল পাবেন।',
+  'sf.field.posts': 'আপনার পণ্যে যোগ করা ২টি পোস্ট',
+  'trust.badge.how.PAYS_ON_TIME':
+      '{needed}টির মধ্যে {done}টি পেমেন্ট {days} দিনের মধ্যে',
+  'trust.badge.how.PAYS_ON_TIME.overdue':
+      'কোনো পেমেন্টে দেরি থাকলে এটি দেখানো হয় না।',
+  'trust.deal.notYet':
+      'কাজ শেষ হলে, বা প্রথম পেমেন্টের ১৪ দিন পর রিভিউ দেওয়া যায়।',
+  'trust.reviews.pendingEmpty':
+      'রিভিউ দেওয়ার কিছু নেই। কাজের টাকা মিটে গেলে রিভিউ দেওয়া যায়। পণ্যের বেলায় ক্রিয়েটর বিক্রি বন্ধ করলে, বা প্রথম পেমেন্টের ১৪ দিন পর।',
+  'trust.seller.subtitle':
+      'ক্রিয়েটররা আপনার সাথে কাজের রিভিউ দেন; পেমেন্ট, ডেলিভারি ও উত্তরের গতি থেকে ব্যাজ আসে।',
+};

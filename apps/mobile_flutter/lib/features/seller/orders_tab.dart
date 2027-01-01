@@ -382,7 +382,7 @@ class _What extends StatelessWidget {
     lead: SlPicture(name: order.product, url: order.photo, size: 54),
     title: order.product,
     sub: <String>[
-      context.digits(order.number),
+      order.number,
       _pieces(context, order),
     ].where((part) => part.isNotEmpty).join(', '),
     sum: context.taka(order.pricePaisa),
@@ -580,7 +580,7 @@ class _SendOrderScreenState extends ConsumerState<SendOrderScreen>
   Widget build(BuildContext context) => SellerPage(
     key: const ValueKey<String>('send-order'),
     title: context.mv('s.ord.send.title', <String, Object?>{
-      'n': context.digits(widget.order.number),
+      'n': widget.order.number,
     }),
     children: <Widget>[
       SlCard(children: <Widget>[_What(widget.order)]),
@@ -647,7 +647,7 @@ class _BroughtOrderScreenState extends ConsumerState<BroughtOrderScreen>
     final book = profile?.can('order.book') ?? false;
     return SellerPage(
       key: const ValueKey<String>('order-page'),
-      title: context.digits(order.number),
+      title: order.number,
       children: <Widget>[
         SlCard(
           children: <Widget>[
@@ -679,7 +679,7 @@ class _BroughtOrderScreenState extends ConsumerState<BroughtOrderScreen>
                 <String>[
                   if (order.courier != null && order.courier != 'manual')
                     order.courier!,
-                  if (order.tracking != null) context.digits(order.tracking),
+                  if (order.tracking != null) order.tracking!,
                 ].join(', '),
               ),
             ])

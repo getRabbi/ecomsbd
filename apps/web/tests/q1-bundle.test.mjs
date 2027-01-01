@@ -13,7 +13,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 const SCREEN_KEY = /['`](sh|ea|sp|st|dt|empty)\.[a-zA-Z$]/;
 // Key literals only (typed as StringKey, translated by the page that imports the register).
-const KEY_TABLES = new Set(['lib/network-screen-strings.ts', 'lib/seller-overview.ts']);
+const KEY_TABLES = new Set(['lib/seller-words.ts', 'lib/network-screen-strings.ts', 'lib/seller-overview.ts']);
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {

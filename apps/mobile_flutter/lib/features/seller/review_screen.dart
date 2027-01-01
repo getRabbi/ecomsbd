@@ -205,7 +205,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final said = '${work['draft_note'] ?? ''}'.trim();
     return SellerPage(
       key: const ValueKey<String>('review-draft'),
-      title: hire.title,
+      title: context.jobTitle(hire.title),
       foot: _asking
           ? null
           : Row(
@@ -234,7 +234,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               ],
             ),
       children: <Widget>[
-        _Film(work: work, title: hire.title),
+        _Film(work: work, title: context.jobTitle(hire.title)),
         Text(
           context.mv(sent == null ? 's.rev.sentNoDay' : 's.rev.sent', {
             'name': hire.counterpart,

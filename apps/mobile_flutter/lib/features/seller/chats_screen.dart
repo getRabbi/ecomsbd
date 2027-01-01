@@ -168,7 +168,7 @@ class _ChatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final who = thread.counterpart;
     final last = _last(context);
-    final about = thread.title(bangla: context.bangla);
+    final about = context.jobTitle(thread.title(bangla: context.bangla));
     final fresh = thread.unread > 0;
     return InkWell(
       key: ValueKey<String>('chat-${thread.id}'),
@@ -425,7 +425,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             SlLine(
               lead: const SlMark(Icons.play_arrow_rounded),
               title: context.mv('s.msg.draft', <String, Object?>{
-                'title': draft.title,
+                'title': context.jobTitle(draft.title),
               }),
               sub: switch (draft.when('review_due_at')) {
                 final DateTime at => context.mv(
@@ -629,7 +629,7 @@ class _WorkLine extends StatelessWidget {
     final rows = <Widget>[
       for (final job in work.jobs)
         SlLine(
-          title: job.title,
+          title: context.jobTitle(job.title),
           sub: jobNow(job, now).mine ? context.mv('s.job.yours') : null,
           onTap: () =>
               unawaited(openSeller<void>(context, HireScreen(hireId: job.id))),

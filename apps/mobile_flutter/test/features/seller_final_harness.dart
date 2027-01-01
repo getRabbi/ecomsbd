@@ -1,4 +1,5 @@
 import 'package:ecomsbd/core/photo.dart';
+import 'package:ecomsbd/l10n/app_strings.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -41,19 +42,24 @@ Future<FakeApiAdapter> pumpSeller(
   Map<String, String>? features,
   void Function(FakeApiAdapter api)? routes,
   List<Override> overrides = const <Override>[],
-}) => pumpV2(
-  tester,
-  screen,
-  locale: locale,
-  scale: scale,
-  size: size,
-  profile: profileJson(hire: jobs, permissions: may, features: features),
-  overrides: overrides,
-  routes: (api) {
-    serveSeller(api);
-    routes?.call(api);
-  },
-);
+}) {
+  // As the shell does for a shop.
+  readsAsShop = true;
+  addTearDown(() => readsAsShop = false);
+  return pumpV2(
+    tester,
+    screen,
+    locale: locale,
+    scale: scale,
+    size: size,
+    profile: profileJson(hire: jobs, permissions: may, features: features),
+    overrides: overrides,
+    routes: (api) {
+      serveSeller(api);
+      routes?.call(api);
+    },
+  );
+}
 
 /// The photo picker gives [photo]; nothing is redrawn.
 List<Override> photos(Uint8List photo) => <Override>[

@@ -3,6 +3,7 @@
  * in one read. The API sends facts; the words, the addresses and the order of the first
  * steps are here, as pure functions.
  */
+import { jobTitle } from './channel.ts';
 import type { ExploreCard } from './hire-explore';
 import type { ShopSetup } from './shop-setup';
 
@@ -125,7 +126,7 @@ const DAY = 86_400_000;
 export function needWords(need: SellerNeed, say: NeedSay, now = Date.now()): { title: string; detail: string; action: string; late: boolean } {
   const { t } = say;
   const one = need.count === 1 && Boolean(need.name);
-  const thing = (say.locale === 'bn' ? need.title_bn : null) ?? need.title_en ?? '';
+  const thing = jobTitle((say.locale === 'bn' ? need.title_bn : null) ?? need.title_en ?? '', say.locale);
   const sum = need.amount_paisa === null ? '' : say.money(need.amount_paisa);
   const vars = { name: need.name ?? '', n: need.count, sum, thing };
   const late = (need.days_late ?? 0) > 0;

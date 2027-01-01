@@ -87,7 +87,10 @@ class NeedSay {
     required this.day,
     required this.weekday,
     required this.time,
+    this.named = _asWritten,
   });
+
+  static String _asWritten(String title) => title;
 
   final Tr t;
   final bool bangla;
@@ -96,6 +99,9 @@ class NeedSay {
   final String Function(DateTime at) day;
   final String Function(DateTime at) weekday;
   final String Function(DateTime at) time;
+
+  /// The title of a job that has no name of its own.
+  final String Function(String title) named;
 }
 
 typedef NeedWords = ({String title, String detail, String action, bool late});
@@ -108,7 +114,9 @@ NeedWords needWords(SellerNeed need, NeedSay say, DateTime now) {
   final t = say.t;
   final kind = need.kind;
   final one = need.count == 1 && (need.name ?? '').isNotEmpty;
-  final thing = (say.bangla ? need.titleBn : null) ?? need.titleEn ?? '';
+  final thing = say.named(
+    (say.bangla ? need.titleBn : null) ?? need.titleEn ?? '',
+  );
   final vars = <String, Object?>{
     'name': need.name ?? '',
     'n': need.count,

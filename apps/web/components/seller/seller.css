@@ -806,6 +806,16 @@
   flex: 1;
   min-width: 0;
 }
+@media (max-width: 767px) {
+  /* `sf-narrow` shows a thing again as what its tag is; a search stays one line. */
+  .sl-search.sf-narrow.sf-narrow {
+    display: flex !important;
+  }
+  .sl-search .sf-btn {
+    flex: none;
+    min-height: 48px;
+  }
+}
 .sl-inline {
   display: flex;
   gap: 8px;
@@ -826,6 +836,10 @@
   gap: 10px;
   min-height: 40px;
   cursor: pointer;
+}
+.sl-check .sf-link {
+  flex: none;
+  white-space: nowrap;
 }
 .sl-check input,
 .sl-pack input {
@@ -1549,6 +1563,10 @@
   :is(.sl-compare .sl-table, .sl-stack) td::before {
     color: var(--studio-text-soft);
     content: attr(data-label);
+  }
+  .sl-table.sl-stack th {
+    justify-content: flex-start;
+    text-align: left;
   }
   /* A creator's page: the photo from edge to edge, then the name. */
   .sl-profile__main {
@@ -3408,6 +3426,7 @@ iframe.sl-film[data-tall] {
     grid-column: 3;
     font-size: 17px;
     font-weight: 800;
+    text-align: right;
   }
   .sl-ordertable tr > .sl-o-number {
     display: flex;
@@ -3519,8 +3538,16 @@ iframe.sl-film[data-tall] {
     padding: calc(8px + env(safe-area-inset-top)) 16px 8px 8px;
     background: #fff;
   }
-  .sl-chat__head .sf-panel__back {
-    display: inline-flex;
+  .sl-chat__head .sf-panel__back.sf-panel__back {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: inherit;
   }
   .sl-chat__head .sf-btn {
     min-height: 44px;

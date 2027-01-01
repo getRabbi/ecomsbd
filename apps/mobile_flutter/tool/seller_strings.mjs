@@ -32,6 +32,8 @@ registerHooks({
 
 const words = { en: {}, bn: {} };
 for (const file of fs.readdirSync(web).filter((name) => name.endsWith('.ts'))) {
+  // A shop's own words for shared keys are their own table, below.
+  if (file === 'seller-words.ts') continue;
   const text = fs.readFileSync(path.join(web, file), 'utf8');
   if (!/export const \w*(En|en)\b/.test(text) && file !== 'i18n.ts') continue;
   const module = await import(pathToFileURL(path.join(web, file)).href);
@@ -83,6 +85,11 @@ const dart = (text) => {
 };
 const table = (name, lang) => `const ${name} = <String, String>{\n${rows(lang).map(([key, text]) => `  '${key}': ${dart(text)},`).join('\n')}\n};\n`;
 fs.writeFileSync(target, `/// The shop's words on the phone: the web's own, key for key. Written by\n/// \`tool/seller_strings.mjs\`; change a sentence on the web and run it again.\nlibrary;\n\n${table('sellerFinalEn', 'en')}\n${table('sellerFinalBn', 'bn')}`);
+const shop = await import(pathToFileURL(path.join(web, 'seller-words.ts')).href);
+/** Only what this app says itself; the web has keys the phone does not. */
+const own = new Set([...have, ...used]);
+const shopTable = (name, all) => `const ${name} = <String, String>{\n${Object.entries(all).filter(([key]) => own.has(key)).map(([key, text]) => `  '${key}': ${dart(text)},`).join('\n')}\n};\n`;
+fs.appendFileSync(target, `\n/// What a shop reads where the Studio has its own word (D2): see \`seller-words.ts\` on the web.\n${shopTable('shopWordsEn', shop.sellerWordsEn)}\n${shopTable('shopWordsBn', shop.sellerWordsBn)}`);
 const empty = rows('bn').filter(([, text]) => !text).concat(rows('en').filter(([, text]) => !text));
 console.log(`${rows('en').length} keys written`);
 for (const [file, key] of missing) console.log(`not on either side: ${file} ${key}`);

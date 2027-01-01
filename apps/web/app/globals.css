@@ -4270,6 +4270,9 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.shell[data-persona='seller'] .phonebar__title {
+  font-size: 17px;
+}
 .phonebar__mark {
   display: grid;
   place-items: center;

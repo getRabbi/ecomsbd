@@ -1,6 +1,7 @@
 'use client';
 
 import '@/lib/seller-register';
+import '@/components/studio/studio.css';
 import './seller.css';
 import Link from 'next/link';
 import type { ReactNode, Ref } from 'react';

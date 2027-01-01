@@ -236,6 +236,7 @@ class _NeedsState extends State<_Needs> {
       day: context.shortDate,
       weekday: context.weekday,
       time: context.moment,
+      named: context.jobTitle,
     );
     final now = DateTime.now();
     return SlCard(

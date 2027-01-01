@@ -3,6 +3,7 @@
 import '@/lib/market-v2-register';
 import '@/lib/seller-register';
 import '@/components/market-v2/market-v2.css';
+import '@/components/studio/studio.css';
 import '../seller.css';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -151,7 +152,7 @@ function Numbers({ data, metric, onMetric }: { data: DailyReport; metric: Metric
 }
 
 function Chart({ data, days, metric }: { data: DailyReport; days: Period; metric: Metric }) {
-  const { t, money, count, dayMonth } = useSums();
+  const { t, money, count, day: dayShort, dayMonth } = useSums();
   const [view, setView] = useState<View>('total');
   const change = useMoved();
   const weekly = days === 90;
@@ -205,7 +206,7 @@ function Chart({ data, days, metric }: { data: DailyReport; days: Period; metric
               <span data-key="before">{t('s.an.before')}</span>
             </p>
           ) : null}
-          <SellerChart points={pointsOf(data, metric, view, { name, short: dayMonth })} view={view === 'bars' ? 'bars' : 'line'} unit={metric === 'orders' ? 'count' : 'money'} label={title} beforeLabel={t('s.an.before')} height={260} testId="analytics-figure" />
+          <SellerChart points={pointsOf(data, metric, view, { name, short: dayShort })} view={view === 'bars' ? 'bars' : 'line'} unit={metric === 'orders' ? 'count' : 'money'} label={title} beforeLabel={t('s.an.before')} height={260} testId="analytics-figure" />
         </>
       )}
     </Panel>
@@ -550,7 +551,7 @@ function More({ data }: { data: DailyReport }) {
 
 /** One creator: orders per day with their posts marked, and where to go from here. */
 function CreatorPanelView({ id, row, days, back, onClose }: { id: string; row: CreatorRow | null; days: Period; back: string; onClose: () => void }) {
-  const { t, money, num, dayMonth, count } = useSums();
+  const { t, money, num, day: dayShort, dayMonth, count } = useSums();
   const { rate } = useRates();
   const panel = useApi<CreatorPanel>(`/market/seller/analytics/creators/${encodeURIComponent(id)}`, { days });
   const data = panel.data;
@@ -595,7 +596,7 @@ function CreatorPanelView({ id, row, days, back, onClose }: { id: string; row: C
               </div>
             </dl>
             <h3>{t('s.an.perDay')}</h3>
-            <SellerChart points={data.daily.map((day) => ({ key: day.day, name: day.posted ? `${dayMonth(day.day)}, ${t('s.an.posted')}` : dayMonth(day.day), short: dayMonth(day.day), value: day.orders }))} view="bars" unit="count" label={t('s.an.perDay')} testId="creator-chart" />
+            <SellerChart points={data.daily.map((day) => ({ key: day.day, name: day.posted ? `${dayMonth(day.day)}, ${t('s.an.posted')}` : dayMonth(day.day), short: dayShort(day.day), value: day.orders }))} view="bars" unit="count" label={t('s.an.perDay')} testId="creator-chart" />
             <p className="sf-soft">{posts.length ? t('s.an.posts', { days: posts.map((day) => dayMonth(day.day)).join(', ') }) : t('s.an.noPosts')}</p>
             {data.story ? <p>{t('s.an.story', { app: t(`an.pf.${data.story.params.platform}` as 'an.pf.OTHER'), day: dayMonth(data.story.params.date), n: data.story.params.orders, days: data.story.params.days })}</p> : null}
             {data.districts.length ? <p>{t('s.an.theirBuyers', { places: data.districts.map((one) => one.key).join(', ') })}</p> : null}

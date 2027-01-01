@@ -509,7 +509,7 @@ void main() {
         ],
       );
       if (live.isEmpty) {
-        expect(find.text(marketV2En['mv.x.post']!), findsOneWidget);
+        expect(find.text(shopWordsEn['mv.x.post']!), findsWidgets);
       }
       await leave(tester);
     });

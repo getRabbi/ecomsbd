@@ -264,6 +264,7 @@ class MainShellState extends ConsumerState<MainShell> {
     // workspace this is.
     if (profile == null) return const SplashScreen();
     final shop = profile.activeTenant?.kind != WorkspaceKind.creator;
+    readsAsShop = shop;
     final tabs = shellTabsFor(profile, area: shop ? _area : ShellArea.network);
     // A workspace switch can take the current tab away: land on the first.
     if (!tabs.contains(_current)) {

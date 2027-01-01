@@ -7,6 +7,7 @@ import { SidePanel } from '@/components/studio/SidePanel';
 import { Holding, Nothing, Pill, useSums, useTitle } from '@/components/studio/parts';
 import { ErrorState } from '@/components/ui';
 import { api, upload } from '@/lib/api';
+import { jobTitle } from '@/lib/channel';
 import { paidLine, type PayMethod, type StatementDetail } from '@/lib/market-money';
 import { firstName } from '@/lib/market-v2';
 import { errorMessage } from '@/lib/orders';
@@ -23,8 +24,8 @@ export const chatWith = (row: Pick<PayRow, 'creator'>) => (row.creator.handle ? 
 
 /** For what: delivered orders of a week, or a part of a job. */
 export function usePayWhat() {
-  const { t } = useSums();
-  return (row: PayRow) => (row.kind === 'WEEK' ? t('s.pay.orders', { n: row.orders }) : t(row.part === 'ADVANCE' || row.part === 'FINAL' ? `s.pay.job.${row.part}` : 's.pay.job.other', { title: row.title ?? '' }));
+  const { t, locale } = useSums();
+  return (row: PayRow) => (row.kind === 'WEEK' ? t('s.pay.orders', { n: row.orders }) : t(row.part === 'ADVANCE' || row.part === 'FINAL' ? `s.pay.job.${row.part}` : 's.pay.job.other', { title: jobTitle(row.title ?? '', locale) }));
 }
 
 export function usePaySay() {
