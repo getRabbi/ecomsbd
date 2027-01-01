@@ -1,11 +1,16 @@
 """Snapshot thinning (V6 spec §1.4, §6.5 ``metrics_retention``, WP-H3.3).
 
-Public YouTube snapshots expire after 29 days to leave one nightly run of margin.
-For other sources: every reading of the last 30 days stays; older ones keep the last reading
+Per post: every reading of the last 30 days stays; older ones keep the last reading
 of each week until the settle day + 90 days; after that only what settlement used
 stays: the settle-day and recheck readings and, around each of those two days, the
 last reading before and the first after it. Deleting old readings is the one change
-these append-only rows allow. The expiry scan uses batches of 500 IDs.
+these append-only rows allow. Bounded per run; running it twice removes nothing more.
+
+Public YouTube readings go altogether after 29 days (YouTube's developer policies, III.E.4:
+30 days; one night of margin), but only once nothing can still be paid on them: the hire is
+over, or settled with its recheck decided. Until then they are thinned like the others and
+counted as ``youtube_held``. What was paid, and the views it was paid on, stay in
+``hire_settlements``. ``youtube_snapshot_expiry_dry_run`` (the default) only counts.
 """
 
 from __future__ import annotations
@@ -18,15 +23,29 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
 from app.core.config import Settings
-from app.hires.models import Hire, HireDeliverable
+from app.core.logging import get_logger
+from app.hires.models import Hire, HireDeliverable, HireSettlement, HireState
 from app.metrics.models import MetricSnapshot, ReadingPurpose
 from app.metrics.schedule import schedule_for
 
-__all__ = ["DENSE_DAYS", "KEEP_AFTER_SETTLE_DAYS", "keep_ids", "run_retention"]
+__all__ = [
+    "DENSE_DAYS",
+    "KEEP_AFTER_SETTLE_DAYS",
+    "YOUTUBE_DAYS",
+    "expire_youtube",
+    "keep_ids",
+    "run_retention",
+]
+
+log = get_logger(__name__)
 
 DENSE_DAYS = 30
+YOUTUBE_DAYS = 29
 KEEP_AFTER_SETTLE_DAYS = 90
 _DELIVERABLES = 500
+#: Rows per delete, and deletes per run: what is left goes the next night.
+_EXPIRY_ROWS, _EXPIRY_BATCHES = 500, 100
+_OVER = (HireState.RESOLVED, HireState.CANCELLED, HireState.DECLINED, HireState.EXPIRED)
 _PROTECTED = (ReadingPurpose.SETTLE, ReadingPurpose.RECHECK)
 
 
@@ -60,6 +79,52 @@ def keep_ids(
     return keep | set(weeks.values())
 
 
+async def expire_youtube(db: AsyncSession, now: datetime, *, dry_run: bool) -> dict[str, int]:
+    """Public YouTube readings past their days: ``youtube_due`` may go (and went, unless
+    ``dry_run``), ``youtube_held`` wait for a settlement, a recheck or a dispute."""
+    old = (
+        MetricSnapshot.platform == "youtube",
+        MetricSnapshot.source_level == "L1",
+        MetricSnapshot.read_at <= now - timedelta(days=YOUTUBE_DAYS),
+    )
+    decided = sa.or_(
+        Hire.state.in_(_OVER),
+        sa.and_(
+            Hire.state == HireState.SETTLED,
+            sa.exists().where(
+                HireSettlement.hire_id == Hire.id,
+                HireSettlement.recheck_state.is_not(None),
+                HireSettlement.recheck_state != "HELD_FOR_DISPUTE",
+            ),
+        ),
+    )
+    count = sa.select(sa.func.count(MetricSnapshot.id)).join(
+        Hire, Hire.id == MetricSnapshot.hire_id
+    )
+    held = int(await db.scalar(count.where(*old, ~decided)) or 0)
+    if held:
+        log.warning("youtube readings wait for a hire's money", extra={"readings": held})
+    if dry_run:
+        return {
+            "youtube_due": int(await db.scalar(count.where(*old, decided)) or 0),
+            "youtube_held": held,
+        }
+    due = (
+        sa.select(MetricSnapshot.id)
+        .join(Hire, Hire.id == MetricSnapshot.hire_id)
+        .where(*old, decided)
+        .limit(_EXPIRY_ROWS)
+    )
+    gone = 0
+    for _ in range(_EXPIRY_BATCHES):
+        ids = list(await db.scalars(due))
+        if not ids:
+            break
+        await db.execute(sa.delete(MetricSnapshot).where(MetricSnapshot.id.in_(ids)))
+        gone += len(ids)
+    return {"youtube_due": gone, "youtube_held": held}
+
+
 async def run_retention(
     db: AsyncSession, settings: Settings, now: datetime | None = None
 ) -> dict[str, int]:
@@ -67,20 +132,11 @@ async def run_retention(
     now = now or utc_now()
     cutoff = now - timedelta(days=DENSE_DAYS)
     counts = {"posts": 0, "deleted": 0}
-    # Expire API observations independently of the hire and its payment ledger.
-    # Do not let the ordinary thinning candidate limit starve old YouTube rows.
-    expired = (
-        sa.select(MetricSnapshot.id)
-        .where(
-            MetricSnapshot.platform == "youtube",
-            MetricSnapshot.source_level == "L1",
-            MetricSnapshot.read_at <= now - timedelta(days=29),
-        )
-        .limit(500)
-    )
-    while ids := list(await db.scalars(expired)):
-        await db.execute(sa.delete(MetricSnapshot).where(MetricSnapshot.id.in_(ids)))
-        counts["deleted"] += len(ids)
+    dry_run = settings.youtube_snapshot_expiry_dry_run
+    youtube = await expire_youtube(db, now, dry_run=dry_run)
+    counts |= youtube
+    if not dry_run:
+        counts["deleted"] += youtube["youtube_due"]
     # Only posts with a reading older than the dense window can lose anything.
     candidates = (
         await db.execute(
