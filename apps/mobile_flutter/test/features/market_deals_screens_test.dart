@@ -368,8 +368,9 @@ void main() {
                   'terms': <String, dynamic>{
                     'basis': 'PERCENT',
                     'rate_bps': 1500,
+                    'customer_discount_bps': 1000,
                   },
-                  'per_delivered_paisa': 15000,
+                  'per_delivered_paisa': 13500,
                 },
               ],
             });
@@ -404,8 +405,14 @@ void main() {
         // is not silent.
         final invite = find.textContaining('15% · ');
         expect(invite, findsOneWidget);
-        expect(tester.widget<Text>(invite).data, contains('৳150'));
+        expect(tester.widget<Text>(invite).data, contains('৳135'));
         final strings = locale == AppLocale.bn ? dealBn : dealEn;
+        expect(
+          find.text(
+            strings['deal.inbox.with.discount']!.replaceAll('{rate}', '10'),
+          ),
+          findsOneWidget,
+        );
         await tester.tap(find.text(strings['deal.invite.accept']!));
         await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
         expect(
@@ -617,6 +624,15 @@ void main() {
                     'offer_terms': <String, dynamic>{
                       'basis': 'PERCENT',
                       'rate_bps': 1500,
+                      'tiers': <Map<String, dynamic>>[
+                        <String, dynamic>{
+                          'min_delivered_in_month': 20,
+                          'rate_bps': 1775,
+                        },
+                      ],
+                      'customer_discount_bps': 550,
+                      'cap_paisa_per_order': 20050,
+                      'new_customer_bonus_paisa': 0,
                     },
                     'offer_state': 'OPEN',
                   },
@@ -634,6 +650,18 @@ void main() {
         expect(
           find.textContaining(
             locale == AppLocale.bn ? 'ডিল শুরু' : 'Numbers can be shared',
+          ),
+          findsOneWidget,
+        );
+        // What stays of the deal is on the card, before anyone accepts.
+        expect(
+          find.text(
+            locale == AppLocale.bn
+                ? 'মাসে 20টি ডেলিভারির পর 17.75% · কোডে ক্রেতার ছাড় 5.5% · '
+                      'অর্ডারপ্রতি সর্বোচ্চ ৳200.5'
+                : '17.75% after 20 delivered in a month · '
+                      'buyers get 5.5% off with the code · '
+                      'at most ৳200.5 an order',
           ),
           findsOneWidget,
         );

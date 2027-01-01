@@ -169,5 +169,5 @@ test("a shop's own words stand in for sentences that exist, with the same places
   for (const key of Object.keys(sellerWordsEn)) assert.ok(key in sellerWordsBn || !NOT_BN.test(words.bn.get(key) ?? ''), key);
   // The Studio keeps its own: only the shell of a shop turns them on.
   assert.match(src('components/shell.tsx'), /<ShopWords on=\{persona === 'seller'\}>/);
-  assert.equal([...src('lib/session.tsx').matchAll(/translate\([^)]*true\)/g)].length, 1);
+  assert.equal([...src('lib/shop-words.tsx').matchAll(/translate\([^)]*true\)/g)].length, 1);
 });

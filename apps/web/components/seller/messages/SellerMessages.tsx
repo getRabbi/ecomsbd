@@ -17,7 +17,7 @@ import { ErrorState } from '@/components/ui';
 import { api, upload } from '@/lib/api';
 import { jobTitle } from '@/lib/channel';
 import type { StringKey } from '@/lib/i18n';
-import { lastLine, percentOffer, percentProblem, rateLabel, SYSTEM_MESSAGES, type MessagesPage, type MessageView, type ThreadView } from '@/lib/market-deals';
+import { lastLine, offerExtras, percentOffer, percentProblem, rateLabel, SYSTEM_MESSAGES, type MessagesPage, type MessageView, type ThreadView } from '@/lib/market-deals';
 import { firstName } from '@/lib/market-v2';
 import { errorMessage } from '@/lib/orders';
 import { findChats, openChat, QUICK, quickFor } from '@/lib/seller-chat';
@@ -361,6 +361,7 @@ function Chat({ id, onBack, onChanged }: { id: string; onBack: () => void; onCha
                     {t('s.msg.offerGo')}
                   </button>
                 </div>
+                <small className="sf-soft">{t('deal.inbox.offerHint')}</small>
                 {rateWrong ? (
                   <p className="sf-bad" role="alert" id="offer-rate-problem">
                     {rateWrong}
@@ -431,10 +432,12 @@ function Message({ message, busy, onAct, onCounter, canCounter }: { message: Mes
   }
   const known = message.kind === 'SYSTEM' && (SYSTEM_MESSAGES as readonly string[]).includes(message.body ?? '');
   const text = known ? t(`deal.inbox.system.${message.body}` as StringKey) : message.kind === 'OFFER' ? t('deal.inbox.offerLabel', { rate: rateLabel(message.offer_terms, locale) }) : message.body;
+  const extras = message.kind === 'OFFER' ? offerExtras(message.offer_terms, t, locale) : [];
   const act = (what: 'accept' | 'decline') => void onAct(() => api.post(`/market/messages/${message.id}/offer/${what}`));
   return (
     <li data-side={side}>
       {text ? <p>{text}</p> : null}
+      {extras.length ? <small>{extras.join(' · ')}</small> : null}
       {message.attachment_urls.map((url) => (
         <a key={url} href={url} target="_blank" rel="noreferrer noopener" aria-label={t('s.msg.picture')}>
           {/* eslint-disable-next-line @next/next/no-img-element -- signed links to what the two sent each other */}

@@ -385,6 +385,9 @@ async def test_seller_samples_label_invites(client: AsyncClient) -> None:
     from app.discovery.models import DiscoverySample
     from app.discovery.seller_feed import seller_samples
 
+    # Invites other tests answered in the same database get their samples first.
+    async with system_session("test: earlier seller samples") as db:
+        await seller_samples(db, utc_now())
     shop = await _seller(client)
     listing = await _deal(client, shop)
     creator = await _ready(client)

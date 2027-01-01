@@ -14,7 +14,7 @@ import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/u
 import { api, ApiError } from '@/lib/api';
 import { dwellBucket, eventId, feedPositionFrom, type DiscoveryPage } from '@/lib/discovery';
 import { DISTRICTS } from '@/lib/market';
-import { offAir, rateLabel, type ContractView, type Standing } from '@/lib/market-deals';
+import { offAir, offerExtras, rateLabel, type ContractView, type Standing } from '@/lib/market-deals';
 import type { Terms } from '@/lib/market';
 import type { StringKey } from '@/lib/i18n';
 import { buyerPricePaisa, earnFromTerms, followersLabel, toBnDigits } from '@/lib/listings';
@@ -292,6 +292,7 @@ function Deal({ slug }: { slug: string }) {
 
               {!current && s?.invite && id ? (
                 <Card title={t('deal.invite.title')} hint={s.invite.terms ? rateLabel(s.invite.terms, locale) : undefined}>
+                  {offerExtras(s.invite.terms, t, locale).length ? <p className="card__hint">{offerExtras(s.invite.terms, t, locale).join(' · ')}</p> : null}
                   {s.invite.note ? <p>{s.invite.note}</p> : null}
                   {s.invite.deal_full ? <p className="notice" data-testid="invite-full">{t('deal.invite.full')}</p> : null}
                   <div className="toolbar">

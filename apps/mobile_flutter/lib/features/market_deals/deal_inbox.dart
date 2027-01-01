@@ -350,6 +350,8 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
                       onChanged: (_) => setState(() => _rateAsked = false),
                       decoration: InputDecoration(
                         labelText: context.tr('deal.inbox.offer'),
+                        helperText: context.tr('deal.inbox.offerHint'),
+                        helperMaxLines: 3,
                         isDense: true,
                         errorMaxLines: 3,
                         errorText: _rateWrong(data.offerBounds)
@@ -438,6 +440,9 @@ class _Bubble extends StatelessWidget {
     } else {
       text = message.body ?? '';
     }
+    final extras = message.kind == 'OFFER'
+        ? offerExtras(message.offerTerms, context.tr)
+        : const <String>[];
     final align = message.kind == 'SYSTEM'
         ? Alignment.center
         : (message.mine ? Alignment.centerRight : Alignment.centerLeft);
@@ -457,6 +462,11 @@ class _Bubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(text, style: EcomsbdType.body),
+            if (extras.isNotEmpty)
+              Text(
+                extras.join(' · '),
+                style: EcomsbdType.caption.copyWith(color: EcomsbdColors.muted),
+              ),
             if (message.kind == 'OFFER' &&
                 message.offerState != null &&
                 message.offerState != 'OPEN')

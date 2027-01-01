@@ -15,7 +15,7 @@ import { api } from '@/lib/api';
 import { formatName, platformName, termsLine } from '@/lib/channel';
 import { featureOpen } from '@/lib/features';
 import { OPEN_BIDS, type BidView, type HireView } from '@/lib/hire-work';
-import type { ApplicationView, ContractView, InviteView, SampleView } from '@/lib/market-deals';
+import { offerExtras, type ApplicationView, type ContractView, type InviteView, type SampleView } from '@/lib/market-deals';
 import { useShop } from '@/lib/shop';
 import { dueDay, payHint, sortHires, WORK_STEPS, workAt, workNow, workTab, WORK_TABS, type WorkHire, type WorkTab } from '@/lib/studio-work';
 import { useReviewDeals } from '@/lib/use-review-deals';
@@ -324,7 +324,7 @@ function Offers({ hires, invites, bids, few, onChanged }: { hires: WorkHire[]; i
           href={invite.listing.slug && invite.listing.status === 'ACTIVE' ? `/studio/deals/${encodeURIComponent(invite.listing.slug)}` : null}
           picture={invite.listing.image_urls?.[0]}
           name={name}
-          about={[invite.counterpart.name, invite.note].filter(Boolean).join(': ')}
+          about={[[invite.counterpart.name, invite.note].filter(Boolean).join(': '), ...offerExtras(invite.terms, t, locale)].join(' · ')}
           note={invite.deal_full ? t('wk.full') : t('wk.until', { date: due(invite.expires_at, now) })}
           pay={invite.per_delivered_paisa ? t('wk.perOrder', { amount: money(invite.per_delivered_paisa) }) : ''}
           decline={() => api.post(`/market/invites/${invite.id}/decline`)}

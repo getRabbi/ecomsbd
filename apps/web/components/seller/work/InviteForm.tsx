@@ -95,6 +95,7 @@ export function InviteForm({ onSent }: { onSent: () => void }) {
                   aria-describedby={rateWrong ? 'invite-rate-problem' : undefined}
                   onChange={(event) => setInvite({ ...invite, rate: event.target.value })}
                 />
+                <small className="sf-soft">{t('deal.inbox.offerHint')}</small>
               </label>
               <label className="sf-field">
                 <span>{t('s.inv.note')}</span>

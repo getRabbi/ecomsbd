@@ -801,6 +801,7 @@ async def decline_application(
 class InvitePayload(BaseModel):
     listing_id: uuid.UUID
     handle: str = Field(min_length=3, max_length=30)
+    #: A private commission; as in an offer, only that is taken from it.
     terms: dict[str, Any] | None = None
     note: str | None = Field(default=None, max_length=500)
 
@@ -1622,6 +1623,8 @@ async def send_attachment(
 
 
 class OfferPayload(BaseModel):
+    #: ``TermsV1``. Only the commission (``basis`` and its rate or amount) is taken from
+    #: it; the answer's ``offer_terms`` is the whole deal, on the listing's other terms.
     terms: dict[str, Any]
 
 

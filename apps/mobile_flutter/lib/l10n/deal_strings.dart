@@ -76,6 +76,12 @@ const dealEn = <String, String>{
   'deal.percentWrong':
       'Write a percent from {min} to {max}, with at most two decimals.',
   'deal.inbox.offerLabel': 'Offer: {rate} per delivered order',
+  'deal.inbox.offerHint':
+      'Only the commission changes. The other terms stay as on the deal.',
+  'deal.inbox.with.tier': '{rate}% after {n} delivered in a month',
+  'deal.inbox.with.discount': 'buyers get {rate}% off with the code',
+  'deal.inbox.with.cap': 'at most {amount} an order',
+  'deal.inbox.with.bonus': '{amount} more for a new customer',
   'deal.inbox.accept': 'Accept',
   'deal.inbox.decline': 'Decline',
   'deal.inbox.counter': 'Counter',
@@ -242,6 +248,12 @@ const dealBn = <String, String>{
   'deal.percentWrong':
       '{min} থেকে {max} শতাংশের মধ্যে লিখুন, দশমিকের পরে সর্বোচ্চ দুই ঘর।',
   'deal.inbox.offerLabel': 'অফার: প্রতি ডেলিভারি হওয়া অর্ডারে {rate}',
+  'deal.inbox.offerHint':
+      'শুধু কমিশন বদলায়। বাকি শর্ত ডিলে যেমন আছে তেমনই থাকে।',
+  'deal.inbox.with.tier': 'মাসে {n}টি ডেলিভারির পর {rate}%',
+  'deal.inbox.with.discount': 'কোডে ক্রেতার ছাড় {rate}%',
+  'deal.inbox.with.cap': 'অর্ডারপ্রতি সর্বোচ্চ {amount}',
+  'deal.inbox.with.bonus': 'নতুন ক্রেতা হলে আরও {amount}',
   'deal.inbox.accept': 'গ্রহণ',
   'deal.inbox.decline': 'না',
   'deal.inbox.counter': 'পাল্টা অফার',
