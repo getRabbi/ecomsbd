@@ -4323,6 +4323,12 @@ iframe.sl-film[data-tall] {
   color: var(--studio-ink);
   font-weight: 600;
 }
+.sl-way {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
 .sl-tools small {
   display: block;
   color: var(--studio-text-soft);

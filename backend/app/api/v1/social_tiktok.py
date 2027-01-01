@@ -77,9 +77,42 @@ async def _channels(db: DbSession, tenant_id: uuid.UUID) -> dict[uuid.UUID | Non
     return {c.connection_id: c for c in rows.all()}
 
 
+async def _videos(db: DbSession, tenant_id: uuid.UUID) -> dict[uuid.UUID | None, dict[str, Any]]:
+    """Per account, its videos here and when the newest of their numbers was read. That is
+    another time than the profile's ``read_at``: videos are read more often."""
+    rows = await db.execute(
+        sa.select(
+            PortfolioItem.channel_row_id,
+            sa.func.count(),
+            sa.func.max(PortfolioItem.stats_read_at),
+        )
+        .where(PortfolioItem.tenant_id == tenant_id, PortfolioItem.platform == tiktok.PLATFORM)
+        .group_by(PortfolioItem.channel_row_id)
+    )
+    return {channel: {"count": n, "read_at": at} for channel, n, at in rows.tuples().all()}
+
+
+async def _states(db: DbSession, rows: list[SocialConnection]) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    channels = await _channels(db, rows[0].tenant_id)
+    videos = await _videos(db, rows[0].tenant_id)
+    out = []
+    for row in rows:
+        channel = channels.get(row.id)
+        mine = videos.get(channel.id) if channel is not None else None
+        out.append(
+            {
+                **tiktok.connection_state(row),
+                "profile": _profile(channel),
+                "videos": mine or {"count": 0, "read_at": None},
+            }
+        )
+    return out
+
+
 async def _account(db: DbSession, row: SocialConnection) -> dict[str, Any]:
-    channel = (await _channels(db, row.tenant_id)).get(row.id)
-    return {**tiktok.connection_state(row), "profile": _profile(channel)}
+    return (await _states(db, [row]))[0]
 
 
 async def _mine(db: DbSession, settings: SettingsDep, connection_id: uuid.UUID) -> SocialConnection:
@@ -96,15 +129,12 @@ async def overview(principal: Viewer, db: DbSession, settings: SettingsDep) -> d
     rows = [
         r for r in await ConnectionService(db, settings).live() if r.platform == tiktok.PLATFORM
     ]
-    channels = await _channels(db, tenant_id) if rows else {}
     return {
         "available": environment is not None,
         "reason": why,
         "sandbox": environment == ConnectionEnvironment.SANDBOX,
         "scopes": list(oauth.TIKTOK_SCOPES),
-        "accounts": [
-            {**tiktok.connection_state(r), "profile": _profile(channels.get(r.id))} for r in rows
-        ],
+        "accounts": await _states(db, rows),
     }
 
 

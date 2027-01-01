@@ -169,7 +169,9 @@ async def test_a_creator_waits_for_support_and_then_is_public(
     # Four answers that used to look like one: each says what is missing for itself.
     asked = (await client.get("/v1/network/access", headers=auth_header(creator))).json()
     assert asked["visibility"]["shown"] is False
-    assert {"photo", "channel", "blue_tick"} <= set(asked["visibility"]["missing"])
+    # The channel is there already, so it is not asked for.
+    assert {"photo", "blue_tick"} <= set(asked["visibility"]["missing"])
+    assert "channel" not in asked["visibility"]["missing"]
     assert asked["matching"]["total"] == 6 and "posts" in asked["matching"]["missing"]
     await _finish_checklist(creator["tenant_id"])
     sent = await client.post("/v1/network/verification/submit", headers=headers)

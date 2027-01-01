@@ -260,7 +260,11 @@ async def test_what_was_sold_is_what_is_delivered_after_a_price_change(
 
 @pytest.mark.usefixtures("market_on")
 async def test_a_fee_invoice_is_settled_with_one_notice(
-    client: AsyncClient, unique_phone: str, eps_server: Eps, clock: Clock
+    client: AsyncClient,
+    unique_phone: str,
+    other_phones: tuple[str, str],
+    eps_server: Eps,
+    clock: Clock,
 ) -> None:
     shop = await web_shop(client, unique_phone)
     invoice_id = await an_invoice(shop)
@@ -270,7 +274,7 @@ async def test_a_fee_invoice_is_settled_with_one_notice(
     assert listed["manual"] == {"available": False}
     invoice = {"pack_code": None, "invoice_id": str(invoice_id), "expected_total_paisa": 12_345}
 
-    stranger = await web_shop(client, "01713" + unique_phone[-6:])
+    stranger = await web_shop(client, other_phones[0])
     foreign = await client.post(START, json=order(**invoice), headers=web(stranger))
     assert foreign.status_code == 404
 
@@ -664,7 +668,11 @@ async def test_a_discount_is_kept_aside_settled_and_given_back(
 
 
 async def test_a_late_payment_takes_its_discount_again_or_says_that_it_could_not(
-    client: AsyncClient, unique_phone: str, eps_server: Eps, clock: Clock
+    client: AsyncClient,
+    unique_phone: str,
+    other_phones: tuple[str, str],
+    eps_server: Eps,
+    clock: Clock,
 ) -> None:
     shop = await web_shop(client, unique_phone)
     promotion = await a_pack_code(shop, budget=OFF)
@@ -680,7 +688,7 @@ async def test_a_late_payment_takes_its_discount_again_or_says_that_it_could_not
     assert await used(promotion) == OFF and (await redemption(late)).state == "CONSUMED"
 
     # Another shop's late payment, whose budget somebody else has used meanwhile.
-    other = await web_shop(client, "01714" + unique_phone[-6:])
+    other = await web_shop(client, other_phones[0])
     second = await a_pack_code(other, budget=OFF)
     gone = await begun(client, other, expected_total_paisa=PRICE - OFF)
     clock.forward(hours=49)
@@ -821,6 +829,7 @@ async def test_the_other_environments_payments_are_left_alone(
 async def test_an_online_payment_links_no_shops_and_hides_no_link(
     client: AsyncClient,
     unique_phone: str,
+    other_phones: tuple[str, str],
     eps_server: Eps,
     clock: Clock,
     monkeypatch: pytest.MonkeyPatch,
@@ -834,7 +843,7 @@ async def test_an_online_payment_links_no_shops_and_hides_no_link(
 
     monkeypatch.setattr(get_settings(), "promo_phone_pepper", SecretStr("q" * 40))
     one = await web_shop(client, unique_phone)
-    two = await web_shop(client, "01715" + unique_phone[-6:])
+    two = await web_shop(client, other_phones[0])
     for shop in (one, two):
         number = await begun(client, shop)
         eps_server.pays(number, PRICE)

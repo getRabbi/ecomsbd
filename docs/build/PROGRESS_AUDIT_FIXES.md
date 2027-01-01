@@ -37,6 +37,16 @@ Tests added: `backend/tests/test_pack_use.py`, `test_paste_payments.py`, and cas
 | 8 Blue tick and being found | A creator with the tick but without a photo or channel is told so on Home, Profile, Settings, Messages and Work, with the link | web `Standing.tsx` (`NotShown`), `GetVerified.tsx`, `SetupLine.tsx` |
 | 9 Empty pages | Brands, Work (finished, invites), Messages, Reviews and Saved say when something comes and where to go | web, the same pages |
 
+## Phase 4 (2 January 2027): done in code
+
+| Item | What it does now | Main files |
+| --- | --- | --- |
+| 1 One TikTok card per account | The two cards showed two different times: when the account was read, and when a video was. Now an account stands once on Channels, with its choosing, refresh, permissions and disconnect. "The account" and "Your chosen videos" each have their own time (`GET /v1/social/tiktok` sends `videos: {count, read_at}`), and a line says that the numbers are read on a schedule. Settlement snapshots were not touched | `backend/app/api/v1/social_tiktok.py`, web `TikTokCard.tsx`, `ConnectAccounts.tsx`, `studio/channels/page.tsx` |
+| 1b What the shop sees | Of a hire's TikTok post: the link, and when we last saw that it is up (`checked_at`). TikTok's own numbers stay hidden from shops (`shop_sees_numbers: false`) until TikTok agrees. Other platforms: views, likes, and when they were read | `backend/app/hires/performance.py`, web `PerformancePanel.tsx`, `DeliverableCard.tsx` |
+| 2 Workstation | "Ways to add an order" on Messages, Connections and Order sources: form, paste and file work now; Chrome capture is by hand, with its state; stores and chats are coming soon. A connection that is not well says what to do next. Stock that is not counted says so and is never 0, in the list, the options and the order form. Analytics and Reports say what each counts | web `components/seller/desk/OrderWays.tsx`, `lib/integrations.ts`, products and order form |
+| 3 Payment test | `unique_phone` counts up from a random start; `other_phones` gives two more numbers that can never be equal to it, and asserts so. No production check changed | `backend/tests/conftest.py`, `test_online_payments*.py` |
+| Phone | Seller Home follows the same rule about a live product; weekly payment words are exact. The creator part of phase 3 is on the web only | `apps/mobile_flutter/lib/data/seller/home.dart`, `features/seller/home_tab.dart` |
+
 ## Remaining
 
 1. **Pending payments (read-only look, not run on production).** After the release, a payment that is past 7 days with no answer stays pending until the creator answers or support looks at it. To see them first:

@@ -137,12 +137,12 @@ export default function ProductsPage() {
       render: (row) =>
         row.has_variants ? (
           row.variants.map((variant) => {
-            const tone = stockTone(variant.stock_on_hand, variant.is_low_stock);
+            const tone = row.stock_tracking_enabled ? stockTone(variant.stock_on_hand, variant.is_low_stock) : null;
             return (
               <div key={variant.id} className="table__sub">
                 {variant.name}
-                {variant.sku ? ` · ${variant.sku}` : ''} — {variant.stock_on_hand}
-                {variant.low_stock_threshold !== null ? ` / ${variant.low_stock_threshold}` : ''}
+                {variant.sku ? ` · ${variant.sku}` : ''}
+                {row.stock_tracking_enabled ? ` — ${variant.stock_on_hand}${variant.low_stock_threshold !== null ? ` / ${variant.low_stock_threshold}` : ''}` : ''}
                 {tone && variant.is_active ? (
                   <>
                     {' '}
@@ -179,7 +179,7 @@ export default function ProductsPage() {
         if (!row.stock_tracking_enabled) {
           // Not zero. A product that does not track stock has no number here,
           // and showing 0 would read as "sold out".
-          return '—';
+          return <span className="table__sub" title={t('pe.notTrackedHint')}>{t('pe.notTracked')}</span>;
         }
         const tone = stockTone(row.stock_on_hand, row.is_low_stock);
         return (
@@ -203,7 +203,7 @@ export default function ProductsPage() {
       header: t('inv.threshold'),
       numeric: true,
       render: (row) =>
-        row.has_variants ? t('inv.perVariant') : (row.low_stock_threshold ?? '—'),
+        !row.stock_tracking_enabled ? '—' : row.has_variants ? t('inv.perVariant') : (row.low_stock_threshold ?? '—'),
     },
     {
       key: 'status',
@@ -420,6 +420,7 @@ function ProductDrawer({
           <Row label={t('prod.price')} value={formatPaisa(data.default_selling_price_paisa, { locale })} />
           <Row label={t('prod.cost')} value={formatPaisa(data.cost_paisa, { locale })} />
           <Row label={t('prod.stock')} value={data.stock_tracking_enabled ? data.stock_on_hand : t('pe.notTracked')} />
+          {data.stock_tracking_enabled ? null : <p className="card__hint">{t('pe.notTrackedHint')}</p>}
           <Row label={t('inv.threshold')} value={data.has_variants ? t('inv.perVariant') : (data.low_stock_threshold ?? '—')} />
           {data.description ? <p className="card__hint">{data.description}</p> : null}
           {data.has_variants ? (
@@ -444,8 +445,8 @@ function ProductDrawer({
                     <td>{variant.sku ?? '—'}</td>
                     <td className="num">{variant.price_paisa !== null ? formatPaisa(variant.price_paisa, { locale }) : '—'}</td>
                     <td className="num">
-                      {variant.stock_on_hand}
-                      {variant.is_low_stock ? (
+                      {data.stock_tracking_enabled ? variant.stock_on_hand : t('pe.notTracked')}
+                      {data.stock_tracking_enabled && variant.is_low_stock ? (
                         <>
                           {' '}
                           <Chip label={t('prod.lowStock')} tone="warn" />
@@ -1082,7 +1083,9 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
                 <span className="field__label">{t('pe.openingStock')}</span>
                 <input className="input" type="number" min={0} value={opening} onChange={(event) => setOpening(event.target.value)} />
               </label>
-            ) : null}
+            ) : (
+              <p className="card__hint">{t('pe.notTrackedHint')}</p>
+            )}
           </>
         )}
       </div>

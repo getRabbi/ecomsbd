@@ -82,6 +82,24 @@ void openPost(BuildContext context, {String? listingId, String? productId}) =>
       ),
     );
 
+/// Where a shop without a live product gets one on again: its products, or a new one.
+({String label, VoidCallback go})? sellAgain(
+  BuildContext context,
+  SellingState now,
+  ValueChanged<String> onNavigate,
+) => switch (now) {
+  SellingState.live => null,
+  SellingState.post => (label: 's.home.post', go: () => openPost(context)),
+  _ => (
+    label: switch (now) {
+      SellingState.resume => 's.prod.resume',
+      SellingState.draft => 's.ready.draftGo',
+      _ => 's.ready.see',
+    },
+    go: () => onNavigate('work:products'),
+  ),
+};
+
 void openCreator(
   BuildContext context,
   String handle, {

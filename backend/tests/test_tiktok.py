@@ -10,7 +10,7 @@ import json
 import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -639,6 +639,11 @@ async def test_a_new_token_refused_for_a_moment_does_not_end_the_connection(
 # -------------------------------------------------------------- videos ---
 
 
+def _at(value: str) -> datetime:
+    when = datetime.fromisoformat(value)
+    return when if when.tzinfo is not None else when.replace(tzinfo=UTC)
+
+
 @pytest.mark.usefixtures("market_flags")
 async def test_browse_choose_feature_and_remove_videos(client: AsyncClient, tt: FakeTikTok) -> None:
     creator = await _creator(client)
@@ -707,6 +712,31 @@ async def test_browse_choose_feature_and_remove_videos(client: AsyncClient, tt: 
 
     # The nightly sync reads the chosen videos and collects no others.
     tt.videos[tt.account][ids[0]]["view_count"] = 250
+
+    # The account and its videos each have their own time. Reading a video says nothing
+    # about the followers, so it does not move the account's.
+    async with system_session("test: the account was read yesterday") as db:
+        yesterday = utc_now() - timedelta(days=1)
+        await db.execute(
+            sa.update(SocialChannel)
+            .where(SocialChannel.tenant_id == _tenant(creator))
+            .values(stats_read_at=yesterday)
+        )
+        await db.execute(
+            sa.update(PortfolioItem)
+            .where(PortfolioItem.tenant_id == _tenant(creator))
+            .values(next_read_at=utc_now() - timedelta(minutes=1))
+        )
+    assert (await tiktok_track())["read"] >= 3
+    (one,) = (await client.get("/v1/social/tiktok", headers=headers)).json()["accounts"]
+    assert one["videos"]["count"] == 3
+    assert _at(one["profile"]["read_at"]) == yesterday < _at(one["videos"]["read_at"])
+    listed = (await client.get("/v1/social/accounts", headers=headers)).json()["platforms"]
+    (same,) = next(p for p in listed if p["code"] == "tiktok")["accounts"]
+    assert (same["id"], same["read_at"]) == (
+        one["profile"]["channel_row_id"],
+        one["profile"]["read_at"],
+    )
     async with system_session("test: the tiktok channel") as db:
         channel = await db.scalar(
             sa.select(SocialChannel.id).where(SocialChannel.tenant_id == _tenant(creator))
@@ -1330,6 +1360,7 @@ async def test_a_sandbox_post_keeps_its_numbers_from_the_shop_and_moves_no_money
     assert (body["tiktok"], body["series"]) == (None, [])
     assert body["withheld"] == "TIKTOK_APP_APPROVAL_REQUIRED"
     assert (body["video"]["content_id"], body["video"]["title"]) == (V1, None)
+    assert body["video"]["url"] and body["video"]["available"] and body["checked_at"]
     refused = await client.post(again, headers=auth_header(shop))
     assert refused.json()["details"]["reason"] == "TIKTOK_APP_APPROVAL_REQUIRED"
     for route in (path, f"{path}/performance", f"{path}/snapshots"):

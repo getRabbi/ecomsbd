@@ -189,10 +189,13 @@ export function DeliverableCard({
       {hire.platform === 'tiktok' && work?.published_url && work.live_check === 'API' ? (
         <PerformancePanel path={`/hires/${hire.id}/performance`} refreshPath={`/hires/${hire.id}/performance/refresh`} />
       ) : hire.metrics?.latest?.available && hire.metrics.latest.views !== null ? (
-        <Row
-          label={t('hire.d.views', { n: hire.metrics.latest.views.toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-US') })}
-          value={`${hire.metrics.latest.verified ? t('hire.d.verified') : ''} · ${t('hire.d.readAt', { date: dateLine(hire.metrics.latest.read_at, locale) })}`}
-        />
+        <>
+          <Row
+            label={t('hire.d.views', { n: hire.metrics.latest.views.toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-US') })}
+            value={`${hire.metrics.latest.verified ? t('hire.d.verified') : ''} · ${t('hire.d.readAt', { date: dateLine(hire.metrics.latest.read_at, locale) })}`}
+          />
+          {hire.metrics.latest.likes !== null ? <Row label={t('hire.d.likes', { n: hire.metrics.latest.likes.toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-US') })} value="" /> : null}
+        </>
       ) : null}
       {hire.settlement ? (
         <div className="stack">

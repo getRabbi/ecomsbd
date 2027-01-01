@@ -126,7 +126,10 @@ export function PerformancePanel({ path, refreshPath }: { path: string; refreshP
           <ViewsChart series={data.series} />
         </>
       ) : data.withheld ? (
-        <p className="muted">{t('tt.perf.withheld')}</p>
+        <>
+          {data.checked_at ? <p>{t(video.available ? 'tt.perf.up' : 'tt.perf.down', { time: whenLine(data.checked_at, locale) })}</p> : null}
+          <p className="muted">{t('tt.perf.withheld')}</p>
+        </>
       ) : health.status === 'WAITING' || health.status === 'FRESH' ? (
         <p className="muted">{t('tt.perf.none')}</p>
       ) : null}

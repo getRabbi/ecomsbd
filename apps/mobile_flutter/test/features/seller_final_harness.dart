@@ -138,7 +138,9 @@ J homeJson({
   String? status,
   Map<String, bool>? start,
   int invited = 0,
+  Map<String, int>? selling,
 }) => <String, dynamic>{
+  'selling': ?selling,
   'shop_name': 'Test Boutique',
   'category': 'womens-fashion',
   'in_market': true,

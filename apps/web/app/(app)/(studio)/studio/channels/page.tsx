@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/shell';
 import { ConnectAccounts } from '@/components/social/ConnectAccounts';
 import { PerformancePanel } from '@/components/tiktok/PerformancePanel';
 import styles from '@/components/tiktok/tiktok.module.css';
-import { TikTokCard } from '@/components/tiktok/TikTokCard';
+import { TikTokAccountCard } from '@/components/tiktok/TikTokCard';
 import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import { count, platformName } from '@/lib/channel';
@@ -145,6 +145,14 @@ function Channels() {
   // Where a channel cannot be connected by signing in, a code in its description proves it.
   const byCode = youtube?.connect === 'code';
   const waiting = channels.data?.items.filter((c) => c.status === 'PENDING') ?? [];
+  // TikTok's own card (choosing videos, permissions) in the account's place, never next to it.
+  const tiktokCards: Record<string, ReactNode> = {};
+  for (const account of tiktok.data?.accounts ?? []) {
+    if (!account.profile) continue;
+    tiktokCards[account.profile.channel_row_id] = (
+      <TikTokAccountCard account={account} canConnect={tiktok.data?.available ?? false} onConnect={() => void connectTikTok()} onChanged={reloadAll} />
+    );
+  }
   const outcome = loginResult(result, params.get('on'));
   const problem = error && linkPlatform(link) === 'tiktok' ? tiktokProblem(error) : null;
   return (
@@ -160,7 +168,10 @@ function Channels() {
         {ticket ? <div className="notice" role="status">{t('sc.finishing')}</div> : null}
         {error ? (problem ? <p className="notice notice--warn" role="alert">{t(problem)}</p> : <ErrorState error={error} />) : null}
         {channels.error ? <ErrorState error={channels.error} onRetry={channels.reload} /> : null}
-        <ConnectAccounts accounts={accounts} manage onChanged={reloadAll} />
+        <ConnectAccounts accounts={accounts} manage instead={tiktokCards} onChanged={reloadAll}>
+          {/* Without this read TikTok stands there like the others, but without its controls. */}
+          {tiktok.error && !tiktok.data ? <ErrorState error={tiktok.error} onRetry={tiktok.reload} /> : null}
+        </ConnectAccounts>
         {byCode || waiting.length ? (
           <Card title={t('hire.ch.add')}>
             {closed ?? (
@@ -211,10 +222,6 @@ function Channels() {
               </div>
             ))}
           </Card>
-        ) : null}
-        {/* Choosing TikTok's videos, and what the creator allowed there. */}
-        {tiktok.error || tiktok.data?.accounts.length ? (
-          <TikTokCard overview={tiktok} onConnect={() => void connectTikTok()} onChanged={reloadAll} />
         ) : null}
         <Card title={t('hire.pf.title')}>
           <p className="muted">{t('hire.pf.sub')}</p>

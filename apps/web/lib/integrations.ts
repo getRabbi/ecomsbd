@@ -47,6 +47,25 @@ export function isComingSoonFor(
   return status?.coming_soon !== false;
 }
 
+/** What the seller does about a connection that is not well; `null`: nothing. */
+export function nextStep(health: string): 'int.next.login' | 'int.next.check' | 'int.next.finish' | 'int.next.on' | null {
+  switch (health) {
+    case 'AUTH_EXPIRED':
+      return 'int.next.login';
+    case 'DEGRADED':
+    case 'WEBHOOK_FAILING':
+    case 'SYNC_FAILING':
+    case 'NEEDS_ATTENTION':
+      return 'int.next.check';
+    case 'SETUP_INCOMPLETE':
+      return 'int.next.finish';
+    case 'DISABLED':
+      return 'int.next.on';
+    default:
+      return null;
+  }
+}
+
 export interface Availability {
   provider: Provider;
   available: boolean;

@@ -475,7 +475,7 @@ const marketV2En = <String, String>{
   'st.about.paid': 'Money the shops have already paid you.',
   'st.findDeal': 'Find a deal to share',
   'st.directLine':
-      'Shops pay you directly to bKash or bank each week; ecomsbd keeps the record.',
+      'Shops get a list each week and pay you straight to bKash or bank. ecomsbd keeps the record.',
   'st.escrowLine':
       'Our licensed payment partner holds the money until the work is done.',
   'st.topLevel': 'You are at the top level.',
@@ -982,7 +982,7 @@ const marketV2Bn = <String, String>{
   'st.about.paid': 'শপগুলো এই টাকা আপনাকে দিয়ে দিয়েছে।',
   'st.findDeal': 'শেয়ার করার ডিল খুঁজুন',
   'st.directLine':
-      'শপ প্রতি সপ্তাহে সরাসরি বিকাশ বা ব্যাংকে টাকা দেয়; রেকর্ড রাখে ecomsbd।',
+      'শপ প্রতি সপ্তাহে তালিকা পায়, আর সরাসরি বিকাশ বা ব্যাংকে টাকা দেয়। রেকর্ড রাখে ecomsbd।',
   'st.escrowLine':
       'কাজ শেষ না হওয়া পর্যন্ত টাকা আমাদের লাইসেন্সপ্রাপ্ত পেমেন্ট পার্টনারের কাছে থাকে।',
   'st.topLevel': 'আপনি সর্বোচ্চ লেভেলে আছেন।',

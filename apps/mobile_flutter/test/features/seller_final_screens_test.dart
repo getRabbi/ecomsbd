@@ -153,6 +153,65 @@ void main() {
           await leave(tester);
         });
 
+        testWidgets('Home without a live product asks for one first ($how)', (
+          tester,
+        ) async {
+          final went = <String>[];
+          await pumpSeller(
+            tester,
+            SellerHomeTab(onNavigate: went.add),
+            locale: locale,
+            scale: scale,
+            size: size,
+            routes: (api) => api.onJson(
+              'GET',
+              '/market/seller-home',
+              homeJson(
+                sold: false,
+                needs: <J>[],
+                missing: <String>[],
+                start: <String, bool>{
+                  'account': true,
+                  'shop_page': true,
+                  'product': true,
+                  'invites': false,
+                },
+                selling: <String, int>{'live': 0, 'paused': 1},
+              ),
+            ),
+          );
+          _wellSaid(
+            await walk(tester, <String>['step-product', 'step-invites']),
+            locale,
+          );
+          // The step was done once and stays done; its button is back.
+          expect(byKey('first-invites'), findsNothing);
+          await tester.ensureVisible(byKey('first-product'));
+          await tester.tap(byKey('first-product'));
+          expect(went, <String>['work:products']);
+          await leave(tester);
+
+          await pumpSeller(
+            tester,
+            SellerHomeTab(onNavigate: (_) {}),
+            locale: locale,
+            scale: scale,
+            size: size,
+            routes: (api) => api.onJson(
+              'GET',
+              '/market/seller-home',
+              homeJson(
+                needs: <J>[],
+                missing: <String>[],
+                selling: <String, int>{'live': 0},
+              ),
+            ),
+          );
+          expect(byKey('need-selling'), findsOneWidget);
+          _wellSaid(await walk(tester, <String>['need-selling']), locale);
+          await leave(tester);
+        });
+
         testWidgets('Payments: owed, why it is blocked, the list, the bill '
             '($how)', (tester) async {
           await pumpSeller(

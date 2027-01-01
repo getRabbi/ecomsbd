@@ -6,8 +6,9 @@ import '../seller.css';
 import Link from 'next/link';
 
 import { PageHeader } from '@/components/shell';
-import { Panel } from '@/components/studio/parts';
+import { Panel, Pill } from '@/components/studio/parts';
 import type { StringKey } from '@/lib/i18n';
+import { isComingSoon } from '@/lib/integrations';
 import { allowed, TOOLS, visibleNav, type NavItem } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
@@ -37,6 +38,9 @@ const HINT: Record<string, StringKey> = {
   '/developers': 's.tool.developers',
 };
 
+/** Tools with nothing to use in them yet: the launch gate holds all they do. */
+const SOON: ReadonlySet<string> = new Set(isComingSoon('CUSTOM_WEBSITE') ? ['/order-sources'] : []);
+
 /** A tool's name and what it is for. A tool this person's role cannot open is not offered. */
 export function ToolLinks({ items }: { items: NavItem[] }) {
   const { t } = useSession();
@@ -45,7 +49,10 @@ export function ToolLinks({ items }: { items: NavItem[] }) {
     <ul className="sl-tools">
       {allowed(items, permissions).map((tool) => (
         <li key={tool.href}>
-          <Link href={tool.href}>{t(tool.labelKey)}</Link>
+          <span className="sl-way">
+            <Link href={tool.href}>{t(tool.labelKey)}</Link>
+            {SOON.has(tool.href) ? <Pill tone="plain">{t('int.comingSoon')}</Pill> : null}
+          </span>
           {HINT[tool.href] ? <small>{t(HINT[tool.href]!)}</small> : null}
         </li>
       ))}

@@ -129,15 +129,17 @@ function Account({
 /**
  * Facebook, YouTube, Instagram and TikTok in one card: connect by signing in at the platform,
  * and see what is connected with its numbers. On Studio → Channels (`manage`) an account can be
- * refreshed and disconnected; elsewhere the card links there. TikTok's own card there chooses
- * videos, so its accounts are managed in it.
+ * refreshed and disconnected; elsewhere the card links there. An account stands here once:
+ * where the page has a fuller card for it (TikTok, with its videos), that one takes its place.
  */
 export function ConnectAccounts({
-  accounts, manage = false, onChanged, children,
+  accounts, manage = false, instead = {}, onChanged, children,
 }: {
   /** The page's own read, so that it can reload the card. */
   accounts?: AsyncState<SocialAccounts>;
   manage?: boolean;
+  /** By the account's id: the page's own card for it. */
+  instead?: Readonly<Record<string, ReactNode>>;
   onChanged?: () => void;
   children?: ReactNode;
 }) {
@@ -184,12 +186,14 @@ export function ConnectAccounts({
                   <Chip label={t(platform.connect === 'code' && manage ? 'sc.byCode' : 'sc.soon')} />
                 )}
               </div>
-              {platform.accounts.map((account) => (
+              {platform.accounts.map((account) => (account.id in instead ? (
+                <div key={account.id} className={styles.account}>{instead[account.id]}</div>
+              ) : (
                 <Account
                   key={account.id} account={account} platform={platform} manage={manage && platform.code !== 'tiktok'}
                   onConnect={() => void connect(platform.code)} onChanged={() => { reload(); onChanged?.(); }}
                 />
-              ))}
+              )))}
               {!platform.accounts.length && platform.connect === null ? <p className="card__hint">{t('sc.soonNote', { name: platform.name })}</p> : null}
             </li>
           ))}

@@ -2,13 +2,12 @@
 
 import { useState } from 'react';
 
-import { Card, Chip, ErrorState, LoadingBlock } from '@/components/ui';
+import { Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import {
-  given, safeUrl, tiktokProblem, whenLine, type TikTokAccount, type TikTokKey, type TikTokOverview,
+  given, safeUrl, tiktokProblem, whenLine, type TikTokAccount, type TikTokKey,
 } from '@/lib/tiktok';
-import type { AsyncState } from '@/lib/useApi';
 
 import styles from './tiktok.module.css';
 import { VideoPicker } from './VideoPicker';
@@ -26,38 +25,23 @@ function Avatar({ url, name }: { url: string | null; name: string }) {
   );
 }
 
-/** Before connecting: what TikTok will ask, what is done with it, and how to leave. */
-function Consent({ scopes }: { scopes: readonly string[] }) {
-  const { t } = useSession();
-  return (
-    <div className={styles.consent}>
-      <p>{t('tt.lead')}</p>
-      <strong>{t('tt.reads')}</strong>
-      <ul className={styles.list}>
-        {scopes.map((scope) => <li key={scope}>{t(scopeKey(scope))}</li>)}
-      </ul>
-      <p className="muted">{t('tt.use')}</p>
-      <p className="muted">{t('tt.store')}</p>
-      <p className="muted">
-        {t('tt.leave')}{' '}
-        <a className={styles.link} href="https://ecomsbd.com/privacy-policy" target="_blank" rel="noopener noreferrer">{t('tt.privacy')}</a>
-      </p>
-    </div>
-  );
-}
-
-function Account({
+/**
+ * One connected TikTok account, the only place on Channels where it stands: who it is, the
+ * account's own numbers with their time, the chosen videos with theirs, and every control.
+ */
+export function TikTokAccountCard({
   account, canConnect, onConnect, onChanged,
 }: {
   account: TikTokAccount;
   canConnect: boolean;
   onConnect: () => void;
-  onChanged: (note: string | null) => void;
+  onChanged: () => void;
 }) {
   const { t, locale } = useSession();
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const profile = account.profile;
   const name = profile?.display_name ?? profile?.username ?? t('tt.title');
@@ -65,12 +49,14 @@ function Account({
   const link = safeUrl(profile?.profile_url);
   const known = error ? tiktokProblem(error) : null;
 
-  async function run(work: () => Promise<unknown>, note: string | null) {
+  async function run(work: () => Promise<unknown>, done: string | null) {
     setBusy(true);
     setError(null);
+    setNote(null);
     try {
       await work();
-      onChanged(note);
+      setNote(done);
+      onChanged();
     } catch (caught) {
       setError(caught);
     } finally {
@@ -100,15 +86,33 @@ function Account({
       </div>
       {profile?.bio ? <p className={styles.bio}>{profile.bio}</p> : null}
       {!live ? <p className="notice notice--warn">{t('tt.expiredNote')}</p> : null}
-      {numbers.some(([, value]) => typeof value === 'number') ? (
-        <dl className={styles.numbers}>
-          {numbers.map(([key, value]) => (
-            <div key={key}>
-              <dt>{t(key)}</dt>
-              <dd>{given(value, locale)}</dd>
-            </div>
-          ))}
-        </dl>
+      {account.sandbox ? <p className="notice">{t('tt.sandboxNote')}</p> : null}
+      <div className={styles.part}>
+        <strong>{t('tt.account')}</strong>
+        {numbers.some(([, value]) => typeof value === 'number') ? (
+          <dl className={styles.numbers}>
+            {numbers.map(([key, value]) => (
+              <div key={key}>
+                <dt>{t(key)}</dt>
+                <dd>{given(value, locale)}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        <p className="muted">
+          {t('tt.synced', { time: whenLine(profile?.read_at ?? null, locale) })}
+          {link ? <>{' · '}<a className={styles.link} href={link} target="_blank" rel="noopener noreferrer">{t('tt.profile')}</a></> : null}
+        </p>
+      </div>
+      {account.videos ? (
+        <div className={styles.part}>
+          <strong>{t('tt.chosen', { n: given(account.videos.count, locale) })}</strong>
+          <p className="muted">
+            {account.videos.count
+              ? `${t('tt.chosenRead', { time: whenLine(account.videos.read_at, locale) })} ${t('tt.chosenHow')}`
+              : t('tt.chosenNone')}
+          </p>
+        </div>
       ) : null}
       {account.missing_scopes.length ? (
         <div className="notice notice--warn">
@@ -118,10 +122,7 @@ function Account({
           </ul>
         </div>
       ) : null}
-      <p className="muted">
-        {t('tt.synced', { time: whenLine(account.last_synced_at, locale) })}
-        {link ? <>{' · '}<a className={styles.link} href={link} target="_blank" rel="noopener noreferrer">{t('tt.profile')}</a></> : null}
-      </p>
+      {note ? <p className="notice notice--good" role="status">{note}</p> : null}
       {error ? (known ? <p className="notice notice--warn" role="alert">{t(known)}</p> : <ErrorState error={error} />) : null}
       {leaving ? (
         <div className="notice notice--warn" role="alertdialog" aria-label={t('tt.disconnect')}>
@@ -158,41 +159,9 @@ function Account({
       {picking ? (
         <VideoPicker
           accountId={account.id} onClose={() => setPicking(false)}
-          onAdded={(note) => { setPicking(false); onChanged(note); }}
+          onAdded={(added) => { setPicking(false); setNote(added); onChanged(); }}
         />
       ) : null}
     </section>
-  );
-}
-
-/** Studio → Channels: the creator's TikTok accounts. */
-export function TikTokCard({
-  overview, onConnect, onChanged,
-}: {
-  overview: AsyncState<TikTokOverview>;
-  onConnect: () => void;
-  onChanged: () => void;
-}) {
-  const { t } = useSession();
-  const [note, setNote] = useState<string | null>(null);
-  const { data, error, reload } = overview;
-  return (
-    <Card title={t('tt.title')}>
-      {error && !data ? <ErrorState error={error} onRetry={reload} /> : null}
-      {!data && !error ? <LoadingBlock rows={3} columns={2} /> : null}
-      {data?.sandbox ? <p className="notice">{t('tt.sandboxNote')}</p> : null}
-      {note ? <p className="notice notice--good" role="status">{note}</p> : null}
-      {data?.accounts.map((account) => (
-        <Account
-          key={account.id} account={account} canConnect={data.available} onConnect={onConnect}
-          onChanged={(text) => { setNote(text); onChanged(); }}
-        />
-      ))}
-      {data && !data.accounts.length ? (data.available ? <Consent scopes={data.scopes} /> : <p className="muted">{t('tt.off')}</p>) : null}
-      {/* Another account: "Add another" on the accounts card above. */}
-      {data?.available && !data.accounts.length ? (
-        <button type="button" className="btn btn--primary" onClick={onConnect}>{t('tt.connect')}</button>
-      ) : null}
-    </Card>
   );
 }

@@ -72,6 +72,8 @@ interface Line {
   variantId: string;
   variantLabel: string;
   stock: number | null;
+  /** The product counts its stock. An option says so too, or its 0 would read as sold out. */
+  counted: boolean;
   /** A matched draft item whose catalogue row (its options and stock) is still to be read. */
   unread: boolean;
   /** A draft item whose name fits several catalogue products: the seller picks one. */
@@ -90,6 +92,7 @@ function blankLine(): Line {
     variantId: '',
     variantLabel: '',
     stock: null,
+    counted: true,
     unread: false,
     quantity: '1',
     price: '',
@@ -602,7 +605,8 @@ function ItemLine({
       hasVariants: found.has_variants,
       variants: found.variants.filter((row) => row.is_active),
       variantId: variant?.id ?? '',
-      stock: variant ? variant.stock_on_hand : found.stock_tracking_enabled && !found.has_variants ? found.stock_on_hand : null,
+      counted: found.stock_tracking_enabled,
+      stock: !found.stock_tracking_enabled ? null : variant ? variant.stock_on_hand : found.has_variants ? null : found.stock_on_hand,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `onChange` is a new function each render; once per product read
   }, [found, line.unread, line.productId]);
@@ -616,6 +620,7 @@ function ItemLine({
       variantId: '',
       unread: false,
       ambiguous: false,
+      counted: product.stock_tracking_enabled,
       stock: product.stock_tracking_enabled && !product.has_variants ? product.stock_on_hand : null,
       price: paisaToTaka(product.default_selling_price_paisa),
     });
@@ -675,7 +680,7 @@ function ItemLine({
                 const variant = line.variants.find((row) => row.id === event.target.value);
                 onChange({
                   variantId: event.target.value,
-                  stock: variant ? variant.stock_on_hand : null,
+                  stock: variant && line.counted ? variant.stock_on_hand : null,
                   price: variant && variant.price_paisa !== null ? paisaToTaka(variant.price_paisa) : line.price,
                 });
               }}
@@ -683,7 +688,7 @@ function ItemLine({
               <option value="">{t('inv.chooseVariant')}</option>
               {line.variants.map((variant) => (
                 <option key={variant.id} value={variant.id}>
-                  {variant.name} ({variant.stock_on_hand})
+                  {variant.name}{line.counted ? ` (${variant.stock_on_hand})` : ''}
                 </option>
               ))}
             </select>
