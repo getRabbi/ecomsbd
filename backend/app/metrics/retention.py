@@ -1,10 +1,11 @@
 """Snapshot thinning (V6 spec §1.4, §6.5 ``metrics_retention``, WP-H3.3).
 
-Per post: every reading of the last 30 days stays; older ones keep the last reading
+Public YouTube snapshots expire after 29 days to leave one nightly run of margin.
+For other sources: every reading of the last 30 days stays; older ones keep the last reading
 of each week until the settle day + 90 days; after that only what settlement used
 stays: the settle-day and recheck readings and, around each of those two days, the
 last reading before and the first after it. Deleting old readings is the one change
-these append-only rows allow. Bounded per run; running it twice removes nothing more.
+these append-only rows allow. The expiry scan uses batches of 500 IDs.
 """
 
 from __future__ import annotations
@@ -66,6 +67,20 @@ async def run_retention(
     now = now or utc_now()
     cutoff = now - timedelta(days=DENSE_DAYS)
     counts = {"posts": 0, "deleted": 0}
+    # Expire API observations independently of the hire and its payment ledger.
+    # Do not let the ordinary thinning candidate limit starve old YouTube rows.
+    expired = (
+        sa.select(MetricSnapshot.id)
+        .where(
+            MetricSnapshot.platform == "youtube",
+            MetricSnapshot.source_level == "L1",
+            MetricSnapshot.read_at <= now - timedelta(days=29),
+        )
+        .limit(500)
+    )
+    while ids := list(await db.scalars(expired)):
+        await db.execute(sa.delete(MetricSnapshot).where(MetricSnapshot.id.in_(ids)))
+        counts["deleted"] += len(ids)
     # Only posts with a reading older than the dense window can lose anything.
     candidates = (
         await db.execute(

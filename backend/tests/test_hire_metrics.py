@@ -332,7 +332,7 @@ async def test_a_view_spike_opens_a_flag_and_support_clears_the_hold(
     assert nobody.status_code in (401, 403)
 
 
-async def test_retention_thins_old_readings_only(
+async def test_retention_expires_youtube_public_readings(
     client: AsyncClient, hire_fakes: dict[str, FakePlatform]
 ) -> None:
     yt = hire_fakes["youtube"]
@@ -349,7 +349,5 @@ async def test_retention_thins_old_readings_only(
     async with system_session("test: retention, a year on") as db:
         counts = await run_retention(db, get_settings(), start + timedelta(days=365))
     after = await _snapshots(hire["id"])
-    # The day before the settle day and the settle-day reading stay (other tests' posts
-    # share this database, so the run may thin theirs too).
-    assert len(after) == 2 and counts["deleted"] >= len(before) - len(after)
-    assert any(r.purpose == "SETTLE" for r in after)
+    assert not after
+    assert counts["deleted"] >= len(before)
