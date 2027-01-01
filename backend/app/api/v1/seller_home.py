@@ -90,7 +90,9 @@ def _numbers(principal: Principal, tenant: uuid.UUID) -> dict[str, sa.Select[tup
             MarketListing.tenant_id == tenant, MarketListing.status != str(ListingStatus.DRAFT)
         ),
         **{
-            key: _count(MarketListing.tenant_id == tenant, MarketListing.status == str(status))
+            f"listed_{key}": _count(
+                MarketListing.tenant_id == tenant, MarketListing.status == str(status)
+            )
             for key, status in home.SELLING.items()
         },
         "invited": sa.select(sa.func.count(sa.distinct(MarketInvite.creator_tenant_id))).where(

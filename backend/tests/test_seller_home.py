@@ -4,13 +4,11 @@ owes, and which creators a shop meets at all."""
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-import pytest_asyncio
 import sqlalchemy as sa
 from httpx import AsyncClient
 
@@ -28,7 +26,6 @@ from app.market_ledger.models import MarketStatement
 from app.market_ledger.owed import Owed, days_late, split
 from app.orders.models import Order
 from app.tenants.models import Tenant
-from tests.hire_support import set_flags
 from tests.test_auth_flow import auth_header
 from tests.test_market_analytics import _days_ago, _seed
 from tests.test_market_attribution import _deal
@@ -201,9 +198,18 @@ async def test_the_shops_own_page_opens_while_browsing_is_off(client: AsyncClien
     who = await _seller(client)
     async with system_session("test") as db:
         db.add(FeatureFlag(key=FlagKey.CREATOR_EXPLORE_ENABLED.value, enabled=False))
-    assert (await _read(client, who, "/network/my-shop"))["name"]
-    closed = await client.get("/v1/creators/explore", headers=auth_header(who))
-    assert closed.status_code == 403, closed.text
+    try:
+        assert (await _read(client, who, "/network/my-shop"))["name"]
+        closed = await client.get("/v1/creators/explore", headers=auth_header(who))
+        assert closed.status_code == 403, closed.text
+    finally:
+        # The tests of this file share one database: the next one browses again.
+        async with system_session("test cleanup") as db:
+            await db.execute(
+                sa.delete(FeatureFlag).where(
+                    FeatureFlag.key == FlagKey.CREATOR_EXPLORE_ENABLED.value
+                )
+            )
 
 
 async def test_a_new_shop_sees_its_first_steps_and_real_creators(client: AsyncClient) -> None:
@@ -342,19 +348,6 @@ async def test_home_counts_what_the_lists_show_and_another_shop_sees_nothing(
     )
 
 
-@pytest_asyncio.fixture(name="search_on")
-async def search_on_fixture() -> AsyncIterator[None]:
-    """Creator search is open for a shop with hires on."""
-    key = str(FlagKey.HIRE_ENABLED)
-    await set_flags([key])
-    try:
-        yield
-    finally:
-        async with system_session("test cleanup: creator search") as db:
-            await db.execute(sa.delete(FeatureFlag).where(FeatureFlag.key == key))
-
-
-@pytest.mark.usefixtures("search_on")
 async def test_unfinished_and_test_creators_are_in_no_list(client: AsyncClient) -> None:
     shop = await _seller(client)
     seen, no_photo, sample = [await _ready(client, n) for n in ("Has All", "No Photo", "Sample")]
