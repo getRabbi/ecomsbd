@@ -2,11 +2,12 @@
 
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
-import { creatorSignupHref, parseSiteConfig, type Availability, type SiteConfig } from '@/lib/site-config';
+import { creatorSignupHref, parseSiteConfig, type Availability, type SiteConfig, type SiteLang } from '@/lib/site-config';
 import { liveStatus } from '@/lib/site-live';
 
 import { EpsStrip } from '@/components/fees/EpsStrip';
 
+import f from './frame.module.css';
 import s from './site.module.css';
 
 /**
@@ -99,8 +100,24 @@ export function LiveEarly({ children }: { children: ReactNode }) {
 }
 
 /** EPS's "Pay with" strip, the last thing on the page: nothing below it moves when it comes. */
-export function LiveEps({ label }: { label: string }) {
-  return useLiveConfig()?.money.online_payments ? <EpsStrip dark label={label} className={s.footPay} /> : null;
+export function LiveEps({ label, initial }: { label: string; initial: boolean }) {
+  return (useLiveConfig()?.money.online_payments ?? initial) ? <EpsStrip dark label={label} className={f.footPay} /> : null;
+}
+
+/** Words that are true only while shops can pay online. */
+export function WhenOnline({ initial, children }: { initial: boolean; children: ReactNode }) {
+  return (useLiveConfig()?.money.online_payments ?? initial) ? <span>{children}</span> : null;
+}
+
+/** One line for a feature that is open, another until the live config says so. */
+export function WhenLive({ feature, live, until }: { feature: string; live: string; until: string }) {
+  const config = useLiveConfig();
+  return <>{config && liveStatus(config, feature, 'EARLY_ACCESS') === 'LIVE' ? live : until}</>;
+}
+
+/** D5: a link to the deals exists only while there is a deal to take. */
+export function OpenDeals({ children }: { children: ReactNode }) {
+  return useLiveConfig()?.market.open_deals ? <>{children}</> : null;
 }
 
 /**
@@ -108,16 +125,16 @@ export function LiveEps({ label }: { label: string }) {
  * Studio (WP-M6.3). The server read it per request; the static page reads it
  * here and points the page's own creator buttons (hero and final) at it.
  */
-export function EarnRef() {
+export function EarnRef({ locale }: { locale: SiteLang }) {
   useEffect(() => {
     const ref = new URLSearchParams(window.location.search).get('ref');
     if (!ref) return;
-    const href = creatorSignupHref(ref);
+    const href = creatorSignupHref(locale, ref);
     for (const link of document.querySelectorAll<HTMLAnchorElement>(
       'a[data-cta="creator"][data-cta-pos="hero"], a[data-cta="creator"][data-cta-pos="final"]',
     )) {
       link.setAttribute('href', href);
     }
-  }, []);
+  }, [locale]);
   return null;
 }

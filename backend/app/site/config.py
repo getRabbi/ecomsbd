@@ -176,11 +176,13 @@ def _pricing(version: Version, upcoming: Version | None = None) -> dict[str, Any
     }
 
 
-async def _counts(db: AsyncSession, market_public: bool) -> dict[str, int | None]:
-    """Public counts; test workspaces' deals and creators (``tenants.is_test``) are
-    left out, though their pages stay public."""
+async def _counts(db: AsyncSession, market_public: bool) -> tuple[dict[str, int | None], bool]:
+    """Public counts, and whether any deal is open at all (each is on /deals anyway).
+
+    Test workspaces' deals and creators (``tenants.is_test``) are left out, though
+    their pages stay public."""
     if not market_public:
-        return {"live_deals": None, "creators": None}
+        return {"live_deals": None, "creators": None}, False
     from app.creators.models import CreatorProfile
     from app.db.tenancy import allow_cross_tenant
     from app.market.models import MarketListing, MarketPublicCreator, MarketPublicListing
@@ -209,7 +211,7 @@ async def _counts(db: AsyncSession, market_public: bool) -> dict[str, int | None
     def k(value: int | None) -> int | None:
         return int(value) if value is not None and value >= K_ANON else None
 
-    return {"live_deals": k(deals), "creators": k(creators)}
+    return {"live_deals": k(deals), "creators": k(creators)}, bool(deals)
 
 
 async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, Any]:
@@ -259,9 +261,12 @@ async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, A
         "views_tiktok": _state(hire and tiktok, "views_tiktok"),
     }
     version = await active(db)
+    counts, open_deals = await _counts(db, market_public)
     return {
         "market": {
             "public": market_public,
+            #: The site links to the deals only then, never to an empty page.
+            "open_deals": open_deals,
             "creator_signup": _creator_signup(
                 await on(FlagKey.MARKET_CREATOR_SIGNUP_ENABLED), settings
             ),
@@ -290,7 +295,7 @@ async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, A
         #: Advertised promotions that run now (title, short rule, end), both languages.
         "offers": await site_offers(db, utc_now()),
         "plans": _plans(version),
-        "counts": await _counts(db, market_public),
+        "counts": counts,
     }
 
 

@@ -4,7 +4,7 @@ import { keepLastWords } from '@/lib/site-text';
 
 import { creatorCta } from './Door';
 import { Glyph, type GlyphName } from './glyphs';
-import { CREATOR_SIGNUP, SELLER_SIGNUP } from './links';
+import { creatorSignup, sellerSignup } from './links';
 import { StatusBadge } from './StatusBadge';
 import s from './site.module.css';
 
@@ -78,7 +78,7 @@ export function SplitToggle({
             </ul>
             <a
               className={role === 'seller' ? s.btn : s.btnDark}
-              href={role === 'seller' ? SELLER_SIGNUP : CREATOR_SIGNUP}
+              href={role === 'seller' ? sellerSignup(locale) : creatorSignup(locale)}
               data-cta={role}
               data-cta-pos="split"
             >

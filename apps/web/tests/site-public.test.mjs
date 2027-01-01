@@ -163,9 +163,10 @@ test('verified views carry a status per platform, never live without verificatio
 });
 
 test('every sign-up link goes to the workspace origin with the role preselected', () => {
-  assert.equal(signupHref('seller', '/home'), 'https://app.ecomsbd.com/signup?as=seller&next=%2Fhome');
-  assert.equal(signupHref('creator', '/studio'), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio');
-  assert.equal(requestAccessHref('campaign'), 'https://app.ecomsbd.com/signup?as=seller&next=%2Fhome%3Faccess%3Dcampaign');
+  assert.equal(signupHref('seller', 'bn', '/home'), 'https://app.ecomsbd.com/signup?as=seller&next=%2Fhome&lang=bn');
+  assert.equal(signupHref('creator', 'en', '/studio'), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio&lang=en');
+  assert.equal(signupHref(null, 'bn'), 'https://app.ecomsbd.com/signup?lang=bn');
+  assert.equal(requestAccessHref('campaign', 'bn'), 'https://app.ecomsbd.com/signup?as=seller&next=%2Fhome%3Faccess%3Dcampaign&lang=bn');
 });
 
 test('no claims the business cannot back', () => {
@@ -218,13 +219,13 @@ test('the fee table carries one early-access note, not a badge per row', async (
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
 test("a creator's invite survives sign-up and lands in the Studio", () => {
-  assert.equal(creatorSignupHref(), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio');
+  assert.equal(creatorSignupHref('bn'), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio&lang=bn');
   assert.equal(
-    creatorSignupHref('rima_styles'),
-    'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio%3Fref%3Drima_styles',
+    creatorSignupHref('en', 'rima_styles'),
+    'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio%3Fref%3Drima_styles&lang=en',
   );
   // A ref that is not a handle is dropped, not passed on.
-  assert.equal(creatorSignupHref('<script>'), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio');
+  assert.equal(creatorSignupHref('en', '<script>'), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio&lang=en');
 });
 
 test('/earn: both languages render the creator page; ?ref is read in the browser', async () => {
@@ -294,7 +295,7 @@ test('role buttons are marked for the funnel beacon', async () => {
   assert.match(sources[CTA_FILES.indexOf('Door.tsx')], /data-cta=\{role\}/);
   // Every sign-up link on these pages carries a role marker.
   for (const source of sources) {
-    for (const tag of source.match(/<a [^>]*href=\{(SELLER_SIGNUP|CREATOR_SIGNUP|creatorSignupHref\([^)]*\))\}[^>]*>/gs) ?? []) {
+    for (const tag of source.match(/<a [^>]*href=\{(sellerSignup\(locale\)|creatorSignup\(locale\)|creatorSignupHref\([^)]*\))\}[^>]*>/gs) ?? []) {
       assert.match(tag, /data-cta=("(seller|creator)"|\{role\})/, tag);
     }
   }

@@ -69,7 +69,7 @@ test('simulator, links and query strings', () => {
   ]);
   assert.equal(localPath('/deals', 'bn'), '/bn/deals');
   assert.equal(localPath('/deals', 'en'), '/deals');
-  assert.equal(takeHref('a b'), 'https://app.ecomsbd.com/studio/deals/a%20b?take=1');
+  assert.equal(takeHref('a b', 'bn'), 'https://app.ecomsbd.com/studio/deals/a%20b?take=1&lang=bn');
   assert.equal(dealsQuery({ q: 'panjabi', category: undefined, sort: '' }), '?q=panjabi');
   assert.equal(dealsQuery({}), '');
 });

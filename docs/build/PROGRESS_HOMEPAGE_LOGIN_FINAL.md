@@ -4,14 +4,14 @@ Brief: `docs/build/HOMEPAGE_LOGIN_FINAL_PROMPT.md`, design: `docs/design/homepag
 
 ## Now
 
-S0 and S1 are done. Next: S2, menu, footer, language, logged-in button.
+S0 to S2 are done. Next: S3, the homepage.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | S0 | Map, no code | done | "site-final: S0 map" |
 | S1 | Prices from one source | done | "site-final: S1 prices from one source" |
-| S2 | Menu, footer, language, logged-in button | next | |
-| S3 | Homepage | | |
+| S2 | Menu, footer, language, logged-in button | done | "site-final: S2 menu, footer, language" |
+| S3 | Homepage | next | |
 | S4 | Fees page | | |
 | S5 | Login, sign-up, code, reset | | |
 | S6 | First steps and the phone app | | |
@@ -76,7 +76,7 @@ Numbers that are not prices: sample orders and bids in `Specimens` (labelled sam
 - **L2.** Base is main. PR #231 (Creator Studio) and #232 (Seller) are open and unreleased; they also change `globals.css`, `lib/i18n.ts`, `lib/session.tsx`, `lib/plans.ts` and `next.config.ts`. This branch keeps its styles in CSS modules and its words in files of its own; whoever is merged later merges main.
 - **L3.** No migration, no new table.
 - **L4.** Growth has priority support in the live price book too; the design shows it only under Pro. The page shows what the book says.
-- **L5.** Open deals and verified creators are both withheld by the API today (fewer than five), so the live strip and "Open deals" do not show after the release. That is D5 and D11, not a fault.
+- **L5.** The API withholds both counts below five, so the live strip (D11) does not show after the release. "Open deals" (D5) needs only one deal, so the API now says `market.open_deals` (additive, test workspaces left out); each deal is public on `/deals` anyway. An older API answers through the count.
 - **L6.** The API's `next` price version carries the seller fee, the withdrawal fee and the plans, but not the creator fee, the free credit, the bonus and the packs. S1 adds them to the answer (fields are only added).
 - **L7.** Page descriptions for search engines keep the numbers of the build. Everything a visitor can read on the page follows D1.
 - **L8.** Code login is behind `NEXT_PUBLIC_EMAIL_CODE_LOGIN` (web) and a `--dart-define` of the same name (phone), both off.
@@ -87,6 +87,15 @@ Numbers that are not prices: sample orders and bids in `Specimens` (labelled sam
 `lib/site-price.ts` `bookAt(facts, now)` is the one place that says which numbers count: the live answer's when it has whole prices, else the build's, and in both the waiting version from its day on. `components/site/prices.tsx` puts it into a context in the page frame; every component reads `usePrices()` or `<PriceText>`. The clock is looked at once a minute, so a page that stays open over midnight changes too. Free's own fee is the headline fee, so the two cannot disagree. `tests/site-clock.test.mjs` draws `/`, `/bn`, `/fees` and `/bn/fees` from the real components one minute before and after a change, with two books that share no number.
 
 The HTML file itself keeps the numbers of its build until a script runs. After a price change, build and deploy the site once, as the operator action below says.
+
+## S2: the frame
+
+- `components/site/Header.tsx`, `MobileMenu.tsx`, `Footer.tsx` and `nav.tsx` with their own styles in `frame.module.css`; the words are in `lib/site-words.ts`. The new colours are the tokens at the top of `site.module.css`, so every page that keeps its content takes them too.
+- Every link from the site to the app goes through `appHref(path, lang, params)`, where the language is a required argument: a new link that forgets it does not compile.
+- The app takes `?lang=` once in `lib/session.tsx`, stores it and removes it from the address.
+- `eb_kind` is written in `lib/shop.tsx` when `/me` answers and deleted on `SIGNED_OUT` or when no session is found. The site marks the page (`data-member`) in a script before the first paint; both buttons are in the HTML and CSS shows one, so nothing moves.
+- "Opening in stages" is now a part of `/sell`, "What our team checks" a part of `/earn`; the menu leads there.
+- Differences from the design, on purpose: on a tablet (560 to 1080 px) "Start free" stays in the bar beside the menu button; the phone list shows "Open deals" only while there is one.
 
 ## Blockers
 
@@ -107,5 +116,6 @@ None.
 
 ## Log
 
+- 2027-01-01: S2 done. New bar, phone menu and footer; the language travels; the logged-in button; one more field in the public config.
 - 2027-01-01: S1 done. One source for prices, the clock test, four more fields in the API's `next` version.
 - 2027-01-01: S0 done. Code, design, open pull requests, `RELEASE_ORDER.md` and the live price book read.

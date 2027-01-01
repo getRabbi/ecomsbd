@@ -13,7 +13,8 @@ import { PLATFORM_NAMES, siteCopy, sitePath, type SiteLocale } from '@/lib/site-
 import { creatorCta } from './Door';
 import { Glyph } from './glyphs';
 import { PageHead } from './parts';
-import { SELLER_SIGNUP, SiteShell } from './SiteChrome';
+import { sellerSignup } from './links';
+import { SiteShell } from './SiteChrome';
 import { CreatorCard } from './Specimens';
 import s from './site.module.css';
 
@@ -59,11 +60,11 @@ export async function ExplorePage({
               <h2 className={s.h3}>{t.closedTitle}</h2>
               <p className={s.body}>{t.closedBody}</p>
               <div className={s.pageCtas}>
-                <a className={s.btn} href={SELLER_SIGNUP} data-cta="seller" data-cta-pos="final">
+                <a className={s.btn} href={sellerSignup(locale)} data-cta="seller" data-cta-pos="final">
                   <Glyph name="store" size={20} />
                   {hero.seller.cta}
                 </a>
-                <a className={s.btnDark} href={creatorSignupHref()} data-cta="creator" data-cta-pos="final">
+                <a className={s.btnDark} href={creatorSignupHref(locale)} data-cta="creator" data-cta-pos="final">
                   <Glyph name="play" size={20} />
                   {creatorCta(locale, config)}
                 </a>

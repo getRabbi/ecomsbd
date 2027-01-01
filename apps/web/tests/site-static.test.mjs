@@ -50,7 +50,7 @@ test('the HTML claims nothing the API has not confirmed in the browser', () => {
   const live = parseSiteConfig(LIVE_CONFIG);
   assert.equal(live.status.commission, 'LIVE');
   const safe = conservative(live);
-  assert.deepEqual(safe.market, { public: false, creator_signup: 'CLOSED' });
+  assert.deepEqual(safe.market, { public: false, creator_signup: 'CLOSED', open_deals: false });
   assert.equal(safe.money.escrow_live, false);
   assert.deepEqual(safe.counts, { live_deals: null, creators: null });
   assert.ok(Object.values(safe.status).every((state) => state !== 'LIVE'));
@@ -113,7 +113,7 @@ test('the live update stays out of the network copy tables and keeps space for e
   for (const [file, pattern] of [
     ['components/site/StatusBadge.tsx', /if \(STATIC_SITE\)/],
     ['components/site/FeeTable.tsx', /<PriceText text="\{fee\}" \/>/],
-    ['components/site/RolePages.tsx', /\{STATIC_SITE \? <EarnRef \/> : null\}/],
+    ['components/site/RolePages.tsx', /\{STATIC_SITE \? <EarnRef locale=\{locale\} \/> : null\}/],
   ]) {
     assert.match(read(file), pattern, file);
   }

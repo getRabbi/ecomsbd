@@ -73,7 +73,7 @@ export function Card({ deal, locale, orderCode }: { deal: DealCard; locale: NetL
             {fill(c.creatorsEarning, { band: locale === 'bn' ? toBangla(deal.creators_earning_band) : deal.creators_earning_band })}
           </span>
         ) : null}
-        <a className={styles.button} href={takeHref(deal.slug)}>
+        <a className={styles.button} href={takeHref(deal.slug, locale)}>
           {c.takeDeal}
         </a>
       </div>

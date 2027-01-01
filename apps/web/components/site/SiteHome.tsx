@@ -10,7 +10,7 @@ import { FinalDoors } from './FinalDoors';
 import { Glyph } from './glyphs';
 import { HeroStack } from './HeroStack';
 import { HomeRail, LiveStrip, RoleSwitch, ROLE_BOOT, TakaCalc } from './HomeLive';
-import { CREATOR_SIGNUP, SELLER_SIGNUP } from './links';
+import { creatorSignup, sellerSignup } from './links';
 import { courierList, SectionHead } from './parts';
 import type { FaqItem } from './prices';
 import { SiteShell } from './SiteChrome';
@@ -26,14 +26,14 @@ import s from './site.module.css';
  */
 
 /** The Workstation door: a seller account, landing on the Workstation. */
-const WORKSTATION_SIGNUP = signupHref('seller', '/dashboard');
+const workstationSignup = (locale: SiteLocale) => signupHref('seller', locale, '/dashboard');
 
 function Hero({ locale }: { locale: SiteLocale }) {
   const t = siteCopy[locale];
   const h = t.home2;
   const sides = [
-    { role: 'seller' as const, cls: s.forSeller, copy: h.seller, cta: t.hero.seller.cta, href: SELLER_SIGNUP, alt: sitePath('/explore', locale) },
-    { role: 'creator' as const, cls: s.forCreator, copy: h.creator, cta: t.hero.creator.cta, href: CREATOR_SIGNUP, alt: sitePath('/deals', locale) },
+    { role: 'seller' as const, cls: s.forSeller, copy: h.seller, cta: t.hero.seller.cta, href: sellerSignup(locale), alt: sitePath('/explore', locale) },
+    { role: 'creator' as const, cls: s.forCreator, copy: h.creator, cta: t.hero.creator.cta, href: creatorSignup(locale), alt: sitePath('/deals', locale) },
   ];
   return (
     <section className={`${s.hero} ${s.hero2}`} aria-labelledby="hero-title">
@@ -88,11 +88,11 @@ function StartBar({ locale }: { locale: SiteLocale }) {
   const t = siteCopy[locale];
   return (
     <div className={s.startBar}>
-      <a className={`${s.btn} ${s.forSeller}`} href={SELLER_SIGNUP} data-cta="seller" data-cta-pos="mobile_row">
+      <a className={`${s.btn} ${s.forSeller}`} href={sellerSignup(locale)} data-cta="seller" data-cta-pos="mobile_row">
         {t.hero.seller.cta}
         <Glyph name="arrow" size={18} />
       </a>
-      <a className={`${s.btnDark} ${s.forCreator}`} href={CREATOR_SIGNUP} data-cta="creator" data-cta-pos="mobile_row">
+      <a className={`${s.btnDark} ${s.forCreator}`} href={creatorSignup(locale)} data-cta="creator" data-cta-pos="mobile_row">
         {t.hero.creator.cta}
         <Glyph name="arrow" size={18} />
       </a>
@@ -140,11 +140,11 @@ function Founding({ locale, role }: { locale: SiteLocale; role: 'seller' | 'crea
       <p className={s.body}>{role === 'seller' ? f.sellerBody : f.creatorBody}</p>
       <div>
         {role === 'seller' ? (
-          <a className={s.btn} href={SELLER_SIGNUP} data-cta="seller" data-cta-pos="split">
+          <a className={s.btn} href={sellerSignup(locale)} data-cta="seller" data-cta-pos="split">
             {t.hero.seller.cta}
           </a>
         ) : (
-          <a className={s.btnDark} href={CREATOR_SIGNUP} data-cta="creator" data-cta-pos="split">
+          <a className={s.btnDark} href={creatorSignup(locale)} data-cta="creator" data-cta-pos="split">
             {t.hero.creator.cta}
           </a>
         )}
@@ -233,7 +233,7 @@ function WorkstationBand({ locale, config }: { locale: SiteLocale; config: SiteC
           <p className={s.lead}>{w.body.replace('{couriers}', courierList(config, locale))}</p>
         </div>
         <div>
-          <a className={s.btnDark} href={WORKSTATION_SIGNUP} data-cta="seller" data-cta-pos="final">
+          <a className={s.btnDark} href={workstationSignup(locale)} data-cta="seller" data-cta-pos="final">
             {w.cta}
             <Glyph name="arrow" size={18} />
           </a>
@@ -263,7 +263,7 @@ function ComingNext({ locale, config }: { locale: SiteLocale; config: SiteConfig
             </li>
           ))}
         </ul>
-        <a className={s.requestLink} href={requestAccessHref('campaign')}>
+        <a className={s.requestLink} href={requestAccessHref('campaign', locale)}>
           {h.comingAsk}
           <Glyph name="arrow" size={16} className={s.arrow} />
         </a>

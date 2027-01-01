@@ -25,7 +25,7 @@ export function RequestAccess({
 }) {
   if (value !== 'EARLY_ACCESS') return null;
   return (
-    <a className={s.requestLink} href={requestAccessHref(feature)}>
+    <a className={s.requestLink} href={requestAccessHref(feature, locale)}>
       {siteCopy[locale].common.requestAccess}
       <Glyph name="arrow" size={16} className={s.arrow} />
     </a>

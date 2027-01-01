@@ -15,6 +15,8 @@ import { preconnect } from 'react-dom';
 
 import { config } from './config';
 import { type Locale, translate, type StringKey } from './i18n';
+import { rememberKindForSite } from './kind-cookie';
+import { takeLang } from './lang-param';
 import { answersBelongTo } from './last-answers';
 import { getSupabase, signOutHere } from './supabase';
 
@@ -71,6 +73,27 @@ function readStoredLocale(): Locale {
   return fallbackLocale;
 }
 
+/**
+ * D8: a link from ecomsbd.com says which language its reader uses (`?lang=bn`). Kept before the
+ * first draw, then taken out of the address. Google and Apple come back to an address without
+ * it, and the kept choice is what they find.
+ */
+function keepLinkedLocale(): void {
+  if (typeof window === 'undefined') return;
+  const { lang, search } = takeLang(window.location.search);
+  if (search === window.location.search) return;
+  if (lang) {
+    fallbackLocale = lang;
+    try {
+      window.localStorage.setItem(LOCALE_KEY, lang);
+    } catch {
+      // The in-memory value above holds for this visit.
+    }
+  }
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}${search}${window.location.hash}`);
+}
+keepLinkedLocale();
+
 //: Dispatched by `setLocale`. `storage` only fires in *other* tabs, so without
 //: this the tab that made the change would be the one tab that did not update.
 const LOCALE_EVENT = 'ecomsbd:locale';
@@ -101,6 +124,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(({ data }) => {
       if (active) {
         answersBelongTo(data.session?.user.id ?? null);
+        // Nobody is logged in: the site must not offer "Open my shop" either.
+        if (!data.session) rememberKindForSite(null);
         setSession(data.session);
         setLoading(false);
       }
@@ -118,6 +143,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } else if (event === 'SIGNED_IN') {
         setEndedByUser(false);
       } else if (event === 'SIGNED_OUT') {
+        rememberKindForSite(null);
         setRecovery(false);
       }
     });

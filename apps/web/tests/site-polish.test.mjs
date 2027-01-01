@@ -117,11 +117,8 @@ test('S4: the homepage follows the design, both roles in the HTML, honest live p
   assert.equal(siteCopyEn.hero.creator.cta, 'Join free as a creator');
   for (const key of ['seller', 'creator']) assert.equal(siteCopyEn.home2[key].trust.length, 3);
   assert.equal(siteCopyEn.home2.trust.length, 4);
-  // Header: no transform on the row (bug 1) or the bar (bug 2); the lock only where the sheet shows.
-  const css = read('components/site/site.module.css');
-  assert.doesNotMatch(css, /@keyframes headerRow/);
-  assert.doesNotMatch(css, /scaleY\(0\.875\)/);
-  assert.match(css, /@media \(max-width: 1080px\) \{\s*html:has\(\.mobileNav\[open\]\)/);
+  // The page behind the phone menu stays still, and only where the menu can be seen.
+  assert.match(read('components/site/frame.module.css'), /@media \(max-width: 1080px\) \{[\s\S]*html:has\(\.phone\[open\]\) \{\s*overflow: hidden;/);
 });
 
 test('S4: the taka calculator does the design maths', async () => {

@@ -52,6 +52,8 @@ export interface SiteConfig {
     /** The public network: /deals, storefronts, /go links. */
     public: boolean;
     creator_signup: SignupState;
+    /** At least one deal is open to take now: only then does a link to the deals show (D5). */
+    open_deals: boolean;
   };
   hire: {
     enabled: boolean;
@@ -168,7 +170,7 @@ export function featureStates(c: Omit<SiteConfig, 'status'>, raw?: unknown): Rec
 }
 
 const OFF_BASE: Omit<SiteConfig, 'status'> = {
-  market: { public: false, creator_signup: 'CLOSED' },
+  market: { public: false, creator_signup: 'CLOSED', open_deals: false },
   hire: { enabled: false, campaigns: false, direct: false, swarm: false, cpm: false, explore: false },
   money: { escrow_live: false, online_payments: false },
   disputes: false,
@@ -210,7 +212,12 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
     : 'CLOSED';
   const hireOn = bool(hire.enabled);
   const base: Omit<SiteConfig, 'status'> = {
-    market: { public: bool(market.public), creator_signup: signup },
+    market: {
+      public: bool(market.public),
+      creator_signup: signup,
+      // An older API says it only through the count, which it withholds below five.
+      open_deals: bool(market.public) && (bool(market.open_deals) || count(counts.live_deals) !== null),
+    },
     hire: {
       enabled: hireOn,
       campaigns: hireOn && bool(hire.campaigns),
@@ -439,13 +446,20 @@ export function ctaPosition(value: string | null | undefined): CtaPosition | nul
 /** The sign-up links on the workspace origin; the role is preselected there and switchable. */
 export const APP_ORIGIN = 'https://app.ecomsbd.com';
 
-export function signupHref(role: 'seller' | 'creator', next?: string): string {
-  const params = new URLSearchParams({ as: role });
-  if (next) params.set('next', next);
-  return `${APP_ORIGIN}/signup?${params.toString()}`;
+/** The language of the page the link is on: the app opens in the same one (`lib/lang-param.ts`). */
+export type SiteLang = 'en' | 'bn';
+
+/** Any address in the app. Every link from the site to the app is made here, so none forgets the language. */
+export function appHref(path: string, lang: SiteLang, params: Record<string, string> = {}): string {
+  return `${APP_ORIGIN}${path}?${new URLSearchParams({ ...params, lang }).toString()}`;
 }
 
-export const loginHref = `${APP_ORIGIN}/sign-in`;
+/** Without a role the sign-up page asks for it first. */
+export function signupHref(role: 'seller' | 'creator' | null, lang: SiteLang, next?: string): string {
+  return appHref('/signup', lang, { ...(role ? { as: role } : {}), ...(next ? { next } : {}) });
+}
+
+export const loginHref = (lang: SiteLang): string => appHref('/sign-in', lang);
 
 // ------------------------------------------------- creator directory ---
 
@@ -481,14 +495,14 @@ export function directoryQuery(search: Record<string, string | string[] | undefi
 }
 
 /** A creator's sign-up link; an invite (`?ref=`) travels to the Studio (WP-M6.3). */
-export function creatorSignupHref(ref?: string | null): string {
-  return signupHref('creator', studioHref('', ref));
+export function creatorSignupHref(lang: SiteLang, ref?: string | null): string {
+  return signupHref('creator', lang, studioHref('', ref));
 }
 
 /**
  * "Request access" for an EARLY_ACCESS seller feature: sign up (or sign in) as
  * a seller, then Seller Home records the request (`POST /v1/early-access`).
  */
-export function requestAccessHref(feature: FeatureKey): string {
-  return signupHref('seller', `/home?access=${feature}`);
+export function requestAccessHref(feature: FeatureKey, lang: SiteLang): string {
+  return signupHref('seller', lang, `/home?access=${feature}`);
 }

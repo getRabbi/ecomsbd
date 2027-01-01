@@ -5,7 +5,7 @@ import { siteCopy, type SiteLocale } from '@/lib/site-copy';
 import { keepLastWords } from '@/lib/site-text';
 
 import { Glyph } from './glyphs';
-import { CREATOR_SIGNUP, SELLER_SIGNUP } from './links';
+import { creatorSignup, sellerSignup } from './links';
 import { StatusBadge } from './StatusBadge';
 import s from './site.module.css';
 
@@ -93,7 +93,7 @@ export function Door({
       <div className={s.doorActions}>
         <a
           className={role === 'seller' ? s.btn : s.btnDark}
-          href={href ?? (role === 'seller' ? SELLER_SIGNUP : CREATOR_SIGNUP)}
+          href={href ?? (role === 'seller' ? sellerSignup(locale) : creatorSignup(locale))}
           data-cta={role}
           data-cta-pos={position}
           {...(position === 'hero' ? { 'data-hero-cta': role } : {})}

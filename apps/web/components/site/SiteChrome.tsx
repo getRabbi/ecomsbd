@@ -9,7 +9,7 @@ import { renderedAt } from '@/lib/site-static';
 import { SiteBeacon } from './beacon';
 import { Footer } from './Footer';
 import { Header } from './Header';
-import { Motion } from './Motion';
+import { MEMBER_BOOT, Motion } from './Motion';
 import { PriceProvider } from './prices';
 import s from './site.module.css';
 import './fonts.css';
@@ -21,8 +21,6 @@ import './fonts.css';
  * `path` is the page's English path, so the switch lands on the same page in
  * the other language.
  */
-
-export { CREATOR_SIGNUP, SELLER_SIGNUP } from './links';
 
 /**
  * The hero's faces, Latin and Bengali (WP-S2): the headline weight and the
@@ -57,17 +55,18 @@ export function SiteShell({
 }) {
   preloadFonts(locale);
   return (
-    <div className={s.site} lang={locale} data-site="">
+    <div className={s.site} lang={locale} data-site="" suppressHydrationWarning>
+      <script dangerouslySetInnerHTML={{ __html: MEMBER_BOOT }} />
       <a className={s.skip} href="#main">
         {siteCopy[locale].common.skip}
       </a>
-      <Header locale={locale} config={config} path={path} />
+      <Header locale={locale} path={path} />
       <main id="main">
         <PriceProvider locale={locale} facts={priceFacts(config)} at={renderedAt()}>
           {children}
         </PriceProvider>
       </main>
-      <Footer locale={locale} config={config} path={path} />
+      <Footer locale={locale} config={config} />
       <SiteBeacon page={sitePageCode(path)} locale={locale} />
       <Motion />
     </div>

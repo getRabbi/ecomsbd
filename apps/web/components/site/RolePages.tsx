@@ -22,6 +22,7 @@ import { PlacementStage } from './PlacementStage';
 import type { FaqItem } from './prices';
 import { SiteShell } from './SiteChrome';
 import { SplitToggle } from './SplitToggle';
+import { Stages, Verified } from './Stages';
 import s from './site.module.css';
 
 /**
@@ -105,6 +106,7 @@ export async function SellPage({ locale }: { locale: SiteLocale }) {
       <Bento locale={locale} config={config} detail />
       <PlacementStage locale={locale} config={config} seller />
       <LaptopFrame locale={locale} />
+      <Stages locale={locale} config={config} />
       <FeeTable locale={locale} config={config} />
       <FAQ locale={locale} items={sellFaq(locale, config)} title={t.faqTitle} />
       <FinalDoors locale={locale} config={config} roles={['seller']} />
@@ -130,7 +132,7 @@ export async function EarnPage({ locale, refCode }: { locale: SiteLocale; refCod
   await perRequest();
   const config = await getSiteConfig();
   const t = siteCopy[locale].earnPage;
-  const href = creatorSignupHref(refCode);
+  const href = creatorSignupHref(locale, refCode);
   return (
     <SiteShell locale={locale} config={config} path="/earn">
       <RoleHero
@@ -151,9 +153,10 @@ export async function EarnPage({ locale, refCode }: { locale: SiteLocale; refCod
       <FlowScrub locale={locale} config={config} />
       <PlacementStage locale={locale} config={config} />
       <SplitToggle locale={locale} config={config} initial="creator" />
+      <Verified locale={locale} />
       <FAQ locale={locale} items={earnFaq(locale, config)} title={t.faqTitle} />
       <FinalDoors locale={locale} config={config} roles={['creator']} creatorHref={href} />
-      {STATIC_SITE ? <EarnRef /> : null}
+      {STATIC_SITE ? <EarnRef locale={locale} /> : null}
     </SiteShell>
   );
 }

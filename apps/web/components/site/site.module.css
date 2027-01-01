@@ -22,22 +22,24 @@
 
 .site,
 .embed {
-  --ink: #0b1220;
-  --ink-2: #3a4554;
-  --muted: #5b6673;
-  --line: #e3e8ee;
-  --line-strong: #cbd5e1;
+  --ink: #171923;
+  --ink-2: #3b4050;
+  --soft: #525868;
+  --muted: #606675;
+  --line: #e2e4ec;
+  --line-strong: #c5c9d5;
   --paper: #ffffff;
-  --band: #f5f7fa;
-  --navy: #07111e;
-  --navy-2: #0c2744;
-  --night: #0b1220;
-  --brand: #ff4500;
-  --brand-ink: #b53100;
-  --brand-on-dark: #ff7d52;
-  --brand-soft: #fff1ec;
-  --good: #0f7a45;
-  --good-soft: #e7f4ec;
+  --band: #f7f8fc;
+  --navy: #122640;
+  --navy-2: #1a3353;
+  --night: #122640;
+  --brand: #cf3800;
+  --brand-hover: #b03000;
+  --brand-ink: #a32c00;
+  --brand-on-dark: #ff8a5c;
+  --brand-soft: #fff1ea;
+  --good: #0a6b4b;
+  --good-soft: #e9f5f0;
   --info: #2c64d8;
   --info-soft: #ebf1fd;
   --font: 'Reddit Sans', 'Noto Sans Bengali', ui-sans-serif,
@@ -57,7 +59,7 @@
   --radius-lg: 24px;
   --shadow-card: 0 1px 2px rgba(11, 18, 32, 0.05), 0 8px 24px -8px rgba(11, 18, 32, 0.1);
   --shadow-float: 0 2px 6px rgba(11, 18, 32, 0.08), 0 32px 64px -16px rgba(11, 18, 32, 0.28);
-  --header-h: 64px;
+  --header-h: 72px;
   --gutter: 24px;
   --section-y: 96px;
   color-scheme: light;
@@ -83,17 +85,8 @@
 }
 
 .site :focus-visible {
-  outline: 3px solid var(--brand);
-  outline-offset: 3px;
-  border-radius: 6px;
-}
-
-/* The menu sheet holds the page still while it is open, and only where the
-   sheet can be seen (an open menu left behind on a wider screen locks nothing). */
-@media (max-width: 1080px) {
-  html:has(.mobileNav[open]) {
-    overflow: hidden;
-  }
+  outline: 3px solid #ffb596;
+  outline-offset: 2px;
 }
 
 /* WP-S5: a site preview shown inside the workspace (Seller Home's Business card). */
@@ -236,20 +229,20 @@
 
 .btn {
   background: var(--brand);
-  color: var(--ink);
+  color: #fff;
 }
 
 .btn:hover {
-  background: #ff5c22;
+  background: var(--brand-hover);
 }
 
 .btnDark {
-  background: var(--ink);
+  background: var(--navy);
   color: #fff;
 }
 
 .btnDark:hover {
-  background: #1e2838;
+  background: #0c1b30;
 }
 
 .btnGhost {
@@ -402,339 +395,29 @@ a:hover .arrow {
   margin-top: var(--s4);
 }
 
-/* -------------------------------------------------------------- header --- */
-
-.header {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  height: var(--header-h);
-}
-
-/* The bar is a layer that scales, so the page below never moves (no CLS). */
-.header::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-bottom: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.72);
-  -webkit-backdrop-filter: saturate(1.6) blur(16px);
-  backdrop-filter: saturate(1.6) blur(16px);
-  transform-origin: 50% 0;
-}
-
-/* ADR 0005: no blur → the fill moves 55% of the way to opaque (0.72 → 0.874). */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .header::before {
-    background: rgba(255, 255, 255, 0.874);
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .header::before {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: rgba(255, 255, 255, 0.874);
-  }
-}
-
-.site[data-save-data] .header::before {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  background: rgba(255, 255, 255, 0.874);
-}
-
-/* Pilot prep: over a dark section (Motion sets `data-over-dark`) a blur of the
-   dark below reads grey; the bar goes solid white at 95% instead. */
-.site .header[data-over-dark]::before {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  background: rgba(255, 255, 255, 0.95);
-}
-
-.headerRow {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--s5);
-  height: 100%;
-}
-
-/*
- * S4: once the page scrolls the bar only gains a shadow. No transform on the
- * bar or the row: a transform made the row the containing block of the fixed
- * menu sheet (49 px tall), and the scaled bar left a strip as it shrank.
- */
-@supports (animation-timeline: scroll()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .header::before {
-      animation: headerBar linear both;
-      animation-timeline: scroll(root block);
-      animation-range: 0 120px;
-    }
-  }
-}
-
-@keyframes headerBar {
-  to {
-    box-shadow: 0 6px 20px -12px rgba(11, 18, 32, 0.25);
-  }
-}
-
-.brand {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 10px;
-  color: var(--ink);
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  text-decoration: none;
-}
-
-.brandMark {
-  display: block;
-  border-radius: 8px;
-}
-
-.nav {
-  display: flex;
-  align-items: center;
-  gap: var(--s1);
-  margin-inline: auto;
-}
-
-.nav a {
-  padding: 8px 12px;
-  border-radius: 10px;
-  color: var(--ink-2);
-  font-size: 15.5px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.nav a:hover {
-  background: rgba(11, 18, 32, 0.05);
-  color: var(--ink);
-}
-
-.nav a[aria-current='page'] {
-  color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--brand);
-  border-radius: 0;
-}
-
-.headerEnd {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--s4);
-}
-
-.lang {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: #fff;
-}
-
-.lang a {
-  padding: 3px 10px;
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 13.5px;
-  font-weight: 700;
-  line-height: 1.5;
-  text-decoration: none;
-}
-
-.lang a[aria-current='true'] {
-  background: var(--ink);
-  color: #fff;
-}
-
-/* S4: on an English page this one word was the only Bangla text, and it pulled
-   the 42 KB Noto Sans Bengali 700 onto the critical path. The system face
-   (Noto on Android, Nirmala UI, Kohinoor Bangla) draws it instead. */
-.site[lang='en'] .lang a[lang='bn'] {
-  font-family: system-ui, sans-serif;
-}
-
-.login {
-  color: var(--ink);
-  font-size: 15.5px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.login:hover {
-  text-decoration: underline;
-}
-
-.menu {
-  position: relative;
-}
-
-.menu > summary,
-.mobileNav > summary {
+/* A short list, one line each, with a rule between (Stages.tsx). */
+.lines {
+  max-width: 760px;
+  margin-bottom: var(--s5);
+  padding: 0;
   list-style: none;
-  cursor: pointer;
 }
 
-.menu > summary::-webkit-details-marker,
-.mobileNav > summary::-webkit-details-marker {
-  display: none;
-}
-
-.caret {
-  transition: transform 0.2s ease;
-}
-
-.menu[open] .caret {
-  transform: rotate(180deg);
-}
-
-.menuPanel {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 10px);
-  z-index: 60;
-  display: grid;
-  gap: 6px;
-  width: 340px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: #fff;
-  box-shadow: var(--shadow-float);
-}
-
-.menuItem {
-  display: grid;
-  grid-template-columns: 40px 1fr;
-  column-gap: 12px;
-  align-items: center;
-  padding: 10px 12px;
-  border-radius: 12px;
-  text-decoration: none;
-}
-
-.menuItem:hover {
-  background: var(--band);
-}
-
-.menuIcon {
-  grid-row: span 2;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--brand-soft);
-  color: var(--brand-ink);
-}
-
-.menuItem + .menuItem .menuIcon {
-  background: #eef1f6;
-  color: var(--ink);
-}
-
-.menuItem strong {
-  font-size: 15.5px;
-}
-
-.menuItem span:last-child {
-  color: var(--muted);
-  font-size: 13.5px;
-  line-height: 1.45;
-}
-
-.mobileNav {
-  display: none;
-}
-
-.mobileToggle {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
-  color: var(--ink);
-}
-
-.iconClose,
-.mobileNav[open] .iconMenu {
-  display: none;
-}
-
-.mobileNav[open] .iconClose {
-  display: block;
-}
-
-.sheet {
-  position: fixed;
-  inset: var(--header-h) 0 0;
-  z-index: 49;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s5);
-  padding: var(--s5) var(--gutter) calc(var(--s5) + env(safe-area-inset-bottom));
-  overflow-y: auto;
-  background: #fff;
-  border-top: 1px solid var(--line);
-}
-
-.sheetNav {
-  display: grid;
-}
-
-.sheetNav a {
+.lines li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 14px 0;
+  gap: 12px;
+  padding: 16px 0;
   border-bottom: 1px solid var(--line);
-  color: var(--ink);
-  font-size: 20px;
-  font-weight: 700;
-  text-decoration: none;
 }
 
-.sheetNav a[aria-current='page'] {
-  color: var(--brand-ink);
+.lines li > span:first-child {
+  flex: 1;
 }
 
-.sheetCtas {
-  display: grid;
-  gap: var(--s3);
-}
-
-.sheetFoot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: auto;
-}
-
-@media (max-width: 1080px) {
-  .nav,
-  .menu,
-  .headerEnd > .lang,
-  .headerEnd > .login {
-    display: none;
-  }
-
-  .mobileNav {
-    display: block;
-  }
-
-  .headerEnd {
-    margin-left: auto;
-  }
+.lines svg {
+  flex: none;
+  color: var(--good);
 }
 
 /* ------------------------------------------------------------ sections --- */
@@ -1209,7 +892,7 @@ main > .section:not(:first-child):not(.eager),
   padding: 1px 7px;
   border-radius: 6px;
   background: var(--brand);
-  color: var(--ink);
+  color: #fff;
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -1549,7 +1232,7 @@ main > .section:not(:first-child):not(.eager),
 
 .flowCard:last-child .flowNum {
   background: var(--brand);
-  color: var(--ink);
+  color: #fff;
 }
 
 .flowBody {
@@ -2013,91 +1696,6 @@ main > .section:not(:first-child):not(.eager),
 
 .roleHeroGrid > .door {
   align-self: center;
-}
-
-/* --------------------------------------------------------------- footer --- */
-
-.footer {
-  padding-block: var(--s8) var(--s6);
-  background: var(--night);
-  color: #b8c2cf;
-  font-size: 15.5px;
-}
-
-.footGrid {
-  display: grid;
-  grid-template-columns: 2fr repeat(3, 1fr);
-  gap: var(--s7) var(--s5);
-}
-
-.footBrand {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: var(--s4);
-}
-
-.footer .brand {
-  color: #fff;
-}
-
-.footer h2 {
-  margin-bottom: var(--s3);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.site[lang='bn'] .footer h2 {
-  font-size: 15px;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.footer ul {
-  display: grid;
-  gap: var(--s2);
-  padding: 0;
-  list-style: none;
-}
-
-.footer a {
-  color: #d5dce6;
-  text-decoration: none;
-}
-
-.footer a:hover {
-  color: #fff;
-  text-decoration: underline;
-}
-
-.footer .lang {
-  border-color: rgba(255, 255, 255, 0.2);
-  background: transparent;
-}
-
-.footer .lang a {
-  color: #b8c2cf;
-  text-decoration: none;
-}
-
-.footer .lang a[aria-current='true'] {
-  background: #fff;
-  color: var(--ink);
-}
-
-.footBottom {
-  margin-top: var(--s7);
-  padding-top: var(--s5);
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 14px;
-}
-
-.footPay {
-  display: block;
-  margin-top: var(--s5);
 }
 
 /* ===================================== kept from WP-S1 (specimens etc.) === */
@@ -4040,7 +3638,7 @@ main > .section:not(:first-child):not(.eager),
   min-height: 34px;
   padding: 0 12px;
   background: var(--brand);
-  color: var(--ink);
+  color: #fff;
   font-size: 13px;
 }
 
