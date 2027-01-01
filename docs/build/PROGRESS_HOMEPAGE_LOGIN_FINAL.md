@@ -1,0 +1,104 @@
+# Homepage, menu, login and sign-up final UI: build ledger
+
+Brief: `docs/build/HOMEPAGE_LOGIN_FINAL_PROMPT.md`, design: `docs/design/homepage-login-final/` (both local files on the operator's machine, see L1) · Base: main `b796bae` · **One branch (`site/homepage-login-final`), one draft PR, one merge, in S7**
+
+## Now
+
+S0 is done. Next: S1, prices from one source.
+
+| Phase | What | State | Commit |
+| --- | --- | --- | --- |
+| S0 | Map, no code | done | "site-final: S0 map" |
+| S1 | Prices from one source | next | |
+| S2 | Menu, footer, language, logged-in button | | |
+| S3 | Homepage | | |
+| S4 | Fees page | | |
+| S5 | Login, sign-up, code, reset | | |
+| S6 | First steps and the phone app | | |
+| S7 | Proof, then stop | | |
+
+**Migrations:** none planned. **Flags:** none planned; code login has a build switch (L8).
+
+## S0: what the code already has, checked
+
+| Line of the brief | Result |
+| --- | --- |
+| Homepage parts | Confirmed: `SiteHome.tsx`, `HomeLive.tsx`, `lib/site-home.ts` `calcMonth` (10% buyer discount, 4.3 weeks a month) |
+| Static site | Confirmed. The public pages (`*.site.tsx`) exist only in the static build; the app answers `/sign-in`, `/reset-password` and every workspace path, and keeps the legal and support pages too |
+| Live price book | Confirmed: version 5, Free 15%, Growth 7%, Pro 5%, no later version waiting. Only `LiveFee`, `LivePayout`, `LiveOffers` and `FeeCalc` read it |
+| Login page | Confirmed, 682 lines, all states listed below |
+| First steps | Confirmed: `ShopGate`, `ShopForm`, `CreatorStart`, `StudioOnboarding`. The studio asks one thing per `next_step`: handle, topics, channel, districts, terms |
+| "The booking step already refuses without a pickup address" (D25) | **Corrected.** No courier reads the shop's pickup address. Pathao and Carrybee need a pickup store chosen on the courier account and refuse without it; RedX takes one but does not need it; Steadfast has none. The shop's own address and phone are used on labels, for the online payment form and for verification. See L9 |
+| "The name check asks the API" (D26) | **Corrected.** No such read exists; the name is checked only when it is saved. S6 adds one |
+| "Countdown, Magic link" (D17, D28) | `signInWithOtp` is not used anywhere yet; the reset page is reached by a link |
+
+### Every place that prints a price, a percent, a limit or an offer
+
+| Place | Reads today |
+| --- | --- |
+| `FeeTable`, rows | Live (seller and creator fee) |
+| `FeeTable`, one line on a phone's homepage | The build's fee. This is the 10% of bug 1 |
+| `FeesPage`: plan table, "from" line, trial line | The build's plans |
+| `PlanCalc` on `/fees` | The build's plans |
+| `FeesPage`: examples | The build's fee |
+| `FeesPage`: free SMS, calls and the bonus; packs | The build's |
+| `FeeCalc` | Live |
+| `LiveOffers` | Live; an ended offer stays until the live answer |
+| `RolePages` `sellFaq`, `SiteHome` `homeFaq`, `feesFaq`, each with its JSON-LD | The build's fee; only the sentence about withdrawals is live, and never in the JSON-LD |
+| Page descriptions (`payoutMeta`) | The build's. They are read by search engines from the HTML, so they stay the build's |
+
+Numbers that are not prices: sample orders and bids in `Specimens` (labelled samples), the 10% buyer discount of the calculator.
+
+### Every state of today's login page and its place
+
+| Today | New place |
+| --- | --- |
+| Log in: Google, Apple (when on), e-mail and password | `Login`, the same order |
+| Link "Create account" and back | The line under the form on both |
+| `?mode=signup`, `/signup?as=`, `?next=` | Same addresses, `SignUp` |
+| Role as two radio buttons | `SignUp`, two cards, first on the page |
+| `?expired=1`, and an expired session | `LoginStates`, the note above the form |
+| Google or Apple came back with an error | The same note, with the reason |
+| Wrong e-mail or password | `LoginStates`, one sentence that never says which part; after three tries the other ways come first |
+| Address not confirmed yet | The code step, `Code` |
+| Weak password | `SignUp`, the countdown and the sentence under the box |
+| Code step: 6 to 10 digits, Bangla digits, paste, resend after 60 seconds, wrong or expired code, too many tries | `Code` |
+| "Use another address" | `Code`, "Wrong address? Change it" |
+| Reset: ask, sent | `Forgot`, both states |
+| New password, only from the link | `NewPassword`; without the link: "This link is used or too old" |
+| The role could not be saved | The note on the first page after login with a retry, as today |
+| Loading, signed in already | The logo loader, then the landing page |
+| Links to terms, privacy and account deletion | Under the form |
+
+## Decisions in this build
+
+- **L1.** The brief and the design folder stay out of the commits, as in the programs before: the repository is public. The ledger holds what was decided.
+- **L2.** Base is main. PR #231 (Creator Studio) and #232 (Seller) are open and unreleased; they also change `globals.css`, `lib/i18n.ts`, `lib/session.tsx`, `lib/plans.ts` and `next.config.ts`. This branch keeps its styles in CSS modules and its words in files of its own; whoever is merged later merges main.
+- **L3.** No migration, no new table.
+- **L4.** Growth has priority support in the live price book too; the design shows it only under Pro. The page shows what the book says.
+- **L5.** Open deals and verified creators are both withheld by the API today (fewer than five), so the live strip and "Open deals" do not show after the release. That is D5 and D11, not a fault.
+- **L6.** The API's `next` price version carries the seller fee, the withdrawal fee and the plans, but not the creator fee, the free credit, the bonus and the packs. S1 adds them to the answer (fields are only added).
+- **L7.** Page descriptions for search engines keep the numbers of the build. Everything a visitor can read on the page follows D1.
+- **L8.** Code login is behind `NEXT_PUBLIC_EMAIL_CODE_LOGIN` (web) and a `--dart-define` of the same name (phone), both off.
+- **L9.** The booking panel asks once for the pickup address and phone when the shop has none, on the web and on the phone. The API does not start to refuse: phones with an older app would meet an error they cannot solve.
+
+## Blockers
+
+None.
+
+## Operator actions
+
+- [ ] **Today, without waiting for this work:** build and deploy the public site once (`npm run site:build`, `npm run site:deploy` in `apps/web`), so the new fee is everywhere. Check `/fees` afterwards.
+- [ ] Supabase, Authentication, Emails: Magic link template with the code only, like Confirm signup. Then switch on code login.
+- [ ] Say if the code and the reset link should last one hour. The screens say one hour; they must match the Supabase setting.
+- [ ] Turnstile key, if you want the bot check.
+- [ ] Real pictures of creators and products with written permission, when you have them.
+- [ ] Which support channel should "Talk to support" open?
+
+## Later, not built
+
+- Login by phone number (D29): each login costs an SMS and needs limits of its own against abuse.
+
+## Log
+
+- 2027-01-01: S0 done. Code, design, open pull requests, `RELEASE_ORDER.md` and the live price book read.
