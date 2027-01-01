@@ -10,7 +10,8 @@ the creator's receive method, ledger history and disputes.
 
 Money reads need ``market.money`` in a shop; actions need ``market.money`` on
 both sides. Disputes: open and answer with ``market.manage`` or
-``market.money``; opening needs ``market_disputes_enabled``.
+``market.money``; opening needs ``market_disputes_enabled``, except "I was not paid" for a
+payment the seller marked as sent: silence can settle that one.
 
 A seller sees the creator's receive method only on that seller's own DIRECT
 statements (§3.13); a creator never sees the seller's platform fee.
@@ -69,7 +70,12 @@ from app.market_ledger.models import (
 from app.market_ledger.modes import settlement_mode_for
 from app.market_ledger.owed import Owed, days_late, owed, split
 from app.market_ledger.service import LedgerService
-from app.market_ledger.statements import AUTO_CONFIRM_DAYS, MAX_PROOF_BYTES, StatementService
+from app.market_ledger.statements import (
+    MAX_PROOF_BYTES,
+    StatementService,
+    confirms_at,
+    reports_open_since,
+)
 from app.tenants.models import TenantKind
 from app.tenants.roles import Permission
 
@@ -146,7 +152,9 @@ Escrow = Annotated[EscrowService, Depends(_escrow)]
 # ----------------------------------------------------------------- views ---
 
 
-def _statement_view(row: MarketStatement, *, seller: bool) -> dict[str, Any]:
+def _statement_view(
+    row: MarketStatement, *, seller: bool, since: datetime | None = None
+) -> dict[str, Any]:
     view: dict[str, Any] = {
         "id": row.id,
         "seller_tenant_id": row.seller_tenant_id,
@@ -167,11 +175,9 @@ def _statement_view(row: MarketStatement, *, seller: bool) -> dict[str, Any]:
         "due_at": row.due_at,
         "overdue_at": row.overdue_at,
         "created_at": row.created_at,
-        # Said nothing by then: it counts as received.
+        # Said nothing by then: it counts as received. ``None``: it waits for an answer.
         "check_until": (
-            row.marked_at + timedelta(days=AUTO_CONFIRM_DAYS)
-            if row.state == StatementState.PAID_MARKED and row.marked_at
-            else None
+            confirms_at(row.marked_at, since) if row.state == StatementState.PAID_MARKED else None
         ),
     }
     if seller:
@@ -440,9 +446,13 @@ async def statement_not_received(
     principal: Money,
     db: DbSession,
     settings: SettingsDep,
+    statements: Statements,
     disputes: Disputes,
 ) -> dict[str, Any]:
-    await _require_disputes(db)
+    statement = await statements.get(statement_id)
+    if statement.state in (StatementState.OPEN, StatementState.OVERDUE):
+        # Nothing was marked as sent, so nothing can settle by itself: an ordinary dispute.
+        await _require_disputes(db)
     row = await disputes.open(
         principal.require_tenant(),
         kind="NON_PAYMENT",
@@ -469,6 +479,7 @@ async def statement_mark_paid(
     payload: MarkPaidPayload,
     principal: Money,
     statements: Statements,
+    db: DbSession,
     settings: SettingsDep,
 ) -> dict[str, Any]:
     row = await statements.mark_paid(
@@ -478,7 +489,8 @@ async def statement_mark_paid(
         payload.trx_ref,
         change=payload.change,
     )
-    return _statement_view(row, seller=True) | await _proof(settings, row, seller=True)
+    since = await reports_open_since(db)
+    return _statement_view(row, seller=True, since=since) | await _proof(settings, row, seller=True)
 
 
 @seller_router.post(
@@ -490,12 +502,14 @@ async def statement_proof(
     statement_id: uuid.UUID,
     principal: Money,
     statements: Statements,
+    db: DbSession,
     settings: SettingsDep,
     image: Annotated[UploadFile, File()],
 ) -> dict[str, Any]:
     content = await image.read(MAX_PROOF_BYTES + 1)
     row = await statements.add_proof(statement_id, principal.require_tenant(), content)
-    return _statement_view(row, seller=True) | await _proof(settings, row, seller=True)
+    since = await reports_open_since(db)
+    return _statement_view(row, seller=True, since=since) | await _proof(settings, row, seller=True)
 
 
 @seller_router.get("/fee-invoices", summary="Monthly marketplace fee invoices")
@@ -772,9 +786,12 @@ async def list_statements(
         await _creators(db, settings, {r.creator_tenant_id for r in rows[:50]}) if seller else {}
     )
     names = {} if seller else await _names(db, rows[:50], seller=False)
+    marked = any(row.state == StatementState.PAID_MARKED for row in rows[:50])
+    since = await reports_open_since(db) if marked else None
     items = []
     for row in rows[:50]:
-        view = _statement_view(row, seller=seller) | await _proof(settings, row, seller=seller)
+        view = _statement_view(row, seller=seller, since=since)
+        view |= await _proof(settings, row, seller=seller)
         if seller:
             who = people.get(row.creator_tenant_id)
             view["creator"] = who
@@ -802,7 +819,9 @@ async def get_statement(
     if row is None:
         raise NotFoundError("Statement not found")
     seller = not _is_creator(principal)
-    view = _statement_view(row, seller=seller) | await _proof(settings, row, seller=seller)
+    since = await reports_open_since(db) if row.state == StatementState.PAID_MARKED else None
+    view = _statement_view(row, seller=seller, since=since)
+    view |= await _proof(settings, row, seller=seller)
     view["counterpart"] = (await _names(db, [row], seller=seller)).get(
         row.creator_tenant_id if seller else row.seller_tenant_id, ""
     )

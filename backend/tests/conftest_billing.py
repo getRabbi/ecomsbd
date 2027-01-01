@@ -176,6 +176,20 @@ class FakePlayProducts:
         return self.voided
 
 
+def packs_run(monkeypatch: pytest.MonkeyPatch, *, sms: bool = True, calls: bool = True) -> None:
+    """For one test the platform can (or cannot) send SMS and make calls for every shop."""
+    from app.billing import pack_use
+
+    async def sends(_db: Any) -> bool:
+        return sms
+
+    async def runs(_db: Any, _tenant: Any, _switch: Any) -> bool:
+        return calls
+
+    monkeypatch.setattr(pack_use, "sms_can_be_sent", sends)
+    monkeypatch.setattr(pack_use, "runs_for_shop", runs)
+
+
 def meter(
     monkeypatch: pytest.MonkeyPatch,
     *,

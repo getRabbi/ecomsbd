@@ -20,6 +20,10 @@ const _parseNotes = <String, String>{
       'pd.w.deliverySeparate',
   'Delivery charge is not clear — check it': 'pd.w.deliveryUnclear',
   'An advance or a discount is mentioned — check the COD': 'pd.w.takenOff',
+  'The amounts for total, paid and due do not add up — check the COD':
+      'pd.w.paymentConflict',
+  'The message says all of it is paid — check that nothing is left to collect':
+      'pd.w.paidInFull',
   'Could not read this text. Please enter the order manually.':
       'pd.w.unreadable',
 };
@@ -46,6 +50,12 @@ const chatOrderEn = <String, String>{
       'The delivery charge is written separately. Check that the COD includes it.',
   'pd.w.deliveryUnclear': 'The delivery charge is not clear. Check it.',
   'pd.w.takenOff': 'An advance or a discount is mentioned. Check the COD.',
+  'pd.w.paymentConflict':
+      'The total, the paid and the due amounts do not add up. Check the COD.',
+  'pd.w.paidInFull':
+      'The message says all of it is paid. Check that nothing is left to collect.',
+  'oc.paidAlready': 'Already paid: {paid}',
+  'oc.confirmCod': 'I checked it: the courier collects {cod}.',
   'pd.w.unreadable': 'Could not read this message. Fill in the order yourself.',
   // Inbox: chat orders.
   'inbox.description':
@@ -279,6 +289,12 @@ const chatOrderBn = <String, String>{
       'ডেলিভারি চার্জ আলাদা লেখা। COD-এর মধ্যে এটি ধরা আছে কি না দেখে নিন।',
   'pd.w.deliveryUnclear': 'ডেলিভারি চার্জ পরিষ্কার নয়। দেখে নিন।',
   'pd.w.takenOff': 'অগ্রিম বা ছাড়ের কথা আছে। COD দেখে নিন।',
+  'pd.w.paymentConflict':
+      'মোট, পরিশোধ আর বাকি টাকার হিসাব মিলছে না। COD দেখে নিন।',
+  'pd.w.paidInFull':
+      'মেসেজে পুরো টাকা পরিশোধের কথা আছে। আর কিছু নেওয়া বাকি আছে কি না দেখে নিন।',
+  'oc.paidAlready': 'আগেই পরিশোধ: {paid}',
+  'oc.confirmCod': 'আমি দেখে নিয়েছি: কুরিয়ার {cod} নেবে।',
   'pd.w.unreadable': 'মেসেজটি পড়া যায়নি। অর্ডারটি নিজে লিখুন।',
   'inbox.description':
       'Messenger ও WhatsApp চ্যাটের অর্ডার — আপনি দেখে নিশ্চিত করবেন।',

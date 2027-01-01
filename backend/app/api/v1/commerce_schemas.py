@@ -523,8 +523,15 @@ class ParseResponse(BaseModel):
     district: str | None = None
     thana: str | None = None
     items: list[ParsedItemResponse] = Field(default_factory=list)
-    #: The COD the message states; a sum nobody wrote is only in ``pricing``.
+    #: The COD the message states; a sum nobody wrote is only in ``pricing``. With something
+    #: paid already it is what is left, worked out or not: a form that finds nothing here
+    #: collects the whole total.
     cod_amount_paisa: int | None = None
+    #: What the message says was paid already (P0-03).
+    paid_paisa: int | None = None
+    #: The amounts for total, paid and due disagree or leave a doubt: the seller confirms
+    #: the COD before the order is made.
+    confirm_cod: bool = False
     #: The delivery charge the message states (0 = free), never an item (QA-13).
     delivery_fee_paisa: int | None = None
     #: The message says its amounts already hold the delivery charge.

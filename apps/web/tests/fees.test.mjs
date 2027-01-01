@@ -224,3 +224,12 @@ test('no copy says 10 % where it means the Free fee', () => {
   assert.match(terms, /15% on Free/);
   assert.match(terms, /ফ্রি প্ল্যানে ১৫%/);
 });
+
+test('a pack this shop cannot use is explained in both languages, once per kind', async () => {
+  const { feesCopy, notUsableKeys } = await import('../lib/fees.ts');
+  const calls = { code: 'CALLS_100', kind: 'CALLS' };
+  assert.deepEqual(notUsableKeys({ packs: [], not_usable: [calls, { ...calls, code: 'CALLS_500' }, { code: 'SMS_200', kind: 'SMS' }] }), ['noCalls', 'noSms']);
+  // An API from before this field: every pack is as it was.
+  assert.deepEqual(notUsableKeys({ packs: [calls] }), []);
+  for (const key of ['noCalls', 'noSms', 'callsOff']) assert.ok(feesCopy.en[key] && feesCopy.bn[key] && feesCopy.en[key] !== feesCopy.bn[key], key);
+});

@@ -826,8 +826,6 @@ const sellerFinalEn = <String, String>{
   's.pay.sent': 'I sent {sum}',
   's.pay.sending': 'Sending',
   's.pay.done': '{name} will check it',
-  's.pay.doneWeek':
-      '{name} has 7 days to say if {sum} came. No answer counts as paid.',
   's.pay.doneJob': '{name} checks it and tells us when {sum} came.',
   's.pay.free': 'New creators can join your products again now.',
   's.pay.next': 'Pay the next one, {name} {sum}',
@@ -838,7 +836,7 @@ const sellerFinalEn = <String, String>{
   's.pay.seeJob': 'See the job',
   's.pay.change': 'Change the TrxID',
   's.pay.changeGo': 'Save the new TrxID',
-  's.pay.changeHint': '{name} is told again and has 7 more days.',
+  's.pay.changeHint': '{name} is told again and checks it once more.',
   's.pay.changed': 'Saved. {name} is told about it.',
   's.pay.talk': 'Talk to {name}',
   's.pay.message': 'Message {name}',
@@ -1973,8 +1971,6 @@ const sellerFinalBn = <String, String>{
   's.pay.sent': '{sum} পাঠিয়েছি',
   's.pay.sending': 'পাঠানো হচ্ছে',
   's.pay.done': '{name} দেখে জানাবেন',
-  's.pay.doneWeek':
-      '{sum} পেয়েছেন কি না জানাতে {name}-এর হাতে ৭ দিন আছে। কিছু না বললে টাকা পেয়েছেন ধরা হবে।',
   's.pay.doneJob': '{name} মিলিয়ে দেখে {sum} এসেছে কি না জানাবেন।',
   's.pay.free': 'নতুন ক্রিয়েটর আবার আপনার পণ্যে আসতে পারবে।',
   's.pay.next': 'পরের জন, {name} {sum}',
@@ -1985,8 +1981,7 @@ const sellerFinalBn = <String, String>{
   's.pay.seeJob': 'কাজটি দেখুন',
   's.pay.change': 'TrxID বদলান',
   's.pay.changeGo': 'নতুন TrxID রাখুন',
-  's.pay.changeHint':
-      '{name} আবার জানতে পারবেন, আর মিলিয়ে দেখতে আরও ৭ দিন পাবেন।',
+  's.pay.changeHint': '{name} আবার জানতে পারবেন, আর আবার মিলিয়ে দেখবেন।',
   's.pay.changed': 'রাখা হয়েছে। {name}-কে জানানো হয়েছে।',
   's.pay.talk': '{name}-এর সঙ্গে কথা বলুন',
   's.pay.message': '{name}-কে মেসেজ দিন',

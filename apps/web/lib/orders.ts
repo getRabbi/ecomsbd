@@ -42,6 +42,11 @@ export interface ParseResult {
   delivery_included?: boolean;
   items_total_paisa?: number | null;
   calculated_paisa?: number | null;
+  /** What the message says was paid already; absent from an older API. */
+  paid_paisa?: number | null;
+  /** Total, paid and due disagree or leave a doubt: the seller says yes to the COD first. */
+  confirm_cod?: boolean;
+  uncertain_fields?: string[];
   notes: string | null;
   confidence: Record<string, number>;
   parser: string;
@@ -84,14 +89,20 @@ export function pasteMoney(result: ParseResult) {
   const cod = pricing ? pricing.cod_amount_paisa : result.cod_amount_paisa;
   const calculated = result.calculated_paisa ?? null;
   const written = cod !== null && pricing?.cod_source !== 'CATALOG';
+  const paid = result.paid_paisa ?? null;
+  // What the prices say is still to collect.
+  const left = calculated === null ? null : calculated - (paid ?? 0);
   return {
     itemsTotal: result.items_total_paisa ?? null,
     delivery: pricing?.delivery_fee_paisa ?? null,
     deliveryIncluded: Boolean(result.delivery_included),
     cod,
+    paid,
+    /** The COD is worked out from payment lines, or they disagree: it is asked, not told. */
+    confirm: Boolean(result.confirm_cod),
     written,
     /** The sum beside a written COD that is not the same: shown, never swapped in. */
-    differs: written && calculated !== null && calculated !== cod ? calculated : null,
+    differs: written && left !== null && left !== cod ? left : null,
   };
 }
 
@@ -106,6 +117,8 @@ const PARSE_NOTES: Record<string, string> = {
   'Delivery charge is written separately — check that the COD includes it': 'deliverySeparate',
   'Delivery charge is not clear — check it': 'deliveryUnclear',
   'An advance or a discount is mentioned — check the COD': 'takenOff',
+  'The amounts for total, paid and due do not add up — check the COD': 'paymentConflict',
+  'The message says all of it is paid — check that nothing is left to collect': 'paidInFull',
   'Could not read this text. Please enter the order manually.': 'unreadable',
 };
 

@@ -150,21 +150,31 @@ class _PackShopState extends ConsumerState<PackShop>
             }),
             key: const ValueKey<String>('packs-ahead'),
           );
+    final closed = <Widget>[
+      for (final key in _shelf.notUsableKeys)
+        Text(
+          context.tr(key),
+          key: ValueKey<String>('packs-$key'),
+          style: EcomsbdType.caption,
+        ),
+    ];
     if (!_shelf.available || pack == null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           SectionHeader(title: context.tr('fee.packsTitle')),
           ?ahead,
-          GlassCard(
-            child: Text(
-              context.tr(
-                _shelf.unavailableReason == 'NO_ACCOUNTS'
-                    ? 'plan.payOff'
-                    : 'fee.packsOff',
+          ...closed,
+          if (pack != null || closed.isEmpty)
+            GlassCard(
+              child: Text(
+                context.tr(
+                  _shelf.unavailableReason == 'NO_ACCOUNTS'
+                      ? 'plan.payOff'
+                      : 'fee.packsOff',
+                ),
               ),
             ),
-          ),
         ],
       );
     }
@@ -179,6 +189,13 @@ class _PackShopState extends ConsumerState<PackShop>
           subtitle: context.tr(play ? 'fee.packsPlay' : 'fee.packsTrx'),
         ),
         ?ahead,
+        ...closed,
+        if (_shelf.packs.any((item) => item.switchedOff))
+          Text(
+            context.tr('fee.callsOff'),
+            key: const ValueKey<String>('packs-calls-off'),
+            style: EcomsbdType.caption,
+          ),
         GlassCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

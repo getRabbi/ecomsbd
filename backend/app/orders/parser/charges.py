@@ -19,7 +19,6 @@ __all__ = [
     "UnitPrice",
     "is_delivery_name",
     "money_spans",
-    "strip_adjustments",
     "take_delivery",
     "take_unit_price",
 ]
@@ -234,19 +233,3 @@ def money_spans(text: str) -> list[tuple[int, int, int]]:
         if value is not None and _MIN_PAISA <= value <= _MAX_PAISA:
             spans.append((match.start(), match.end(), value))
     return spans
-
-
-#: Money already paid or taken off. Never an item and never the COD.
-_ADJUST_RE = re.compile(
-    r"(?i)(?:^|(?<=[\s,;+&\-]))(?:advance(?:d)?(?:\s*(?:paid|payment))?|discount|less|ogrim"
-    r"|অগ্রিম|এডভান্স|অ্যাডভান্স|ডিসকাউন্ট|ছাড়|ছাড়)"
-    rf"{_IS}{_money('m')}"
-)
-
-
-def strip_adjustments(line: str) -> tuple[str, bool]:
-    """``line`` without an advance or a discount, and whether it named one."""
-    match = _ADJUST_RE.search(line)
-    if match is None:
-        return line, False
-    return _tidy(_cut(line, match)), True

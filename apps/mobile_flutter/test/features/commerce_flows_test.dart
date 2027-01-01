@@ -265,6 +265,65 @@ void main() {
       expect(find.byKey(const ValueKey('oc.codDiffers')), findsNothing);
     });
 
+    testWidgets('a COD left after an advance is confirmed before saving', (
+      tester,
+    ) async {
+      final harness = CommerceHarness()
+        ..adapter.onJson('POST', '/orders/parse', <String, dynamic>{
+          'customer_name': 'LAUNCH TEST',
+          'phones': <String>['01700000012'],
+          'selected_phone': '01700000012',
+          'address': 'Mirpur 10, Dhaka',
+          'items': <dynamic>[
+            <String, dynamic>{
+              'name': 'Shirt',
+              'quantity': 1,
+              'unit_price_paisa': 120000,
+            },
+          ],
+          'cod_amount_paisa': 90000,
+          'paid_paisa': 20000,
+          'confirm_cod': true,
+          'confidence': <String, dynamic>{'amount': 0.25},
+          'warnings': <String>[
+            'The amounts for total, paid and due do not add up — check the COD',
+          ],
+          'needs_phone_selection': false,
+          'is_low_confidence': false,
+          'source_text': 'Shirt, total 1200, paid 200, due 900',
+        })
+        ..adapter.onJson('POST', '/orders', <String, dynamic>{
+          'order': orderJson(),
+          'duplicate_check': null,
+        });
+      await pumpCommerceScreen(
+        tester,
+        const OrderComposeScreen(startWithPaste: true),
+        harness: harness,
+      );
+      await tester.enterText(
+        find.byType(TextFormField).first,
+        'Shirt, total 1200, paid 200, due 900',
+      );
+      await tester.tap(find.text('Read the message'));
+      await settle(tester);
+      expect(
+        find.text(
+          'The total, the paid and the due amounts do not add up. Check the COD.',
+        ),
+        findsOneWidget,
+      );
+
+      await tapAfterScroll(tester, find.text('Save order'));
+      expect(harness.adapter.to('POST', '/orders'), isEmpty);
+
+      expect(find.byKey(const ValueKey('oc.paidAlready')), findsOneWidget);
+      await tapAfterScroll(tester, find.byKey(const ValueKey('oc.confirmCod')));
+      await tapAfterScroll(tester, find.text('Save order'));
+      final body = harness.adapter.to('POST', '/orders').single.jsonBody;
+      expect(body['cod_amount_paisa'], 90000);
+    });
+
     testWidgets('a COD typed by hand is kept and flagged', (tester) async {
       final harness = CommerceHarness()
         ..adapter.onJson('POST', '/orders', <String, dynamic>{

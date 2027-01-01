@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Collection, Sequence
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 import sqlalchemy as sa
@@ -22,7 +22,7 @@ from app.hires.models import Hire, HireMilestone, MilestoneKind, MilestoneState
 from app.market.images import image_urls
 from app.market_ledger.models import MarketStatement, StatementState
 from app.market_ledger.owed import Owed, days_late
-from app.market_ledger.statements import AUTO_CONFIRM_DAYS
+from app.market_ledger.statements import confirms_at, reports_open_since
 
 __all__ = [
     "DUE",
@@ -211,6 +211,8 @@ async def views(
             )
         )
         disputes = {statement: (key, by) for statement, key, by in found.tuples() if statement}
+    weeks_sent = any(r.kind == "WEEK" and state_of(r) == SENT for r in rows)
+    since = await reports_open_since(db) if weeks_sent else None
     out = []
     for r in rows:
         state = state_of(r)
@@ -244,9 +246,7 @@ async def views(
                 "sent_at": ensure_utc(r.sent_at) if r.sent_at else None,
                 # Said nothing by then: it counts as received. A job's payment waits for a yes.
                 "check_until": (
-                    ensure_utc(r.marked_at) + timedelta(days=AUTO_CONFIRM_DAYS)
-                    if week and state == SENT and r.marked_at
-                    else None
+                    confirms_at(r.marked_at, since) if week and state == SENT else None
                 ),
                 "confirmed_at": ensure_utc(r.confirmed_at) if r.confirmed_at else None,
                 "auto_confirmed": r.settled_reason == "AUTO_CONFIRMED",

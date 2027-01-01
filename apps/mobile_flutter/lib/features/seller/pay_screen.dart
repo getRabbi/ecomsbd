@@ -536,13 +536,10 @@ class _PaidNow extends StatelessWidget {
               liveRegion: true,
               child: Text(
                 <String>[
-                  context.mv(
-                    row.week ? 's.pay.doneWeek' : 's.pay.doneJob',
-                    <String, Object?>{
-                      'name': row.firstName,
-                      'sum': context.taka(row.amountPaisa),
-                    },
-                  ),
+                  context.mv('s.pay.doneJob', <String, Object?>{
+                    'name': row.firstName,
+                    'sum': context.taka(row.amountPaisa),
+                  }),
                   if (wasBlocked && data != null)
                     still == null
                         ? context.mv('s.pay.free')

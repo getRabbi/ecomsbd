@@ -6,7 +6,7 @@ import { CodeField } from '@/components/fees/CodeField';
 import { OnlineCheckout } from '@/components/fees/OnlineCheckout';
 import { Card, Chip, ErrorState, type Tone } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { feesCopy, fillFee, taka, type Packs } from '@/lib/fees';
+import { feesCopy, fillFee, notUsableKeys, taka, type Packs } from '@/lib/fees';
 import { formatDate } from '@/lib/money';
 import { isBdMobile, isTrx, cleanTrx, methodKey, refusalKey, stateKey, type ManualPaymentSubmission, type SubmissionState } from '@/lib/manual-payment';
 import { isOnline, onlineCopy, showForm } from '@/lib/online-pay';
@@ -67,6 +67,12 @@ export function PackShop({ data, start, onChanged }: { data: Packs; /** The pack
 
   // E8: while SMS and calls are free, the day that ends is said first.
   const ahead = data.free_until ? <p data-testid="packs-ahead">{fillFee(c.packsAhead, { date: formatDate(data.free_until, { locale }) })}</p> : null;
+  // A pack of a service that does not run for this shop is never offered, only explained.
+  const closed = notUsableKeys(data).map((key) => (
+    <p key={key} className="card__hint" data-testid={`packs-${key}`}>
+      {c[key]}
+    </p>
+  ));
   const online = data.online?.available ? data.online : null;
   if ((!data.available && !online) || !pack) {
     const why = data.unavailable_reason;
@@ -82,7 +88,10 @@ export function PackShop({ data, start, onChanged }: { data: Packs; /** The pack
             ))}
           </ul>
         )}
-        <p className="card__hint">{why === 'FREE_NOW' ? c.packsFree : why === 'NO_ACCOUNTS' ? c.packsNoNumber : c.packsOff}</p>
+        {closed}
+        {data.packs.length > 0 || closed.length === 0 ? (
+          <p className="card__hint">{why === 'FREE_NOW' ? c.packsFree : why === 'NO_ACCOUNTS' ? c.packsNoNumber : c.packsOff}</p>
+        ) : null}
       </Card>
     );
   }
@@ -145,6 +154,8 @@ export function PackShop({ data, start, onChanged }: { data: Packs; /** The pack
           </label>
         ))}
       </fieldset>
+      {closed}
+      {pack.switched_off ? <p className="card__hint" data-testid="packs-calls-off">{c.callsOff}</p> : null}
       <CodeField context={{ place: 'PACK', pack_code: code }} onUsed={onChanged} label={c.packCode} />
       {online && !payOnline ? (
         <p>

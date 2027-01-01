@@ -137,7 +137,7 @@ function PaidNow({ row, data, reference, onNext, onClose }: { row: PayRow; data:
         </svg>
       </span>
       <p>
-        {t(row.kind === 'WEEK' ? 's.pay.doneWeek' : 's.pay.doneJob', { name, sum })} {wasBlocked ? (still ? blockWords(still, say) : t('s.pay.free')) : ''}
+        {t('s.pay.doneJob', { name, sum })} {wasBlocked ? (still ? blockWords(still, say) : t('s.pay.free')) : ''}
       </p>
       {reference ? <p className="sf-soft">{num(paidLine(reference))}</p> : null}
       {next ? (

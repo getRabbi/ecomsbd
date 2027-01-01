@@ -678,6 +678,8 @@ class ParsedOrder {
     this.items = const <ParsedItem>[],
     this.codAmountPaisa,
     this.deliveryFeePaisa,
+    this.paidPaisa,
+    this.confirmCod = false,
     this.notes,
   });
 
@@ -696,6 +698,8 @@ class ParsedOrder {
     ],
     codAmountPaisa: json['cod_amount_paisa'] as int?,
     deliveryFeePaisa: json['delivery_fee_paisa'] as int?,
+    paidPaisa: json['paid_paisa'] as int?,
+    confirmCod: json['confirm_cod'] as bool? ?? false,
     notes: json['notes'] as String?,
     confidence: <String, double>{
       for (final entry
@@ -725,6 +729,13 @@ class ParsedOrder {
 
   /// The delivery charge the message states, never an item (QA-13).
   final int? deliveryFeePaisa;
+
+  /// What the message says was paid already; the COD is what is left.
+  final int? paidPaisa;
+
+  /// Total, paid and due disagree or leave a doubt: the seller says yes to the
+  /// COD before the order is saved.
+  final bool confirmCod;
   final String? notes;
 
   /// Per field, 0.0–1.0. Drives the "check this" markers on the review form.

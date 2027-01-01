@@ -225,6 +225,45 @@ void main() {
     }
   }
 
+  testWidgets('"Not received" is there with disputes off', (tester) async {
+    final auth = await _pump(
+      tester,
+      const Scaffold(
+        body: SingleChildScrollView(child: CreatorPaymentsSection()),
+      ),
+      locale: AppLocale.en,
+      kind: 'CREATOR',
+      routes: (auth) {
+        auth.adapter
+          ..onJson('GET', '/market/money/summary', <String, dynamic>{
+            'settlement_mode': 'DIRECT',
+            'disputes_enabled': false,
+            'statements': <String, dynamic>{},
+            'receive_method': <String, dynamic>{'set': false},
+          })
+          ..onJson('GET', '/market/statements', <String, dynamic>{
+            'items': <Map<String, dynamic>>[
+              _statement(state: 'PAID_MARKED', counterpart: 'Noor Fashion'),
+            ],
+          })
+          ..onJson(
+            'POST',
+            '/market/statements/st-1/not-received',
+            <String, dynamic>{'id': 'd-1', 'state': 'OPEN'},
+          );
+      },
+    );
+    await tester.tap(find.textContaining(moneyEn['money.state.PAID_MARKED']!));
+    await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+    await tester.enterText(find.byType(TextField), 'Nothing came to my bKash');
+    await tester.tap(find.text(moneyEn['money.notReceived']!));
+    await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+    expect(
+      auth.adapter.to('POST', '/market/statements/st-1/not-received'),
+      hasLength(1),
+    );
+  });
+
   for (final locale in AppLocale.values) {
     testWidgets(
       'creator payments fit 360×800 and Received is one tap (${locale.name})',

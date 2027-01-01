@@ -130,7 +130,8 @@ function StatementDetailView({ id, disputesEnabled, onChanged }: { id: string; d
             <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={() => void act(`/market/statements/${id}/received`)}>
               {t('money.markReceived')}
             </button>
-            {disputesEnabled ? (
+            {/* "Not received" answers a payment the shop marked as sent, with disputes off too. */}
+            {disputesEnabled || data.state === 'PAID_MARKED' ? (
               <>
                 <input className="input" maxLength={1000} placeholder={t('money.notReceivedWhy')} aria-label={t('money.notReceivedWhy')} value={why} onChange={(event) => setWhy(event.target.value)} />
                 <button type="button" className="btn btn--sm" disabled={busy || why.trim().length < 3} onClick={() => void act(`/market/statements/${id}/not-received`, { summary: why.trim() })}>

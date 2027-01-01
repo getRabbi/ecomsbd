@@ -373,7 +373,13 @@ async def parse_order_text(
             )
             for item, line in zip(parsed.items, pasted.items, strict=True)
         ],
-        cod_amount_paisa=parsed.cod_amount_paisa,
+        cod_amount_paisa=(
+            pasted.cod_amount_paisa
+            if parsed.cod_amount_paisa is None and parsed.paid_paisa
+            else parsed.cod_amount_paisa
+        ),
+        paid_paisa=parsed.paid_paisa,
+        confirm_cod=parsed.confirm_cod,
         delivery_fee_paisa=parsed.delivery_fee_paisa,
         delivery_included=parsed.delivery_included,
         items_total_paisa=pasted.items_total_paisa,

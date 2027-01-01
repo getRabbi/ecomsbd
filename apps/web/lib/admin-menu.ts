@@ -12,6 +12,7 @@ export type QueueKey =
   | 'payments'
   | 'online_payments'
   | 'withdrawals'
+  | 'held_payments'
   | 'verification'
   | 'early_access'
   | 'support'
@@ -65,7 +66,7 @@ export const MENU: MenuGroup[] = [
       { page: '/moderation', label: 'Listings, Today, reviews', needs: 'admin.market_moderate', waits: ['listings', 'briefs', 'reviews', 'today_cards', 'intros'] },
       { page: '/commissions', label: 'Held commissions', needs: 'admin.market_moderate', waits: ['commissions'] },
       { page: '/view-flags', label: 'View counts to check', needs: 'admin.market_moderate', waits: ['view_flags'] },
-      { page: '/market-money', label: 'Statements and invoices', needs: 'admin.ops_read' },
+      { page: '/market-money', label: 'Statements and invoices', needs: 'admin.ops_read', waits: ['held_payments'] },
       { page: '/matching', label: 'Matching', needs: 'admin.market_moderate' },
     ],
   },
@@ -105,6 +106,7 @@ export const QUEUES: Record<QueueKey, { page: string; label: string }> = {
   payments: { page: '/payments', label: 'Payments to check' },
   online_payments: { page: '/payments/online', label: 'Online payments to look at' },
   withdrawals: { page: '/withdrawals', label: 'Withdrawals to send' },
+  held_payments: { page: '/market-money', label: 'Creator payments with no answer' },
   verification: { page: '/access-requests', label: 'Accounts to verify' },
   support: { page: '/support', label: 'New support cases' },
   feedback: { page: '/feedback', label: 'New feedback' },

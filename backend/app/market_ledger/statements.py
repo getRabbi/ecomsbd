@@ -12,8 +12,11 @@ creator) pair roll into one statement for the week that just ended:
 * nothing left to pay → SETTLED at once (``NOTHING_DUE``).
 
 The seller pays outside ecomsbd and taps **Mark paid** (TrxID optional); the
-creator taps **Received** (or **Not received** → a NON_PAYMENT dispute). A
-PAID_MARKED statement auto-confirms after 7 days unless disputed. Unpaid after
+creator taps **Received** (or **Not received** → a NON_PAYMENT dispute, which
+works with ``market_disputes_enabled`` off too). A PAID_MARKED statement
+auto-confirms after 7 days unless disputed, and only while that flag has been on
+for those 7 days: installed phone apps hide **Not received** when it is off. The
+others wait for the creator or for support (:func:`held_clause`). Unpaid after
 ``MARKET_STATEMENT_DUE_DAYS`` → OVERDUE: the seller's listings take no new
 contracts (:func:`seller_overdue`, installed into ``contracts.set_overdue_check``)
 and both parties hear about it. An unpaid fee invoice past its due date counts
@@ -36,7 +39,8 @@ from app.commissions.models import (
     MarketCommission,
     MarketCommissionAdjustment,
 )
-from app.core.clock import utc_now
+from app.common.feature_flags import FeatureFlag, FlagKey
+from app.core.clock import ensure_utc, utc_now
 from app.core.config import Settings
 from app.core.errors import (
     AppError,
@@ -47,6 +51,7 @@ from app.core.errors import (
 )
 from app.core.logging import get_logger
 from app.db.tenancy import allow_cross_tenant
+from app.disputes.models import OPEN_DISPUTE_STATES, MarketDispute
 from app.market_ledger.book import statement_lines, statement_settled_lines
 from app.market_ledger.models import (
     EntryKind,
@@ -62,11 +67,14 @@ from app.market_ledger.service import LedgerService
 __all__ = [
     "AUTO_CONFIRM_DAYS",
     "StatementService",
+    "confirms_at",
+    "held_clause",
     "market_statements_daily",
     "market_statements_weekly",
     "overdue_clause",
     "paid_ref",
     "period_end_for",
+    "reports_open_since",
     "seller_overdue",
 ]
 
@@ -100,6 +108,36 @@ def paid_ref(raw: str | None) -> str | None:
     how = _PAID_BY.get(words[0].lower()) if words else None
     ref = _TRX.sub("", "".join(words[1:] if how else words)).upper()
     return " ".join(part for part in (how, ref) if part)[:40] or None
+
+
+async def reports_open_since(db: AsyncSession) -> datetime | None:
+    """Since when every creator, on any app version, can answer "Not received"; ``None`` =
+    not now. Any edit of the flag starts the days again: later is the safe side."""
+    row = (
+        await db.execute(
+            sa.select(FeatureFlag.enabled, FeatureFlag.updated_at).where(
+                FeatureFlag.key == str(FlagKey.MARKET_DISPUTES_ENABLED),
+                FeatureFlag.tenant_id.is_(None),
+            )
+        )
+    ).one_or_none()
+    return ensure_utc(row.updated_at) if row is not None and row.enabled else None
+
+
+def confirms_at(marked_at: datetime | None, since: datetime | None) -> datetime | None:
+    """When silence counts as received; ``None`` while it does not (``since``:
+    :func:`reports_open_since`)."""
+    if marked_at is None or since is None:
+        return None
+    return max(ensure_utc(marked_at), since) + timedelta(days=AUTO_CONFIRM_DAYS)
+
+
+def held_clause(now: datetime) -> sa.ColumnElement[bool]:
+    """Marked paid, past the 7 days and still not answered: support looks at these."""
+    return sa.and_(
+        MarketStatement.state == StatementState.PAID_MARKED,
+        MarketStatement.marked_at <= now - timedelta(days=AUTO_CONFIRM_DAYS),
+    )
 
 
 def _conflict(state: str, reason: str) -> AppError:
@@ -345,8 +383,12 @@ class StatementService:
         return row
 
     async def _locked(self, statement_id: uuid.UUID) -> MarketStatement:
+        # A row this session read before the lock may be old by now: take what the lock sees.
         row = await self._db.scalar(
-            sa.select(MarketStatement).where(MarketStatement.id == statement_id).with_for_update()
+            sa.select(MarketStatement)
+            .where(MarketStatement.id == statement_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
         if row is None:
             raise NotFoundError("Statement not found")
@@ -505,10 +547,24 @@ class StatementService:
         return row
 
     async def after_dispute(self, statement_id: uuid.UUID, *, paid: bool | None) -> MarketStatement:
-        """A NON_PAYMENT dispute ended: ``paid=True`` (the seller did pay) settles
-        it; ``False`` (not paid) or ``None`` (withdrawn) puts it back."""
+        """A dispute about it ended: ``paid=True`` (the seller did pay) settles it;
+        ``False`` (not paid) or ``None`` (withdrawn, or about something else) puts it
+        back. It stays DISPUTED while another dispute about it is open."""
         row = await self._locked(statement_id)
         if row.state != StatementState.DISPUTED:
+            return row
+        other = await self._db.scalar(
+            sa.select(MarketDispute.id)
+            .where(
+                MarketDispute.statement_id == row.id, MarketDispute.state.in_(OPEN_DISPUTE_STATES)
+            )
+            .limit(1)
+        )
+        if other is not None:
+            if paid is False:
+                row.marked_at = row.trx_ref = row.proof_key = None
+                row.version += 1
+                await self._db.flush()
             return row
         if paid:
             await self._settle(row, by="SUPPORT", reason="DISPUTE_REJECTED")
@@ -557,14 +613,23 @@ class StatementService:
         return len(rows)
 
     async def auto_confirm(self, now: datetime | None = None) -> int:
+        """Silence counts as received only when the creator could say "Not received" for all
+        of the 7 days; otherwise the payment is held (:func:`held_clause`)."""
         now = now or utc_now()
+        days = now - timedelta(days=AUTO_CONFIRM_DAYS)
+        since = await reports_open_since(self._db)
+        if since is None or since > days:
+            return 0
+        # A dispute that is open, or ended inside the 7 days (the creator could not answer
+        # while it ran).
+        disputed = sa.exists().where(
+            MarketDispute.statement_id == MarketStatement.id,
+            sa.or_(MarketDispute.state.in_(OPEN_DISPUTE_STATES), MarketDispute.resolved_at > days),
+        )
         rows = (
             await self._db.scalars(
                 sa.select(MarketStatement)
-                .where(
-                    MarketStatement.state == StatementState.PAID_MARKED,
-                    MarketStatement.marked_at <= now - timedelta(days=AUTO_CONFIRM_DAYS),
-                )
+                .where(held_clause(now), ~disputed)
                 .limit(PAIRS_PER_RUN)
                 .with_for_update(skip_locked=True)
             )
@@ -616,12 +681,30 @@ async def market_statements_daily(ctx: dict[str, Any] | None = None) -> dict[str
         service = StatementService(db, settings)
         overdue = await service.mark_overdue()
         confirmed = await service.auto_confirm()
+        held = int(
+            await db.scalar(
+                sa.select(sa.func.count())
+                .select_from(MarketStatement)
+                .where(held_clause(utc_now()))
+            )
+            or 0
+        )
         fees_overdue = await FeeInvoiceService(db, settings).announce_overdue()
     log.info(
         "market statements daily",
-        extra={"overdue": overdue, "auto_confirmed": confirmed, "fees_overdue": fees_overdue},
+        extra={
+            "overdue": overdue,
+            "auto_confirmed": confirmed,
+            "held": held,
+            "fees_overdue": fees_overdue,
+        },
     )
-    return {"overdue": overdue, "auto_confirmed": confirmed, "fees_overdue": fees_overdue}
+    return {
+        "overdue": overdue,
+        "auto_confirmed": confirmed,
+        "held": held,
+        "fees_overdue": fees_overdue,
+    }
 
 
 def _install() -> None:

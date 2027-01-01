@@ -467,6 +467,7 @@ async def rebuild(
     if draft.customer_name and not parsed.customer_name:
         uncertain.add("name")
     await _apply_delivery_rules(db, draft, parsed, uncertain, warnings)
+    _take_off_paid(draft, parsed, warnings)
     if draft.cod_source in ("CATALOG", "CHAT_MISMATCH"):
         uncertain.add("amount")
     for item in draft.items:
@@ -595,13 +596,28 @@ async def price_pasted(db: AsyncSession, tenant_id: uuid.UUID, parsed: ParsedOrd
     _set_cod(pasted, parsed)
     warnings: set[str] = set()
     await _apply_delivery_rules(db, pasted, parsed, set(), warnings)
-    pasted.warnings = frozenset(warnings)
     pasted.items_total_paisa = _items_total(pasted.items)
     fee = draft_delivery_fee(pasted)
     pasted.delivery_fee_paisa = fee if fee is not None else _stated_charge(pasted, parsed)
+    _take_off_paid(pasted, parsed, warnings)
+    pasted.warnings = frozenset(warnings)
     if pasted.items_total_paisa is not None:
         pasted.calculated_paisa = pasted.items_total_paisa + (pasted.delivery_fee_paisa or 0)
     return pasted
+
+
+def _take_off_paid(
+    target: ChatOrderDraft | PastedCod, parsed: ParsedOrder, warnings: set[str]
+) -> None:
+    """A calculated COD is for the whole order: what the chat says was paid comes off it
+    (P0-03). From then on it is the chat's figure, not the catalogue's."""
+    if target.cod_source != "CATALOG" or target.cod_amount_paisa is None or not parsed.paid_paisa:
+        return
+    left = target.cod_amount_paisa - parsed.paid_paisa
+    target.cod_amount_paisa, target.cod_source = max(left, 0), "PARSED"
+    if left < 0:
+        target.cod_source = "CHAT_MISMATCH"
+        warnings.add("COD_MISMATCH")
 
 
 def _stated_charge(draft: ChatOrderDraft | PastedCod, parsed: ParsedOrder) -> int | None:
@@ -616,7 +632,8 @@ def _stated_charge(draft: ChatOrderDraft | PastedCod, parsed: ParsedOrder) -> in
         return fee
     items_total = _items_total(draft.items)
     stated = parsed.cod_amount_paisa
-    if fee and stated is not None and (items_total is None or stated == items_total + fee):
+    whole = None if stated is None else stated + (parsed.paid_paisa or 0)
+    if fee and whole is not None and (items_total is None or whole == items_total + fee):
         return fee
     return 0
 
@@ -642,6 +659,7 @@ async def _apply_delivery_rules(
     if items_total is None:
         return
     stated = draft.cod_amount_paisa if draft.cod_source == "PARSED" else None
+    paid = parsed.paid_paisa or 0
     if stated is None:
         if charge is not None:
             draft.cod_amount_paisa, draft.cod_source = items_total + charge, "CATALOG"
@@ -650,12 +668,12 @@ async def _apply_delivery_rules(
         # Against the shop's own prices: a lower price agreed in chat is what
         # the seller has to notice.
         own = _items_total(draft.items, catalogue_first=True) or items_total
-        mismatch = is_chat_mismatch(stated, own + charge, zone_charge_paisa=charge)
+        mismatch = is_chat_mismatch(stated, own + charge - paid, zone_charge_paisa=charge)
     else:
         # Delivery unknown: a total above the written prices may hold it, one
         # below them cannot. Without a written price there is nothing to compare.
         written = all(item.get("unit_price_paisa") for item in draft.items)
-        mismatch = written and stated < items_total
+        mismatch = written and stated < items_total - paid
     if mismatch:
         draft.cod_source = "CHAT_MISMATCH"
         warnings.add("COD_MISMATCH")

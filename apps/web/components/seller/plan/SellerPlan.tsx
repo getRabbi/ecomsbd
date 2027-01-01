@@ -21,7 +21,7 @@ import { SidePanel } from '@/components/studio/SidePanel';
 import { Holding, Panel, useSums } from '@/components/studio/parts';
 import { ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
-import { feesCopy, pct, type MyOffers, type Packs } from '@/lib/fees';
+import { feesCopy, notUsableKeys, pct, type MyOffers, type Packs } from '@/lib/fees';
 import { onlineCopy } from '@/lib/online-pay';
 import { errorMessage } from '@/lib/orders';
 import { CALC_DEFAULT_PAISA, choosable, planAdvice, planMonth, planName, plansCopy, type Plan, type PlanOptions } from '@/lib/plans';
@@ -267,7 +267,8 @@ function PacksCard({ packs, onChanged }: { packs: Packs; onChanged: () => void }
   const { t, locale, money } = useSums();
   const [buying, setBuying] = useState<string | null>(null);
   const c = feesCopy[locale];
-  const open = packs.available || packs.online?.available === true;
+  const open = (packs.available || packs.online?.available === true) && packs.packs.length > 0;
+  const callsOff = packs.packs.some((pack) => pack.switched_off);
   const why = packs.unavailable_reason === 'FREE_NOW' ? c.packsFree : packs.unavailable_reason === 'NO_ACCOUNTS' ? c.packsNoNumber : c.packsOff;
   return (
     <section className="sf-card" id="top-up" data-testid="packs-card">
@@ -293,8 +294,21 @@ function PacksCard({ packs, onChanged }: { packs: Packs; onChanged: () => void }
             ) : null}
           </li>
         ))}
+        {(packs.not_usable ?? []).map((pack) => (
+          <li key={pack.code} className="sf-soft" data-testid="pack-not-usable">
+            <span>
+              <b>{locale === 'bn' ? pack.name_bn : pack.name_en}</b>
+            </span>
+          </li>
+        ))}
       </ul>
-      <p className="sf-soft">{open ? t('s.plan.packLine') : why}</p>
+      {notUsableKeys(packs).map((key) => (
+        <p key={key} className="sf-soft" data-testid={`packs-${key}`}>
+          {c[key]}
+        </p>
+      ))}
+      {callsOff && open ? <p className="sf-soft">{c.callsOff}</p> : null}
+      {open || packs.packs.length > 0 || !packs.not_usable?.length ? <p className="sf-soft">{open ? t('s.plan.packLine') : why}</p> : null}
       {buying ? (
         <SidePanel title={t('s.plan.packs')} back={t('s.plan.title')} onClose={() => setBuying(null)}>
           <PackShop key={buying} data={packs} start={buying} onChanged={onChanged} />

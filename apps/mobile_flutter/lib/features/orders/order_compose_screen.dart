@@ -130,6 +130,10 @@ class _OrderComposeScreenState extends ConsumerState<OrderComposeScreen> {
   /// and COD is the order total, recomputed on every change.
   bool _codByHand = false;
 
+  /// The message's payment amounts leave a doubt, and the seller has not said
+  /// yes to the COD yet.
+  bool _codToConfirm = false;
+
   @override
   void initState() {
     super.initState();
@@ -292,6 +296,7 @@ class _OrderComposeScreenState extends ConsumerState<OrderComposeScreen> {
       }
       // After the items: a chat amount equal to them follows the total.
       _takeCod(parsed.codAmountPaisa);
+      _codToConfirm = parsed.confirmCod;
       _pasting = false;
     });
   }
@@ -402,6 +407,17 @@ class _OrderComposeScreenState extends ConsumerState<OrderComposeScreen> {
           code: ApiErrorCode.validation,
           messageBn: 'কাস্টমার কোন পণ্যটি চেয়েছেন তা বেছে নিন।',
           messageEn: 'Choose which product the customer meant.',
+          retryable: false,
+        ),
+      );
+      return;
+    }
+    if (_codToConfirm) {
+      setState(
+        () => _error = const ApiError(
+          code: ApiErrorCode.validation,
+          messageBn: 'কুরিয়ার কত টাকা নেবে তা দেখে টিক দিন।',
+          messageEn: 'Check the COD and tick that it is right.',
           retryable: false,
         ),
       );
@@ -822,6 +838,35 @@ class _OrderComposeScreenState extends ConsumerState<OrderComposeScreen> {
                             .replaceAll('{total}', Money(_total).format()),
                         style: EcomsbdType.caption.copyWith(
                           color: EcomsbdColors.amber,
+                        ),
+                      ),
+                    ),
+                  if (_parsed?.paidPaisa case final int paid)
+                    Padding(
+                      padding: const EdgeInsets.only(top: EcomsbdSpacing.sm),
+                      child: Text(
+                        context
+                            .tr('oc.paidAlready')
+                            .replaceAll('{paid}', Money(paid).format()),
+                        key: const ValueKey('oc.paidAlready'),
+                        style: EcomsbdType.caption,
+                      ),
+                    ),
+                  if (_parsed?.confirmCod ?? false)
+                    Material(
+                      type: MaterialType.transparency,
+                      child: CheckboxListTile(
+                        key: const ValueKey('oc.confirmCod'),
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: !_codToConfirm,
+                        onChanged: (yes) =>
+                            setState(() => _codToConfirm = yes != true),
+                        title: Text(
+                          context
+                              .tr('oc.confirmCod')
+                              .replaceAll('{cod}', Money(_codAmount).format()),
+                          style: EcomsbdType.body,
                         ),
                       ),
                     ),

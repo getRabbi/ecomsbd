@@ -106,6 +106,11 @@ class ParsedOrder:
     delivery_fee_paisa: int | None = None
     #: "Delivery included" / "ডেলিভারি সহ": the prices or the total hold it.
     delivery_included: bool = False
+    #: The message says something was paid already, or how much is still due. The COD is
+    #: then what is left, and a model never sets it (audit P0-03).
+    payment_stated: bool = False
+    #: What the customer paid already, when the message says how much.
+    paid_paisa: int | None = None
     notes: str | None = None
 
     confidence: dict[str, float] = field(
@@ -134,6 +139,12 @@ class ParsedOrder:
         return len(self.phones) > 1 and self.selected_phone is None
 
     @property
+    def confirm_cod(self) -> bool:
+        """The COD comes from payment lines that leave room for doubt: the seller says yes
+        to it before an order is made."""
+        return self.payment_stated and "amount" in self.uncertain_fields
+
+    @property
     def is_low_confidence(self) -> bool:
         """Whether an enhanced parse would be worth offering (section 96)."""
         scored = [
@@ -159,6 +170,8 @@ class ParsedOrder:
             "cod_amount_paisa": self.cod_amount_paisa,
             "delivery_fee_paisa": self.delivery_fee_paisa,
             "delivery_included": self.delivery_included,
+            "paid_paisa": self.paid_paisa,
+            "confirm_cod": self.confirm_cod,
             "notes": self.notes,
             "confidence": dict(self.confidence),
             "parser": self.parser,

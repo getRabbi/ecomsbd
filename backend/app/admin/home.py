@@ -35,8 +35,9 @@ from app.hire_campaigns.models import HireCampaign, HireCampaignState
 from app.market.models import ListingStatus, MarketListing
 from app.market.today import waiting as today_waiting
 from app.market.today_models import MarketTodayCard
-from app.market_ledger.models import MarketRailOperation
+from app.market_ledger.models import MarketRailOperation, MarketStatement
 from app.market_ledger.payout_desk import WAITING as WITHDRAWALS_WAITING
+from app.market_ledger.statements import held_clause
 from app.metrics.models import FlagState, MetricFlag
 from app.orders.models import Order
 from app.promotions.models import PromotionRedemption, RedemptionState
@@ -223,7 +224,16 @@ def _numbers(now: datetime) -> dict[str, Any]:
 async def home(db: AsyncSession, admin: AdminPrincipal) -> dict[str, Any]:
     """Counts of the queues this person may work, and the main numbers (``OPS_READ``)."""
     now = utc_now()
-    queues = [(key, since, where) for key, needs, since, where in _QUEUES if admin.can(needs)]
+    #: A payment nobody answered, and that does not settle by itself.
+    held = (
+        "held_payments",
+        AdminPermission.MARKET_MODERATE,
+        MarketStatement.marked_at,
+        (held_clause(now),),
+    )
+    queues = [
+        (key, since, where) for key, needs, since, where in (*_QUEUES, held) if admin.can(needs)
+    ]
     columns: list[Any] = []
     for key, since, where in queues:
         columns.append(sa.select(sa.func.count()).where(*where).scalar_subquery().label(key))

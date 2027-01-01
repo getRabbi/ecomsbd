@@ -25,12 +25,14 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
   const [result, setResult] = useState<ParseResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
 
   async function detect(event: FormEvent) {
     event.preventDefault();
     if (!text.trim()) return;
     setBusy(true);
     setError(null);
+    setChecked(false);
     try {
       setResult(await api.post<ParseResult>('/orders/parse', { text }));
     } catch (caught) {
@@ -52,6 +54,8 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
   const confidence = (field: string) => {
     const value = result?.confidence[field];
     if (value === undefined) return null;
+    // A number would read as sure: this one the seller has to look at.
+    if (result?.uncertain_fields?.includes(field)) return <Chip label={t('pd.codCheck')} tone="warn" />;
     const percent = Math.round(value * 100);
     return <Chip label={`${percent}%`} tone={percent >= 80 ? 'good' : percent >= 50 ? 'warn' : 'bad'} />;
   };
@@ -147,8 +151,13 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
                   {t('orders.cod')} {money?.written ? confidence('amount') : null}
                 </>
               }
-              value={money && money.cod !== null ? `${taka(money.cod)} (${t(money.written ? 'pd.codWritten' : 'pd.codCalculated')})` : '—'}
+              value={
+                money && money.cod !== null
+                  ? `${taka(money.cod)} (${t(money.confirm ? 'pd.codCheck' : money.written ? 'pd.codWritten' : 'pd.codCalculated')})`
+                  : '—'
+              }
             />
+            {money && money.paid !== null ? <Row label={t('pd.paid')} value={taka(money.paid)} /> : null}
             {money && money.cod !== null && money.differs !== null ? (
               <div className="notice notice--warn" data-testid="paste-cod-mismatch">
                 {t('pd.codDiffers', { written: taka(money.cod), sum: taka(money.differs) })}
@@ -163,7 +172,13 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
             <p className="card__hint" style={{ marginTop: 10 }}>
               {t('pd.reviewNote')}
             </p>
-            <button type="button" className="btn btn--primary" onClick={review}>
+            {money?.confirm ? (
+              <label className="choice" data-testid="paste-confirm-cod">
+                <input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />{' '}
+                {money.cod !== null ? t('pd.confirmCod', { cod: taka(money.cod) }) : t('pd.confirmNoCod')}
+              </label>
+            ) : null}
+            <button type="button" className="btn btn--primary" onClick={review} disabled={money?.confirm && !checked} data-testid="paste-review">
               {t('pd.review')}
             </button>
           </>
