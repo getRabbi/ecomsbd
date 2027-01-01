@@ -11,7 +11,7 @@ import { Card, EmptyState, LoadingBlock, PageSkeleton } from '@/components/ui';
 import type { StringKey } from '@/lib/i18n';
 import { featureState, gateOfState, isEarly, type NetworkFeature } from '@/lib/features';
 import { workspaceKind } from '@/lib/me';
-import { meGate, STRENGTH_HREF, verifyHref, type Gate, type NetworkAccess } from '@/lib/personas';
+import { meGate, verifyHref, type Gate, type NetworkAccess } from '@/lib/personas';
 
 import { EarlyAccess } from './EarlyAccess';
 import { useSession } from '@/lib/session';
@@ -210,32 +210,6 @@ export function DealsNotOpen() {
   return (
     <Card>
       <AccessStatus gate={gate} reason={access.data?.reason} />
-    </Card>
-  );
-}
-
-/** The profile-strength meter with the missing parts, each linked to its fix. */
-export function StrengthMeter({ strength }: { strength: NetworkAccess['strength'] }) {
-  const { t } = useSession();
-  if (!strength) return null;
-  return (
-    <Card title={t('net.strength')} hint={t('net.strengthScore', { score: strength.score })}>
-      <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={strength.score} aria-label={t('net.strength')}>
-        <div className="meter__fill" style={{ width: `${Math.max(0, Math.min(100, strength.score))}%` }} />
-      </div>
-      {strength.missing.length ? (
-        <ul className="linklist" data-testid="strength-missing">
-          {strength.missing.map((part) => (
-            <li key={part} className="homestep">
-              <span className="homestep__mark homestep__mark--todo" aria-hidden="true" />
-              <span className="homestep__text">{t(`net.strength.${part}` as StringKey)}</span>
-              <Link href={STRENGTH_HREF[part]} className="btn btn--sm">
-                {t('net.cr.fix')}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </Card>
   );
 }

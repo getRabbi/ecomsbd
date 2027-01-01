@@ -784,7 +784,12 @@ class Settings(BaseSettings):
     market_hold_max_days: int = Field(default=21, ge=0, le=90)
     #: DIRECT: days a seller has to pay a weekly statement.
     market_statement_due_days: int = Field(default=7, ge=1, le=60)
-    market_min_payout_paisa: int = Field(default=50_000, ge=0)
+    #: The least a creator withdraws, how many days apart, and how long a changed payout
+    #: method waits. The Pricing Book's ``payout_min_paisa`` and ``payout_cooldown_days``
+    #: win when a version has them (app.market_ledger.withdrawals).
+    market_min_payout_paisa: int = Field(default=100_000, ge=0)
+    market_payout_cooldown_days: int = Field(default=7, ge=0, le=90)
+    market_payout_method_wait_hours: int = Field(default=24, ge=0, le=720)
     market_min_wallet_to_publish_paisa: int = Field(default=100_000, ge=0)
     #: Tax withheld from a creator's commission, in basis points (0 until advised).
     market_creator_tds_bps: int = Field(default=0, ge=0, le=10_000)
@@ -824,8 +829,12 @@ class Settings(BaseSettings):
     cloudflare_analytics_account_id: str | None = None
     #: V5 WP-M4.3: the ESCROW payment rail. ``none`` until a partner is signed
     #: (``BLOCKED: PAYMENT_PARTNER_CONTRACT_REQUIRED``); ``fake`` is the local/test
-    #: double and is refused outside local/test.
+    #: double and is refused outside local/test; ``manual`` is a person who sends each
+    #: withdrawal and is refused in production without the next setting.
     payment_rail: str = "none"
+    #: The operator has a lawyer's written answer that ecomsbd may hold creators' money and
+    #: pay it out. Never set it to make a check pass.
+    market_payout_legal_ok: bool = False
     #: REQUIRED WHEN a rail is set: the rail webhook's shared secret (HMAC) and
     #: the path token. The webhook refuses everything while either is missing.
     payment_rail_webhook_secret: SecretStr | None = None
@@ -1120,13 +1129,17 @@ class Settings(BaseSettings):
             raise ValueError("MARKET_SELLER_TAB must be TAB or MORE")
         return normalized
 
+    @property
+    def manual_payouts_allowed(self) -> bool:
+        return self.market_payout_legal_ok or self.app_env is not AppEnv.PRODUCTION
+
     @field_validator("payment_rail")
     @classmethod
     def _validate_payment_rail(cls, value: str) -> str:
         normalized = value.strip().lower() or "none"
-        if normalized not in {"none", "fake"}:
+        if normalized not in {"none", "fake", "manual"}:
             raise ValueError(
-                "PAYMENT_RAIL must be none or fake until a partner contract exists "
+                "PAYMENT_RAIL must be none, fake or manual until a partner contract exists "
                 "(docs/providers/payment_rails/<partner>/CONTRACT.md)"
             )
         return normalized
@@ -1496,6 +1509,11 @@ class Settings(BaseSettings):
                 problems.append("EMBEDDINGS_PROVIDER=fake is forbidden outside local/test")
             if self.payment_rail == "fake":
                 problems.append("PAYMENT_RAIL=fake is forbidden outside local/test")
+            if self.payment_rail == "manual" and not self.manual_payouts_allowed:
+                problems.append(
+                    "PAYMENT_RAIL=manual needs MARKET_PAYOUT_LEGAL_OK=true in production: "
+                    "a lawyer's written answer that creators' money may be held and paid out"
+                )
             for name, secret in (
                 ("MARKET_LINK_HMAC_KEY", self.market_link_hmac_key),
                 ("MARKET_IP_HASH_KEY", self.market_ip_hash_key),

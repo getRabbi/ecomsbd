@@ -33,6 +33,7 @@ from app.core.config import get_settings
 from app.core.context import ActorType, current_context, use_context
 from app.core.ids import new_id
 from app.core.logging import get_logger
+from app.pricing.schema import PAYOUT_RULES
 from app.worker.jobs import register_handler
 
 __all__ = ["pricing_activate", "send_pricing_notices"]
@@ -41,7 +42,7 @@ __all__ = ["pricing_activate", "send_pricing_notices"]
 NOTICE_BATCH = 50
 NOTICE_PAUSE_SECONDS = 1.0
 #: What creators pay; shops do not.
-_CREATOR_FEES = {"creator_fee_bps", "payout_fee_bps"}
+_CREATOR_FEES = {"creator_fee_bps", "payout_fee_bps", *PAYOUT_RULES}
 
 log = get_logger("app.pricing")
 
@@ -123,6 +124,8 @@ async def _on_published(db: AsyncSession, event: OutboxEvent) -> None:
                     # Absent from a body while it is 0 (``PriceBody.dump``).
                     "old_payout_fee_bps": old.get("payout_fee_bps", 0),
                     "new_payout_fee_bps": new.get("payout_fee_bps", 0),
+                    # The withdrawal rules, only when they are what changes.
+                    **{key: new.get(key) for key in PAYOUT_RULES if key in keys},
                     "sms": free["sms_segments"] if told else None,
                     "calls": free["auto_calls"] if told else None,
                     "plans": [] if kind == TenantKind.CREATOR else plans,
@@ -215,6 +218,7 @@ def _notice(payload: dict[str, Any]) -> tuple[dict[str, Any], str]:
         "new_fee_bps": int(payload["new_fee_bps"]),
         "old_payout_fee_bps": int(payload.get("old_payout_fee_bps", 0)),
         "new_payout_fee_bps": int(payload.get("new_payout_fee_bps", 0)),
+        **{key: payload[key] for key in PAYOUT_RULES if payload.get(key) is not None},
         "sms": payload.get("sms"),
         "calls": payload.get("calls"),
         "plans": payload.get("plans") or [],

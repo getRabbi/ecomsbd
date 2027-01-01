@@ -19,6 +19,8 @@ import '../home/home_screen.dart';
 import '../inbox/inbox_screen.dart';
 import '../market_seller/creators_tab.dart';
 import '../market_seller/seller_deals_screens.dart';
+import '../hire/hire_page.dart' show HirePage;
+import '../market_deals/deal_inbox.dart' show DealInboxList;
 import '../menu/more_screen.dart';
 import '../menu/network_more_screen.dart';
 import '../money/money_screen.dart';
@@ -236,7 +238,22 @@ class MainShellState extends ConsumerState<MainShell> {
 
     final List<Widget> actions;
     if (!shop) {
-      actions = const <Widget>[];
+      actions = <Widget>[
+        GlassIconButton(
+          key: const ValueKey<String>('studio-chats'),
+          icon: Icons.forum_outlined,
+          tooltip: context.tr('net.messages'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) => HirePage(
+                title: context.tr('net.messages'),
+                children: const <Widget>[DealInboxList()],
+              ),
+            ),
+          ),
+        ),
+        _notifications(context),
+      ];
     } else if (workstation) {
       actions = <Widget>[
         GlassIconButton(

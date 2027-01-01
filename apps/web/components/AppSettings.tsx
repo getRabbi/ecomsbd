@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent, type ReactNode } from 'react';
@@ -7,7 +8,6 @@ import { Suspense, useState, type FormEvent, type ReactNode } from 'react';
 import { AccountSecurity, PrivacyData } from '@/components/AccountSettings';
 import { Switch } from '@/components/glass/Switch';
 import { FeedSettings } from '@/components/market/StudioFeed';
-import { ReceiveMethodCard } from '@/components/market/MoneyViews';
 import { LeaderboardCard } from '@/components/market/TrustViews';
 import { VerificationCard } from '@/components/network/Verification';
 import { PageHeader } from '@/components/shell';
@@ -19,11 +19,15 @@ import { percentToBps, SETTINGS_SECTIONS, settingsSection, type SettingsApp, typ
 import { mayEditShopProfile } from '@/lib/features';
 import type { StringKey } from '@/lib/i18n';
 import type { MarketSettings } from '@/lib/market';
-import type { ReceiveMethod } from '@/lib/market-money';
 import type { NetworkAccess } from '@/lib/personas';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
+
+/** The Studio's own pages; a shop never loads them. */
+const PayoutMethod = dynamic(() => import('@/components/studio/PayoutMethod').then((m) => m.PayoutMethod));
+const SettingsHome = dynamic(() => import('@/components/studio/SettingsHome').then((m) => m.SettingsHome));
+const GetVerified = dynamic(() => import('@/components/studio/GetVerified').then((m) => m.GetVerified));
 
 const SETTINGS_HREF: Record<SettingsApp, string> = { network: '/creators/account', studio: '/studio/settings' };
 
@@ -49,11 +53,15 @@ function SettingsPage({ app }: { app: SettingsApp }) {
   const sections = SETTINGS_SECTIONS[app];
   const shown: SettingsSection = chosen ?? sections[0] ?? 'account';
   const base = SETTINGS_HREF[app];
+  // Studio final: four groups first; these two are pages of their own, as in the design.
+  if (app === 'studio' && !chosen) return <SettingsHome />;
+  if (app === 'studio' && chosen === 'receive') return <PayoutMethod />;
+  if (app === 'studio' && chosen === 'verification') return <GetVerified />;
   return (
     <>
       <PageHeader title={t('acct.title')} subtitle={t(app === 'studio' ? 'acct.subtitleStudio' : 'acct.subtitle')} />
       <div className="content">
-        <div className="settingspage" data-open={chosen ? 'true' : 'false'} data-testid={`settings-${app}`}>
+        <div className="settingspage" data-open={chosen ? 'true' : 'false'} data-alone={app === 'studio' || undefined} data-testid={`settings-${app}`}>
           <nav className="settingspage__list card" aria-label={t('acct.title')}>
             {sections.map((section) => (
               <Link
@@ -126,7 +134,8 @@ function Section({ app, section }: { app: SettingsApp; section: SettingsSection 
         />
       );
     case 'receive':
-      return <ReceiveSection />;
+      // The Studio's own page (`SettingsPage`); a shop has no such section.
+      return null;
     case 'visibility':
       return (
         <Stack>
@@ -542,14 +551,6 @@ function DealDefaults({ editable }: { editable: boolean }) {
       </Card>
     </Stack>
   );
-}
-
-/** Where the Studio receives money (`/market/creator/receive-method`). */
-function ReceiveSection() {
-  const method = useApi<ReceiveMethod>('/market/creator/receive-method');
-  if (method.error) return <ErrorState error={method.error} onRetry={method.reload} />;
-  if (!method.data) return null;
-  return <ReceiveMethodCard current={method.data} onSaved={method.reload} />;
 }
 
 /** Which channel numbers the public page shows (`PUT /network/public-stats`). */

@@ -22,6 +22,8 @@ import '../market_v2/profile_parts.dart' show openLink;
 import '../market_v2/studio_home.dart';
 import '../market_v2/today.dart';
 import '../network/network_widgets.dart';
+import 'paid_campaigns.dart';
+import 'setup_steps.dart';
 
 /// The creator's Home on the phone (Marketplace V2), once the profile is complete: Today,
 /// the money, what waits, the deals that fit, sharing, the five of the day, the level and
@@ -63,6 +65,7 @@ class StudioPhoneHome extends ConsumerWidget {
             ..invalidate(contractsProvider)
             ..invalidate(trustProvider)
             ..invalidate(profileViewsProvider)
+            ..invalidate(opportunitiesProvider)
             ..invalidate(networkAccessProvider);
         },
         child: Builder(
@@ -95,8 +98,14 @@ class StudioPhoneHome extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: mvBlockGap),
-              const ApprovalBanner(),
-              if (approved && noPhoto) MvBlock(const PhotoCard()),
+              // The setup line says what is left; a server without it, the old checklist.
+              if (access?['setup'] is Map)
+                const SetupLineCard()
+              else ...<Widget>[
+                const ApprovalBanner(),
+                if (approved && noPhoto) MvBlock(const PhotoCard()),
+              ],
+              MvBlock(const PaidCampaigns()),
               // The place of Today: nothing below it jumps, or reads too early.
               if (reading.isLoading && today == null)
                 MvBlock(const MvWait(height: 230)),

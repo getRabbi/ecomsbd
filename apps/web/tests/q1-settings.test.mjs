@@ -29,7 +29,8 @@ test('"New shops" keeps deals whose shop first published within 30 days', () => 
 test('Opportunities shows the New shops checkbox and counts it as filtering', async () => {
   const feed = await read('../components/market/StudioFeed.tsx');
   assert.match(feed, /checked=\{filters\.newShopsOnly\}/);
-  assert.match(feed, /filters\.discountOnly \|\| filters\.newShopsOnly/);
+  assert.match(feed, /filters\.discountOnly, filters\.newShopsOnly\]\.filter\(Boolean\)\.length/);
+  assert.match(feed, /const filtering = active > 0;/);
 });
 
 test('Settings: no "Contact support" lines; name, phone and email change; both new deal settings save', async () => {

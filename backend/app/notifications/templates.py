@@ -560,6 +560,18 @@ def _staff_alert(p: Params, locale: str) -> tuple[str, str]:
         if locale == "bn":
             return ("অনলাইন পেমেন্ট যাচাই করা যাচ্ছে না", what)
         return ("Online payments cannot be checked", what)
+    if str(p.get("kind")) == "WITHDRAWAL":
+        if locale == "bn":
+            return (f"টাকা পাঠাতে হবে: {shop}", what)
+        return (f"Withdrawal to send: {shop}", what)
+    if str(p.get("kind")) == "WITHDRAWAL_LATE":
+        if locale == "bn":
+            return (f"এক দিনের বেশি অপেক্ষায় আছে: {shop}", what)
+        return (f"Waits for more than a day: {shop}", what)
+    if str(p.get("kind")) == "PAYOUT_FUNDS":
+        if locale == "bn":
+            return ("টাকা পাঠানোর অ্যাকাউন্টে টাকা কম", "সব ক্রিয়েটরের ব্যালেন্সের চেয়ে কম আছে।")
+        return ("The account for withdrawals is too low", what)
     if locale == "bn":
         return (f"ভেরিফিকেশনের নতুন অনুরোধ: {shop}", "অ্যাডমিন প্যানেল খুলে দেখুন।")
     return (f"New account to verify: {shop}", "Open the staff panel.")
@@ -761,6 +773,10 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
             text.append(
                 f"{start}ecomsbd ব্যালেন্স থেকে টাকা তুললে {kept}। দোকান সরাসরি টাকা দিলে কোনো ফি নেই।"
             )
+        if creator and p.get("payout_min_paisa") is not None:
+            text.append(f"একবারে অন্তত {format_bdt(int(p['payout_min_paisa']))} তোলা যাবে।")
+        if creator and p.get("payout_cooldown_days"):
+            text.append(f"প্রতি {p['payout_cooldown_days']} দিনে একবার টাকা তোলা যাবে।")
         if p.get("sms") is not None and not creator:
             text.append(
                 f"প্রতি মাসে {p['sms']}টি এসএমএস আর {p['calls']}টি কল ফ্রি। ক্রিয়েটর ডিল করলে আরও পাবেন।"
@@ -793,6 +809,10 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
             else "keeps nothing of a withdrawal"
         )
         text.append(f"{start} {kept}. Nothing is taken when a shop pays you directly.")
+    if creator and p.get("payout_min_paisa") is not None:
+        text.append(f"The least you can withdraw: {format_bdt(int(p['payout_min_paisa']))}.")
+    if creator and p.get("payout_cooldown_days"):
+        text.append(f"One withdrawal every {p['payout_cooldown_days']} days.")
     if p.get("sms") is not None and not creator:
         text.append(
             f"Every month has {p['sms']} free SMS and {p['calls']} free calls. "
@@ -932,10 +952,19 @@ _MARKET_EN: dict[str, tuple[str, str]] = {
         "Seller funding pending",
         "{who} has to add money before your {amount} can be released.",
     ),
+    "MONEY_AVAILABLE": (
+        "{amount} is in your balance",
+        "The waiting time of your delivered orders is over. See it in Earnings.",
+    ),
+    "WITHDRAW_AGAIN": ("You can withdraw again", "{amount} is ready in your balance."),
     "PAYOUT_PAID": ("{amount} sent to you", "Your withdrawal is on its way."),
     "PAYOUT_FAILED": (
         "Withdrawal failed",
         "{amount} is back in your balance. Check your receive method and try again.",
+    ),
+    "RECEIVE_METHOD_CHANGED": (
+        "Your payout method was changed",
+        "Your money now goes to {method}. Not you? Change it back now and tell support.",
     ),
     "DISPUTE_OPENED": ("New dispute", "{who} opened a dispute. Answer within 72 hours."),
     "DISPUTE_RESPONDED": ("Dispute answered", "{who} answered your dispute."),
@@ -1100,10 +1129,19 @@ _MARKET_BN: dict[str, tuple[str, str]] = {
         "সেলারের টাকা যোগ হওয়া বাকি",
         "আপনার {amount} release হওয়ার আগে {who}-কে ওয়ালেটে টাকা যোগ করতে হবে।",
     ),
+    "MONEY_AVAILABLE": (
+        "আপনার ব্যালেন্সে {amount} আছে",
+        "ডেলিভারি হওয়া অর্ডারের অপেক্ষার সময় শেষ। আয় পেজে দেখুন।",
+    ),
+    "WITHDRAW_AGAIN": ("আবার টাকা তুলতে পারবেন", "আপনার ব্যালেন্সে {amount} তৈরি আছে।"),
     "PAYOUT_PAID": ("{amount} পাঠানো হয়েছে", "আপনার উত্তোলনের টাকা পথে আছে।"),
     "PAYOUT_FAILED": (
         "উত্তোলন হয়নি",
         "{amount} আবার আপনার ব্যালেন্সে ফিরেছে। টাকা নেওয়ার নম্বর দেখে আবার চেষ্টা করুন।",
+    ),
+    "RECEIVE_METHOD_CHANGED": (
+        "আপনার টাকা নেওয়ার নম্বর বদলানো হয়েছে",
+        "এখন থেকে আপনার টাকা যাবে {method}-এ। আপনি না বদলে থাকলে এখনই ঠিক করুন আর সাপোর্টে জানান।",
     ),
     "DISPUTE_OPENED": ("নতুন অভিযোগ", "{who} একটি অভিযোগ করেছেন। ৭২ ঘণ্টার মধ্যে উত্তর দিন।"),
     "DISPUTE_RESPONDED": ("অভিযোগের উত্তর এসেছে", "{who} আপনার অভিযোগের উত্তর দিয়েছেন।"),
@@ -1194,8 +1232,13 @@ def _market_deal_update(p: Params, locale: str) -> tuple[str, str]:
         "amount": amount,
         "date": str(p.get("date") or ""),
         "level": str(p.get("level") or ""),
+        "method": str(p.get("method") or ""),
     }
-    return title.format(**values), body.format(**values)
+    text = body.format(**values)
+    # Staff's own words, never a format string.
+    if event == "PAYOUT_FAILED" and (reason := str(p.get("reason") or "").strip()):
+        text = f"{text} {'কারণ' if locale == 'bn' else 'Reason'}: {reason}"
+    return title.format(**values), text
 
 
 def _hire_update(p: Params, locale: str) -> tuple[str, str]:

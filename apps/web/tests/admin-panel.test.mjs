@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import { FLAG_KEYS, flagHelp } from '../lib/admin-flags.ts';
 import { age, currentPage, MENU, menuFor, QUEUES } from '../lib/admin-menu.ts';
+import { checksOf, fullNumber } from '../lib/admin-withdrawals.ts';
 
 const at = (path) => new URL(path, import.meta.url);
 const read = (path) => readFileSync(at(path), 'utf8');
@@ -30,6 +31,25 @@ test('every queue opens a page of the menu, and that page counts it', () => {
   const sent = [...read('../../../backend/app/admin/home.py').matchAll(/^ {4}\(\r?\n {8}"(\w+)",\r?\n {8}AdminPermission/gm)].map((m) => m[1]);
   assert.ok(sent.length >= 10 && sent.includes('reviews'), sent.join());
   for (const key of sent) assert.ok(QUEUES[key], key);
+});
+
+test('withdrawals sent by hand: what to check, and no number before somebody asks', () => {
+  const row = { name_check: 'MATCH', sent_before: 9, method_changed_at: null, method: 'BKASH' };
+  assert.deepEqual(checksOf(row).map(({ text }) => text), ['Name matches', '9 sent before']);
+  assert.deepEqual(
+    checksOf({ ...row, name_check: 'DIFFERENT', sent_before: 0, method_changed_at: '2026-12-30T00:00:00Z' }).map(({ tone, text }) => `${tone}: ${text}`),
+    ['warn: Name is different', 'neutral: First withdrawal', 'warn: Number changed lately'],
+  );
+  assert.equal(checksOf({ ...row, name_check: 'NOT_SAVED' })[0].tone, 'neutral');
+  assert.equal(fullNumber({ kind: 'NAGAD', number: '01700000098' }), '01700000098');
+  assert.equal(fullNumber({ kind: 'BANK', account_number: '123456', account_name: 'Test', bank_name: 'Bank', branch: 'Dhaka' }), '123456, Test, Bank, Dhaka');
+  const page = read('../components/admin/Withdrawals.tsx');
+  // The sum the person confirms is the sum the API checks again.
+  assert.match(page, /tick=\{`I sent exactly \$\{taka\(row\.send_paisa\)\}/);
+  assert.match(page, /reference, sent_paisa: row\.send_paisa/);
+  assert.match(page, /This look was logged/);
+  // The API says who may send: a shared key sees the list without the buttons.
+  assert.match(page, /const canSend = desk\.data\?\.can_send \?\? false;/);
 });
 
 test('the menu asks for permissions the API knows, and hides what a person may not open', () => {

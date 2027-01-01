@@ -94,6 +94,8 @@ class NotificationPreferences {
     this.categories = const <String>[],
     this.quietHoursStart,
     this.quietHoursEnd,
+    this.topics = const <String>[],
+    this.mutedTopics = const <String>[],
   });
 
   factory NotificationPreferences.fromJson(Map<String, dynamic> json) {
@@ -122,6 +124,8 @@ class NotificationPreferences {
       smsTransportAvailable: json['sms_transport_available'] as bool? ?? false,
       quietHoursStart: json['quiet_hours_start'] as int?,
       quietHoursEnd: json['quiet_hours_end'] as int?,
+      topics: _strings(json['topics']),
+      mutedTopics: _strings(json['muted_topics']),
     );
   }
 
@@ -133,6 +137,16 @@ class NotificationPreferences {
   /// Categories this member switched off: hidden from their centre and never
   /// pushed to them. Personal — nobody else's setting changes.
   final List<String> mutedCategories;
+
+  /// What a creator can be told about, one switch each, and the ones that are off. Empty
+  /// from a server that does not know them yet.
+  final List<String> topics;
+  final List<String> mutedTopics;
+
+  static List<String> _strings(Object? raw) => <String>[
+    for (final item in raw is List ? raw : const <dynamic>[])
+      if (item is String) item,
+  ];
 
   /// The categories this member's role receives, as the server decided.
   final List<String> categories;

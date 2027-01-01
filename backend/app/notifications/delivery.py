@@ -39,6 +39,7 @@ from app.db.base import Base, PrimaryKeyMixin, TenantOwned
 from app.db.types import GUID, JSONColumn, TZDateTime
 from app.notifications.models import Notification, NotificationKind, Severity
 from app.notifications.service import localized
+from app.notifications.topics import topic_of, topics_in
 from app.notifications.transport import (
     DeliveryOutcome,
     PushMessage,
@@ -125,7 +126,8 @@ class NotificationPreference(Base, TenantOwned, PrimaryKeyMixin):
     push_enabled: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=True)
     sms_enabled: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
 
-    #: Notification kinds the seller has switched off, by name. Push only.
+    #: Notification kinds the seller has switched off, by name, and a creator's topics
+    #: (:mod:`app.notifications.topics`). Push only.
     muted_kinds: Mapped[list] = mapped_column(JSONColumn, nullable=False, default=list)
     #: :class:`NotificationCategory` names switched off. Neither pushed nor
     #: shown in this member's centre.
@@ -153,6 +155,9 @@ class NotificationPreference(Base, TenantOwned, PrimaryKeyMixin):
             return "push notifications are turned off"
         if str(notification.kind) in (self.muted_kinds or []):
             return f"{notification.kind} is muted"
+        topic = topic_of(str(notification.kind), notification.payload)
+        if topic is not None and topic in topics_in(self.muted_kinds):
+            return f"{topic} is muted"
         if notification.category and notification.category in (self.muted_categories or []):
             return f"the {notification.category} category is muted"
         return None

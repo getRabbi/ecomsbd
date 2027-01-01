@@ -74,6 +74,8 @@ export interface Me {
   network_features?: Record<string, string>;
   /** The hires list answers: paid hires are open here, or the workspace already has one. */
   hires_open?: boolean;
+  /** Creators' money is held by ecomsbd: the Studio's top bar shows the balance. */
+  market_escrow?: boolean;
   /** D2: the shop has used the Workstation (an own order, a courier account or a product). */
   workstation_used?: boolean;
 }

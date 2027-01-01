@@ -2612,6 +2612,21 @@ fieldset.formgrid {
   --studio-navy-2: #2a1a5e;
 }
 
+/* Creator Studio, final colours (docs/design/creator-studio-final), inside the Studio only. */
+.shell[data-persona='creator'],
+.shell[data-app='studio'] {
+  --studio: #6544ed;
+  --studio-soft: #f0ecff;
+  --studio-ink: #4b30c2;
+  --studio-page: #f7f8fc;
+  --studio-text: #171923;
+  --studio-text-soft: #606675;
+  --studio-line: #e2e4ec;
+  --studio-line-strong: #cfd3df;
+  --studio-money: #122640;
+  --sidebar-width: 226px;
+}
+
 .shell[data-persona='creator'] {
   --brand: var(--studio);
   --brand-soft: var(--studio-soft);
@@ -2852,7 +2867,7 @@ fieldset.formgrid {
   background: #f5f7fa;
 }
 .shell[data-app='studio'] .main {
-  background: #f7f5ff;
+  background: var(--studio-page);
 }
 .shell[data-app='network'] .sidebar,
 .shell[data-app='studio'] .sidebar {
@@ -3565,6 +3580,9 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   .shell[data-app='studio'] .bottomtabs__tab[aria-current='page'] {
     color: var(--studio);
   }
+  .shell[data-app='studio'] .header__back {
+    min-height: 44px;
+  }
   .shell:has(.bottomtabs) .workspace {
     padding-bottom: calc(64px + env(safe-area-inset-bottom));
   }
@@ -3854,11 +3872,6 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 
 .state > :is(.btn, a.btn, button) {
   margin-top: 8px;
-}
-
-/* S5: five earnings buckets in one row where they fit (3 columns left a hole). */
-.earnbuckets {
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
 
 /* S6: a card in a grid or flex row never grows past the screen to fit a wide child
@@ -4169,4 +4182,28 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 .onlinepay__strip {
   display: block;
   max-width: 960px;
+}
+
+/* The Studio is a phone under 768 px only: from there to 899 px it keeps its rail of icons,
+   while the drawer rules of the other apps (max-width: 899px) are undone for it. */
+@media (min-width: 768px) and (max-width: 899px) {
+  .shell[data-app='studio'],
+  .shell[data-app='studio'][data-collapsed='true'] {
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  }
+  .shell[data-app='studio'] .sidebar {
+    position: sticky;
+    inset: auto;
+    top: 0;
+    z-index: auto;
+    width: auto;
+    transform: none;
+    transition: none;
+  }
+}
+@media (max-width: 767px) {
+  /* While the keyboard is open the bar would sit on top of it. */
+  .shell[data-app='studio']:has(input:focus, textarea:focus, select:focus) .bottomtabs {
+    display: none;
+  }
 }

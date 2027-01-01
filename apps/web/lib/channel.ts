@@ -90,6 +90,7 @@ export function channelTab(raw: string | undefined): ChannelTab {
 
 export const PLATFORM_NAMES: Record<string, string> = {
   youtube: 'YouTube',
+  facebook: 'Facebook',
   facebook_page: 'Facebook Page',
   facebook_profile: 'Facebook',
   facebook_group: 'Facebook Group',

@@ -69,9 +69,11 @@ test('R3: no "Request access" anywhere; the card sits on both Homes and Settings
   const card = await read('../components/network/Verification.tsx');
   assert.match(card, /api\.post\('\/network\/verification\/submit'\)/);
   assert.match(card, /id="verification"/);
-  for (const page of ['../app/(app)/(seller)/home/page.tsx', '../app/(app)/(studio)/studio/page.tsx', '../components/AppSettings.tsx']) {
+  for (const page of ['../app/(app)/(seller)/home/page.tsx', '../components/AppSettings.tsx']) {
     assert.match(await read(page), /<VerificationCard/, page);
   }
+  // Studio final (D13): on the creator's Home the setup line leads to it instead.
+  assert.match(await read('../app/(app)/(studio)/studio/page.tsx'), /<SetupLine access=/);
 });
 
 test('R3: staff verify or ask for changes on the "Verification" page, with the test marker', async () => {

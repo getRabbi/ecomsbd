@@ -343,6 +343,10 @@ async def hire_view(
             "side": mine,
             "version": row.version,
             "deliverable_state": work.state if work else None,
+            # What is due next (the list has no other deadline once a draft is in).
+            "review_due_at": work.review_due_at if work and work.state == "IN_REVIEW" else None,
+            "review_hours": service.settings.hire_review_hours,
+            "publish_due_at": work.publish_due_at if work and work.state == "APPROVED" else None,
             "result_card": row.result_card,
         }
         if mine is Party.SELLER:

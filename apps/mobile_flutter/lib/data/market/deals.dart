@@ -298,6 +298,8 @@ class ThreadSummary {
     required this.unread,
     this.lastBody,
     this.subject,
+    this.hireId,
+    this.contractId,
   });
 
   factory ThreadSummary.fromJson(Map<String, dynamic> json) => ThreadSummary(
@@ -311,6 +313,8 @@ class ThreadSummary {
     lastBody:
         (json['last_message'] as Map<String, dynamic>?)?['body'] as String?,
     subject: json['subject'] as String?,
+    hireId: json['hire_id'] as String?,
+    contractId: json['contract_id'] as String?,
   );
 
   final String id;
@@ -321,6 +325,10 @@ class ThreadSummary {
   final Counterpart counterpart;
   final int unread;
   final String? lastBody;
+
+  /// What the chat is about: a hire, or a deal the creator took. An older server says none.
+  final String? hireId;
+  final String? contractId;
 
   String title({required bool bangla}) {
     final deal = _title(listing, bangla: bangla);
@@ -842,6 +850,7 @@ class EarningsSummary {
     this.openClawbacksPaisa = 0,
     this.hiresPaid = const EarningsBucket(count: 0, amountPaisa: 0),
     this.escrow = false,
+    this.held,
   });
 
   factory EarningsSummary.fromJson(Map<String, dynamic> json) {
@@ -876,6 +885,15 @@ class EarningsSummary {
         json['hires_paid'] as Map<String, dynamic>?,
       ),
       escrow: json['settlement_mode'] == 'ESCROW',
+      held: switch (json['balance']) {
+        final Map<String, dynamic> balance
+            when json['settlement_mode'] == 'ESCROW' =>
+          (
+            available: (balance['available_paisa'] as num?)?.toInt() ?? 0,
+            withdrawn: (balance['paid_total_paisa'] as num?)?.toInt() ?? 0,
+          ),
+        _ => null,
+      },
     );
   }
 
@@ -889,6 +907,9 @@ class EarningsSummary {
 
   /// A licensed partner holds and pays the money (`settlement_mode`); else the shop does.
   final bool escrow;
+
+  /// Escrow only: what the creator can withdraw, and what they have.
+  final ({int available, int withdrawn})? held;
 
   EarningsBucket bucket(String name) =>
       buckets[name] ?? const EarningsBucket(count: 0, amountPaisa: 0);

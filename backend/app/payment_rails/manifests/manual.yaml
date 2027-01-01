@@ -1,0 +1,39 @@
+# Manual payment rail: a person sends the money by hand (Creator Studio final, S3)
+#
+# Not a provider. Staff send each withdrawal from the operator's own account and write down
+# its TrxID in the staff panel (app/market_ledger/payout_desk.py). Nothing here moves money,
+# takes a deposit or gives one back. In production it also needs MARKET_PAYOUT_LEGAL_OK=true.
+
+rail: manual
+display_name: Sent by hand
+documentation_source: app/payment_rails/manual.py
+documentation_version: "2026-12-31"
+
+capabilities:
+  deposit:
+    state: false
+    detail: "Sellers cannot pay in through this rail"
+  hold:
+    state: false
+    detail: "Nothing is held by a partner"
+  release:
+    state: false
+    detail: "Releases are ledger-only moves between wallets"
+  refund:
+    state: false
+    detail: "Sellers cannot take money out through this rail"
+  payout:
+    state: true
+    verified_at: 2026-12-31
+    evidence: "ManualRail.payout answers PROCESSING; a person finishes it in the staff panel"
+  statement:
+    state: true
+    verified_at: 2026-12-31
+    evidence: "ManualRail.statement: what staff wrote down as sent, from the audit log"
+  webhook_signature:
+    state: false
+    detail: "Nobody calls us"
+  kyc:
+    state: true
+    verified_at: 2026-12-31
+    evidence: "ManualRail.kyc_status: the account's own verification (network_status)"

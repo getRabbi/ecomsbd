@@ -1,5 +1,4 @@
 import 'package:ecomsbd/app/providers.dart';
-import 'package:ecomsbd/core/money.dart';
 import 'package:ecomsbd/data/auth/auth_controller.dart';
 import 'package:ecomsbd/data/auth/auth_models.dart';
 import 'package:ecomsbd/data/market/deals.dart';
@@ -107,6 +106,8 @@ Future<AuthHarness> _pump(
         trustRepositoryProvider.overrideWithValue(
           TrustRepository(auth.repository.api),
         ),
+        // Earnings also reads the money side, straight from the client.
+        apiClientProvider.overrideWithValue(auth.repository.api),
       ],
       child: MaterialApp(
         theme: buildEcomsbdTheme(),
@@ -1007,6 +1008,14 @@ void main() {
             auth.adapter.onJson('GET', '/market/earnings/summary', summary);
             auth.adapter.onJson(
               'GET',
+              '/market/money/summary',
+              <String, dynamic>{
+                'settlement_mode': 'DIRECT',
+                'statements': <String, dynamic>{},
+              },
+            );
+            auth.adapter.onJson(
+              'GET',
               '/market/attributions',
               <String, dynamic>{
                 'items': <Map<String, dynamic>>[
@@ -1035,17 +1044,29 @@ void main() {
             });
           },
         );
+        // The summary is read once the page knows who holds the money.
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
         expect(tester.takeException(), isNull);
-        expect(find.byType(CustomPaint), findsWidgets);
-        expect(find.textContaining('NF-20261210-0001'), findsOneWidget);
         // What shops paid straight for hires is money received too.
-        expect(find.text(const Money(400000).format()), findsOneWidget);
         expect(
-          find.text(
-            AppStrings(locale).t('earn.hires', <String, Object?>{'n': 2}),
+          find.text(locale == AppLocale.bn ? '৳৪,০০০' : '৳4,000'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining(
+            AppStrings(locale).t('earn.hires', <String, Object?>{
+              'n': locale == AppLocale.bn ? '২' : '2',
+            }),
           ),
           findsOneWidget,
         );
+        final links = find.byKey(const ValueKey<String>('earnings-links'));
+        await tester.ensureVisible(links);
+        await settle(tester, frames: 3);
+        await tester.tap(links);
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(find.textContaining('NF-20261210-0001'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
   }

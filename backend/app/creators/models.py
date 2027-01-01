@@ -75,6 +75,8 @@ class CreatorProfile(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     #: never decrypt the method just to show it.
     receive_method_kind: Mapped[str | None] = mapped_column(sa.String(8), nullable=True)
     receive_method_masked: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
+    #: The last time another method replaced one; ``None`` for the very first.
+    receive_method_changed_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     #: WP-M6.1: shown on the monthly leaderboard (off until the creator opts in).
     leaderboard_opt_in: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
     #: V6 (§2.10.3): paid hires the creator takes at once, and whether they take any.

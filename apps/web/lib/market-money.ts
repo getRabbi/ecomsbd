@@ -8,6 +8,7 @@
  */
 
 import type { OnlineOffer } from './online-pay.ts';
+import type { PayoutState } from './withdraw.ts';
 
 export type StatementState = 'OPEN' | 'PAID_MARKED' | 'SETTLED' | 'OVERDUE' | 'DISPUTED';
 
@@ -67,6 +68,8 @@ export interface ReceiveMethod {
   set: boolean;
   kind: 'BKASH' | 'NAGAD' | 'BANK' | null;
   masked: string | null;
+  /** When it replaced another one (absent on an older API, `null` for the first). */
+  changed_at?: string | null;
 }
 
 export interface CreatorBalance {
@@ -78,6 +81,27 @@ export interface CreatorBalance {
   payout_fee_bps?: number;
   payout_fee_paisa?: number;
   payout_net_paisa?: number;
+  /** Which of the card's states this is, and what it speaks of; absent from an older API. */
+  state?: PayoutState;
+  cooldown_days?: number;
+  /** When the next one may be asked for (may be in the past), and when a new method opens. */
+  next_payout_at?: string | null;
+  method_ready_at?: string | null;
+  last_payout_at?: string | null;
+  first_payout_at?: string | null;
+  paid_total_paisa?: number;
+  /** Staff stopped new withdrawals for now. */
+  paused?: boolean;
+  /** The one on its way, or the one that failed. */
+  current?: {
+    id: string;
+    status: RailOperation['status'];
+    amount_paisa: number;
+    net_paisa: number;
+    destination: string | null;
+    note: string | null;
+    created_at: string;
+  } | null;
 }
 
 export interface SellerWallet {
@@ -113,6 +137,12 @@ export interface RailOperation {
   redirect_url: string | null;
   failure_reason: string | null;
   created_at: string;
+  completed_at?: string | null;
+  fee_bps?: number;
+  /** A withdrawal: where it went (masked), the sender's reference, why it came back. */
+  destination?: string | null;
+  trx_ref?: string | null;
+  note?: string | null;
 }
 
 export type DisputeKind =
@@ -332,32 +362,6 @@ export const moneyEn = {
   'money.op.REFUND': 'Refund',
   'money.op.PAYOUT': 'Withdrawal',
   'money.op.complete': 'Complete the payment',
-  'money.receive.title': 'Where you receive money',
-  'money.receive.hint': 'Sellers see this number only on their own statements, to pay you.',
-  'money.receive.kind': 'Method',
-  'money.receive.number': 'Mobile number',
-  'money.receive.bank': 'Bank',
-  'money.receive.accountName': 'Account name',
-  'money.receive.accountNumber': 'Account number',
-  'money.receive.branch': 'Branch',
-  'money.receive.save': 'Save',
-  'money.receive.change': 'Change',
-  'money.receive.missing': 'Add where you receive money so sellers can pay you.',
-  'money.receive.current': 'Current: {masked}',
-  'money.balance.title': 'Your balance',
-  'money.balance.available': 'Available: {amount}',
-  'money.balance.pending': 'Withdrawal on the way: {amount}',
-  'money.balance.owed': 'Owed back from returns: {amount}',
-  'money.balance.min': 'Minimum withdrawal {amount}',
-  'money.balance.withdraw': 'Withdraw all',
-  'money.balance.fee': 'ecomsbd keeps {rate} of a withdrawal, VAT included',
-  'money.balance.history': 'Your withdrawals',
-  'money.payout.amount': 'Amount',
-  'money.payout.fee': 'ecomsbd fee ({rate})',
-  'money.payout.net': 'You receive',
-  'money.payout.send': 'Withdraw {amount}',
-  'money.payout.changed': 'The fee has changed. Check the new amounts and confirm again.',
-  'money.payout.split': 'fee {fee}, you receive {net}',
   'money.creator.statements': 'Payments from sellers',
   'money.creator.statementsEmpty': 'No statements yet. Sellers pay each Friday once the return hold ends.',
   'dispute.title': 'Disputes',
@@ -476,32 +480,6 @@ export const moneyBn: Record<MoneyKey, string> = {
   'money.op.REFUND': 'ফেরত',
   'money.op.PAYOUT': 'উত্তোলন',
   'money.op.complete': 'পেমেন্ট শেষ করুন',
-  'money.receive.title': 'যেখানে টাকা নেবেন',
-  'money.receive.hint': 'সেলাররা শুধু নিজেদের স্টেটমেন্টে এই নম্বর দেখবেন, আপনাকে টাকা দিতে।',
-  'money.receive.kind': 'মাধ্যম',
-  'money.receive.number': 'মোবাইল নম্বর',
-  'money.receive.bank': 'ব্যাংক',
-  'money.receive.accountName': 'অ্যাকাউন্টের নাম',
-  'money.receive.accountNumber': 'অ্যাকাউন্ট নম্বর',
-  'money.receive.branch': 'শাখা',
-  'money.receive.save': 'সেভ করুন',
-  'money.receive.change': 'বদলান',
-  'money.receive.missing': 'সেলাররা যেন টাকা দিতে পারেন, টাকা নেওয়ার নম্বর দিন।',
-  'money.receive.current': 'বর্তমান: {masked}',
-  'money.balance.title': 'আপনার ব্যালেন্স',
-  'money.balance.available': 'তোলা যাবে: {amount}',
-  'money.balance.pending': 'উত্তোলন পথে: {amount}',
-  'money.balance.owed': 'ফেরত বিক্রির জন্য পাওনা: {amount}',
-  'money.balance.min': 'সর্বনিম্ন উত্তোলন {amount}',
-  'money.balance.withdraw': 'সব তুলুন',
-  'money.balance.fee': 'টাকা তোলার সময় ecomsbd {rate} ফি কাটে, ভ্যাট সহ',
-  'money.balance.history': 'আপনার উত্তোলন',
-  'money.payout.amount': 'পরিমাণ',
-  'money.payout.fee': 'ecomsbd ফি ({rate})',
-  'money.payout.net': 'আপনি পাবেন',
-  'money.payout.send': '{amount} তুলুন',
-  'money.payout.changed': 'ফি বদলেছে। নতুন হিসাব দেখে আবার নিশ্চিত করুন।',
-  'money.payout.split': 'ফি {fee}, আপনি পাবেন {net}',
   'money.creator.statements': 'সেলারদের পেমেন্ট',
   'money.creator.statementsEmpty': 'এখনো স্টেটমেন্ট নেই। রিটার্ন হোল্ড শেষ হলে সেলাররা প্রতি শুক্রবার টাকা দেন।',
   'dispute.title': 'অভিযোগ',

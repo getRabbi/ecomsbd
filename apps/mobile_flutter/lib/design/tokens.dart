@@ -100,9 +100,9 @@ class EcomsbdColors {
 
   // Marketplace V2, as the web's `--studio*`, `--brand-*` and `--good-*`: a
   // creator's screens are purple with the same rules as the shop's orange.
-  static const Color studio = Color(0xFF6D4AFF);
-  static const Color studioSoft = Color(0xFFF1EDFF);
-  static const Color studioInk = Color(0xFF4A2FC4);
+  static const Color studio = Color(0xFF6544ED);
+  static const Color studioSoft = Color(0xFFF0ECFF);
+  static const Color studioInk = Color(0xFF4B30C2);
   static const Color brandSoft = Color(0xFFFFF1EC);
   static const Color brandInk = Color(0xFFB53100);
   static const Color goodSoft = Color(0xFFE7F4EC);

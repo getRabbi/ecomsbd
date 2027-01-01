@@ -309,6 +309,9 @@ class MeResponse(BaseModel):
     #: courier account or a product): its top-bar button and Home strip follow it.
     workstation_used: bool = False
     #: The hires list answers: paid hires are open here, or the workspace already has one.
+    #: Creators' money is held by ecomsbd (``market_escrow_enabled``): the Studio's top bar
+    #: shows a balance. Always false for a shop.
+    market_escrow: bool = False
     hires_open: bool = False
 
 

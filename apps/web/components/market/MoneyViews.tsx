@@ -368,169 +368,18 @@ export function WalletCard({ wallet, onChanged }: { wallet: SellerWallet; onChan
   );
 }
 
-/** Deposits, refunds and withdrawals; a withdrawal with a fee says what was sent. */
-function Operations({ items, title }: { items: RailOperation[] | undefined; title?: string }) {
+/** The seller's deposits and refunds. */
+function Operations({ items }: { items: RailOperation[] | undefined }) {
   const { t, money, date } = useMoney();
   if (!items?.length) return null;
   return (
-    <>
-      {title ? <h3 className="card__hint" style={{ marginTop: 16 }}>{title}</h3> : null}
-      <ul className="card__hint" aria-label={title}>
-        {items.map((op) => (
-          <li key={op.id}>
-            {t(`money.op.${op.kind}` as StringKey)} · {money(op.amount_paisa)}
-            {/* A failed one took no fee: all of it is back in the balance. */}
-            {op.fee_paisa && op.status !== 'FAILED' ? ` (${t('money.payout.split', { fee: money(op.fee_paisa), net: money(op.net_paisa ?? op.amount_paisa) })})` : ''} ·{' '}
-            {t(`money.op.${op.status}` as StringKey)} · {date(op.created_at)}
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-/** The creator's receive method (asked at the first earning, §5.3.1). */
-export function ReceiveMethodCard({ current, onSaved }: { current: ReceiveMethod | undefined; onSaved: () => void }) {
-  const { t } = useMoney();
-  const [form, setForm] = useState({ kind: 'BKASH', number: '', bank_name: '', account_name: '', account_number: '', branch: '' });
-  const [error, setError] = useState<unknown>(null);
-  const [editing, setEditing] = useState(false);
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    try {
-      const body = form.kind === 'BANK'
-        ? { kind: 'BANK', bank_name: form.bank_name, account_name: form.account_name, account_number: form.account_number, branch: form.branch || null }
-        : { kind: form.kind, number: form.number };
-      await api.put('/market/creator/receive-method', body);
-      setEditing(false);
-      onSaved();
-    } catch (caught) {
-      setError(caught);
-    }
-  }
-
-  const show = editing || !current?.set;
-  return (
-    <Card title={t('money.receive.title')} hint={t('money.receive.hint')}>
-      {error ? <ErrorState error={error} /> : null}
-      {current?.set ? <p>{t('money.receive.current', { masked: current.masked ?? '' })}</p> : <p className="card__hint">{t('money.receive.missing')}</p>}
-      {show ? (
-        <form onSubmit={(event) => void save(event)} style={{ display: 'grid', gap: 6, maxWidth: 420 }}>
-          <select className="select" aria-label={t('money.receive.kind')} value={form.kind} onChange={(event) => setForm({ ...form, kind: event.target.value })}>
-            <option value="BKASH">bKash</option>
-            <option value="NAGAD">Nagad</option>
-            <option value="BANK">{t('money.receive.bank')}</option>
-          </select>
-          {form.kind === 'BANK' ? (
-            <>
-              <input className="input" required maxLength={80} placeholder={t('money.receive.bank')} aria-label={t('money.receive.bank')} value={form.bank_name} onChange={(event) => setForm({ ...form, bank_name: event.target.value })} />
-              <input className="input" required maxLength={80} placeholder={t('money.receive.accountName')} aria-label={t('money.receive.accountName')} value={form.account_name} onChange={(event) => setForm({ ...form, account_name: event.target.value })} />
-              <input className="input" required inputMode="numeric" maxLength={30} placeholder={t('money.receive.accountNumber')} aria-label={t('money.receive.accountNumber')} value={form.account_number} onChange={(event) => setForm({ ...form, account_number: event.target.value })} />
-              <input className="input" maxLength={80} placeholder={t('money.receive.branch')} aria-label={t('money.receive.branch')} value={form.branch} onChange={(event) => setForm({ ...form, branch: event.target.value })} />
-            </>
-          ) : (
-            <input className="input" required inputMode="tel" maxLength={20} placeholder={t('money.receive.number')} aria-label={t('money.receive.number')} value={form.number} onChange={(event) => setForm({ ...form, number: event.target.value })} />
-          )}
-          <div>
-            <button className="btn btn--primary btn--sm" type="submit">
-              {t('money.receive.save')}
-            </button>
-          </div>
-        </form>
-      ) : (
-        <button type="button" className="btn btn--sm" onClick={() => setEditing(true)}>
-          {t('money.receive.change')}
-        </button>
-      )}
-    </Card>
-  );
-}
-
-/**
- * ESCROW: the creator's balance and "Withdraw all" (≥ the minimum). With a withdrawal fee
- * the sums are shown first and only what was shown is sent; a fee that changed meanwhile
- * brings the new sums and sends nothing.
- */
-export function BalanceCard({ balance, onChanged }: { balance: CreatorBalance; onChanged: () => void }) {
-  const { t, money, locale } = useMoney();
-  const history = useApi<{ items: RailOperation[] }>('/market/rail-operations');
-  const [asked, setAsked] = useState<Withdrawal | null>(null);
-  const [changed, setChanged] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const sums = useRef<HTMLDivElement>(null);
-  const today = withdrawalOf(balance, '');
-  const confirming = asked !== null && (asked.bps > 0 || changed);
-
-  useEffect(() => {
-    if (confirming) sums.current?.focus();
-  }, [confirming, changed]);
-
-  async function send(next: Withdrawal) {
-    setAsked(next);
-    setBusy(true);
-    setError(null);
-    try {
-      await api.post('/market/payout-requests', withdrawalBody(next));
-      close();
-      history.reload();
-      onChanged();
-    } catch (caught) {
-      const fresh = feeChanged(caught, next);
-      if (fresh) {
-        setAsked(fresh);
-        setChanged(true);
-      } else setError(caught);
-    } finally {
-      setBusy(false);
-    }
-  }
-  function close() {
-    setAsked(null);
-    setChanged(false);
-    setError(null);
-  }
-  function withdraw() {
-    if (today.bps > 0) return setAsked({ ...today, key: requestKey('pay') });
-    // No fee, no step to confirm: a second try after a lost answer is the same request.
-    void send(asked?.amount === today.amount ? asked : { ...today, key: requestKey('pay') });
-  }
-
-  return (
-    <Card title={t('money.balance.title')} hint={t('money.balance.min', { amount: money(balance.min_payout_paisa) })}>
-      {error ? <ErrorState error={error} /> : null}
-      <p style={{ fontSize: 22, margin: 0 }}>{t('money.balance.available', { amount: money(balance.available_paisa) })}</p>
-      {balance.payout_pending_paisa ? <p className="card__hint">{t('money.balance.pending', { amount: money(balance.payout_pending_paisa) })}</p> : null}
-      {balance.owed_paisa ? <p className="card__hint">{t('money.balance.owed', { amount: money(balance.owed_paisa) })}</p> : null}
-      {today.bps > 0 ? <p className="card__hint">{t('money.balance.fee', { rate: pct(today.bps, locale) })}</p> : null}
-      {confirming ? (
-        <div ref={sums} tabIndex={-1} role="group" aria-label={t('money.balance.withdraw')} data-testid="withdraw-confirm">
-          {changed ? (
-            <p className="notice notice--warn" role="alert">
-              {t('money.payout.changed')}
-            </p>
-          ) : null}
-          <Row label={t('money.payout.amount')} value={money(asked.amount)} />
-          <Row label={t('money.payout.fee', { rate: pct(asked.bps, locale) })} value={money(asked.fee)} />
-          <Row label={<strong>{t('money.payout.net')}</strong>} value={<strong>{money(asked.net)}</strong>} />
-          <div style={{ ...line, marginTop: 12 }}>
-            <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={() => void send(asked)}>
-              {t('money.payout.send', { amount: money(asked.amount) })}
-            </button>
-            <button type="button" className="btn btn--sm" disabled={busy} onClick={close}>
-              {t('common.cancel')}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button type="button" className="btn btn--primary btn--sm" disabled={busy || balance.available_paisa < balance.min_payout_paisa} onClick={withdraw}>
-          {t('money.balance.withdraw')}
-        </button>
-      )}
-      <Operations items={history.data?.items} title={t('money.balance.history')} />
-    </Card>
+    <ul className="card__hint">
+      {items.map((op) => (
+        <li key={op.id}>
+          {t(`money.op.${op.kind}` as StringKey)} · {money(op.amount_paisa)} · {t(`money.op.${op.status}` as StringKey)} · {date(op.created_at)}
+        </li>
+      ))}
+    </ul>
   );
 }
 

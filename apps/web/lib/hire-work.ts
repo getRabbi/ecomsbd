@@ -111,7 +111,7 @@ export interface OpportunityView {
   state: string;
   accepting: boolean;
   published_at: string | null;
-  brief: Record<string, unknown> & { title?: string; timeline?: Record<string, string> };
+  brief: Record<string, unknown> & { title?: string; timeline?: Record<string, string>; items?: { format: string; platforms: string[] }[] };
   reasons: string[];
   bids: string;
   invited: boolean;
@@ -123,6 +123,12 @@ export interface OpportunityView {
   /** H4: a swarm's slots, and the creator's own place in it. */
   swarm?: SwarmView | null;
   my_slot?: SlotView | null;
+}
+
+/** What a brief asks for first. The list has it in the brief, one campaign's page also beside it. */
+export function firstAsked(item: Pick<OpportunityView, 'brief' | 'items'>): { format: string; platform: string | null } | null {
+  const first = item.brief.items?.[0] ?? item.items?.[0];
+  return first ? { format: first.format, platform: first.platforms?.[0] ?? null } : null;
 }
 
 export interface MilestoneView {

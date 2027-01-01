@@ -507,6 +507,10 @@ export interface PriceBody {
   creator_fee_bps: number;
   /** Absent while there is no withdrawal fee. */
   payout_fee_bps?: number;
+  /** Absent: the least of the server's settings counts. */
+  payout_min_paisa?: number;
+  /** Absent: the days of the server's settings count. */
+  payout_cooldown_days?: number;
   vat_bps: number;
   benefits: Record<string, number | boolean>;
   ad_bonus: Record<string, number>;
@@ -537,7 +541,7 @@ type Unit = 'percent' | 'taka' | 'count';
  * ``fallback``: a number older books do not have; it is sent only when the book had it or the
  * admin changed it, so an old book goes out as it came in.
  */
-export const PRICE_FIELDS: { group: string; path: string; label: string; unit: Unit; max: number; fallback?: number; hint?: string }[] = [
+export const PRICE_FIELDS: { group: string; path: string; label: string; unit: Unit; max: number; min?: number; fallback?: number; hint?: string }[] = [
   { group: 'Fees', path: 'seller_fee_bps', label: 'Seller fee, VAT included', unit: 'percent', max: 2500 },
   { group: 'Fees', path: 'creator_fee_bps', label: 'Creator fee (hires only)', unit: 'percent', max: 2000 },
   {
@@ -548,6 +552,24 @@ export const PRICE_FIELDS: { group: string; path: string; label: string; unit: U
     max: 1000,
     fallback: 0,
     hint: 'taken only when a creator withdraws; no effect while shops pay directly',
+  },
+  {
+    group: 'Fees',
+    path: 'payout_min_paisa',
+    label: 'Least a creator can withdraw',
+    unit: 'taka',
+    min: 100,
+    max: 100_000_000,
+    fallback: 100_000,
+  },
+  {
+    group: 'Fees',
+    path: 'payout_cooldown_days',
+    label: 'Days between two withdrawals',
+    unit: 'count',
+    max: 90,
+    fallback: 7,
+    hint: '0: as often as they like',
   },
   { group: 'Fees', path: 'vat_bps', label: 'VAT rate inside the fee', unit: 'percent', max: 2500 },
   { group: 'Benefits', path: 'benefits.sms_segments', label: 'Free SMS a month', unit: 'count', max: 10_000 },
@@ -660,7 +682,7 @@ export function priceBody(form: PriceForm): { body: PriceBody } | { field: strin
   const body: Record<string, unknown> = { benefits: { metered: form.metered }, ad_bonus: {}, fair_use: {}, cost_basis: {}, alerts: {} };
   for (const field of PRICE_FIELDS) {
     const value = READ[field.unit](form.values[field.path] ?? '');
-    if (value === null || value > field.max) return { field: field.label };
+    if (value === null || value > field.max || value < (field.min ?? 0)) return { field: field.label };
     const [group, key] = field.path.split('.');
     if (key) (body[group!] as Record<string, unknown>)[key] = value;
     else body[group!] = value;

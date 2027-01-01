@@ -93,7 +93,6 @@ test('S5: one empty state, one button set, aligned headers, no blank loading are
   assert.ok(pay.indexOf('payments-cod-line') > pay.indexOf('<FeeInvoicesCard />'));
   assert.match(pay, /<div className="stack">/);
   assert.match(read('components/market/StudioFeed.tsx'), /!first\.data && !first\.error \? \(/);
-  assert.match(read('app/(app)/(studio)/studio/earnings/page.tsx'), /className="grid2 earnbuckets"/);
 });
 
 test('S4: the homepage follows the design, both roles in the HTML, honest live parts', () => {

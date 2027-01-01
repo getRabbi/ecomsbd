@@ -5,20 +5,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
 import '../../core/money.dart';
-import '../../data/billing/models.dart' show percentOfBps;
 import '../../data/market/money.dart';
 import '../../design/components/seller_blocks.dart';
-import '../../design/components/states.dart';
-import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
-import '../market_v2/mv_ui.dart' show MvText;
+import '../creator_studio/studio_page.dart';
+import '../market_v2/mv_ui.dart';
+import 'method_parts.dart';
+import 'payout_method_screen.dart';
 import 'statement_tile.dart';
 
-/// The creator's side of DIRECT settlement in the Earnings tab (V5 §5.3.7,
-/// WP-M4.5): where they receive money (asked at the first earning) and the
-/// sellers' weekly statements with **Received** / **Not received** (a
-/// NON_PAYMENT dispute). Hidden while the money side cannot load.
+/// The shops' statements in the Earnings tab (V5 §5.3.7, WP-M4.5): where the money is sent,
+/// then each week's sum with **Received** / **Not received** (a NON_PAYMENT dispute).
+/// Nothing while the money side cannot load.
 class CreatorPaymentsSection extends ConsumerWidget {
   const CreatorPaymentsSection({super.key});
 
@@ -26,54 +25,43 @@ class CreatorPaymentsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final summary = ref.watch(moneySummaryProvider).asData?.value;
     if (summary == null) return const SizedBox.shrink();
-    final statements =
-        ref.watch(statementsProvider).asData?.value ?? const <Statement>[];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final answer = ref.watch(statementsProvider);
+    final statements = answer.valueOrNull;
+    return MvColumn(
       children: <Widget>[
-        if (summary.mode == 'ESCROW')
-          GlassCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  context.tr('money.balance.available', <String, Object?>{
-                    'amount': context.taka(summary.availablePaisa),
-                  }),
-                  style: EcomsbdType.sectionTitle,
-                ),
-                if (summary.payoutFeeBps > 0) ...<Widget>[
-                  const SizedBox(height: EcomsbdSpacing.xs),
-                  Text(
-                    context.tr('money.balance.fee', <String, Object?>{
-                      'rate': context.digits(
-                        percentOfBps(summary.payoutFeeBps),
-                      ),
-                    }),
-                    style: EcomsbdType.caption,
-                  ),
-                  Text(
-                    context.tr('money.balance.net', <String, Object?>{
-                      'amount': context.taka(
-                        summary.availablePaisa - summary.payoutFeePaisa,
-                      ),
-                    }),
-                    style: EcomsbdType.bodyStrong,
-                  ),
-                ],
-              ],
+        MvPanel(
+          children: <Widget>[
+            MethodLine(
+              masked: summary.receiveSet ? summary.receiveMasked ?? '' : null,
+              hint: context.tr(
+                summary.receiveSet
+                    ? summary.held
+                          ? 'pm.sub'
+                          : 'pm.subDue'
+                    : 'pm.noneHint',
+              ),
+              action: summary.receiveSet
+                  ? null
+                  : context.tr('wd.act.addMethod'),
+              onChange: () => unawaited(
+                openStudio<void>(context, const PayoutMethodScreen()),
+              ),
             ),
-          ),
-        const SizedBox(height: EcomsbdSpacing.md),
-        _ReceiveCard(summary: summary),
+          ],
+        ),
         GroupTitle(context.tr('money.creator.statements')),
-        if (statements.isEmpty)
-          GlassCard(
-            child: EmptyState(
-              icon: Icons.receipt_long_outlined,
-              title: context.tr('money.creator.statementsEmpty'),
-              message: context.tr('money.receive.hint'),
-            ),
+        if (statements == null)
+          answer.hasError
+              ? MvError(
+                  answer.error!,
+                  onRetry: () => ref.invalidate(statementsProvider),
+                )
+              : const MvWait(height: 160)
+        else if (statements.isEmpty)
+          MvPanel(
+            children: <Widget>[
+              StudioNothing(context.tr('money.creator.statementsEmpty')),
+            ],
           )
         else
           ListCard(
@@ -196,107 +184,6 @@ class _AnswerSheetState extends ConsumerState<_AnswerSheet> {
             ),
           ],
           if (_message != null) Text(_message!, style: EcomsbdType.caption),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReceiveCard extends ConsumerStatefulWidget {
-  const _ReceiveCard({required this.summary});
-
-  final MoneySummary summary;
-
-  @override
-  ConsumerState<_ReceiveCard> createState() => _ReceiveCardState();
-}
-
-class _ReceiveCardState extends ConsumerState<_ReceiveCard> {
-  final _number = TextEditingController();
-  String _kind = 'BKASH';
-  String? _message;
-  bool _busy = false;
-  bool _editing = false;
-
-  @override
-  void dispose() {
-    _number.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (_number.text.trim().isEmpty) return;
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
-    try {
-      await ref
-          .read(moneyRepositoryProvider)
-          .setReceiveMethod(_kind, _number.text.trim());
-      _number.clear();
-      ref.invalidate(moneySummaryProvider);
-      if (mounted) setState(() => _editing = false);
-    } on ApiError catch (error) {
-      if (mounted) setState(() => _message = error.displayMessage);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final summary = widget.summary;
-    final form = _editing || !summary.receiveSet;
-    return GlassCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(
-            context.tr('money.receive.title'),
-            style: EcomsbdType.sectionTitle,
-          ),
-          Text(
-            summary.receiveSet
-                ? context.tr('money.receive.current', <String, Object?>{
-                    'masked': summary.receiveMasked ?? '',
-                  })
-                : context.tr('money.receive.missing'),
-            style: EcomsbdType.caption,
-          ),
-          if (form) ...<Widget>[
-            DropdownButton<String>(
-              isExpanded: true,
-              value: _kind,
-              items: const <DropdownMenuItem<String>>[
-                DropdownMenuItem<String>(value: 'BKASH', child: Text('bKash')),
-                DropdownMenuItem<String>(value: 'NAGAD', child: Text('Nagad')),
-              ],
-              onChanged: (value) => setState(() => _kind = value ?? _kind),
-            ),
-            TextField(
-              controller: _number,
-              keyboardType: TextInputType.phone,
-              maxLength: 20,
-              decoration: InputDecoration(
-                labelText: context.tr('money.receive.number'),
-                counterText: '',
-              ),
-            ),
-            if (_message != null) Text(_message!, style: EcomsbdType.caption),
-            FilledButton(
-              onPressed: _busy ? null : () => unawaited(_save()),
-              child: Text(context.tr('money.receive.save')),
-            ),
-          ] else
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => setState(() => _editing = true),
-                child: Text(context.tr('money.receive.save')),
-              ),
-            ),
-          Text(context.tr('money.receive.hint'), style: EcomsbdType.caption),
         ],
       ),
     );

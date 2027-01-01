@@ -1171,6 +1171,7 @@ class PipelineStep {
     required this.count,
     this.hires = 0,
     this.safeInDays,
+    this.held = false,
   });
 
   final MoneyStep step;
@@ -1181,7 +1182,10 @@ class PipelineStep {
   /// On hold: days until the next amount is safe from returns.
   final int? safeInDays;
 
-  bool get hasMoney => count + hires > 0;
+  /// A sum of the creator's balance (escrow), not of single orders.
+  final bool held;
+
+  bool get hasMoney => held ? paisa > 0 : count + hires > 0;
 }
 
 List<PipelineStep> moneyPipeline(EarningsSummary earnings, DateTime now) {
@@ -1221,6 +1225,32 @@ List<PipelineStep> moneyPipeline(EarningsSummary earnings, DateTime now) {
       count: count(<String>['paid']),
       hires: earnings.hiresPaid.count,
     ),
+  ];
+}
+
+/// Home's steps. With escrow the last two are the balance: what can be withdrawn and what
+/// was, the same sums as on the Earnings page.
+List<PipelineStep> homeSteps(EarningsSummary earnings, DateTime now) {
+  final steps = moneyPipeline(earnings, now);
+  final held = earnings.held;
+  if (held == null) return steps;
+  return <PipelineStep>[
+    for (final step in steps)
+      switch (step.step) {
+        MoneyStep.due => PipelineStep(
+          MoneyStep.due,
+          paisa: held.available,
+          count: 0,
+          held: true,
+        ),
+        MoneyStep.paid => PipelineStep(
+          MoneyStep.paid,
+          paisa: held.withdrawn,
+          count: 0,
+          held: true,
+        ),
+        _ => step,
+      },
   ];
 }
 

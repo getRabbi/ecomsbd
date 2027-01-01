@@ -98,8 +98,8 @@ async function checkApp(name, state, path, tabCount = 5) {
         assert.equal(await drawerShown(page), false, 'scrim tap closes');
         assert.equal(await locked(page), false, 'page unlocked after closing');
 
-        // "More" opens; ✕ closes.
-        await page.tap('[data-testid="bottom-more"]');
+        // "More" opens (the Studio has Profile there, and only ☰); ✕ closes.
+        await page.tap(name === 'Creator' ? '[data-testid="drawer-open"]' : '[data-testid="bottom-more"]');
         await page.waitForTimeout(300);
         assert.equal(await drawerShown(page), true, 'More opens the drawer');
         await page.tap('[data-testid="drawer-close"]');

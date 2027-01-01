@@ -262,6 +262,34 @@ void main() {
     expect(currentStep(held)!.safeInDays, 3);
   });
 
+  test("with escrow Home shows the balance, not the orders' sums", () {
+    final now = DateTime.utc(2026, 12, 27, 12);
+    EarningsSummary money(String mode, int available) =>
+        EarningsSummary.fromJson(<String, dynamic>{
+          'settlement_mode': mode,
+          'buckets': const <String, dynamic>{
+            'due': <String, dynamic>{'count': 3, 'amount_paisa': 9000},
+            'on_hold': <String, dynamic>{'count': 1, 'amount_paisa': 700},
+          },
+          'balance': <String, dynamic>{
+            'available_paisa': available,
+            'paid_total_paisa': 550100,
+          },
+        });
+    final held = homeSteps(money('ESCROW', 376420), now);
+    expect(held.map((s) => s.paisa), <int>[0, 700, 376420, 550100]);
+    expect(currentStep(held)!.step, MoneyStep.due);
+    // Nothing to withdraw: the money on hold leads.
+    expect(
+      currentStep(homeSteps(money('ESCROW', 0), now))!.step,
+      MoneyStep.hold,
+    );
+    // Shops pay straight: the balance is not looked at.
+    final direct = homeSteps(money('DIRECT', 376420), now);
+    expect(direct.map((s) => s.paisa), <int>[0, 700, 9000, 0]);
+    expect(direct.any((s) => s.held), isFalse);
+  });
+
   test('the search asks only for what was picked; money goes in paisa', () {
     expect(const CreatorSearch().query, <String, dynamic>{
       'sort': 'recommended',
