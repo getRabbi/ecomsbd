@@ -40,6 +40,8 @@ export interface SitePricing extends SitePrices {
 /** An offer that runs now and is advertised (`offers`). */
 export interface SiteOffer {
   id: string;
+  /** `WELCOME_DEAL` is the one the homepage names. */
+  type?: string;
   name_en: string;
   name_bn: string;
   rule_en: string;

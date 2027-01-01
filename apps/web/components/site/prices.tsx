@@ -87,6 +87,10 @@ export interface FaqItem {
   values?: PriceValues;
   /** Shown only while this is true of the prices: no fee for creators, or any price at all. */
   only?: 'creatorFree' | 'priced';
+  /** What it says once the money waits with us until the delivery (`escrow_live`). */
+  escrow?: string;
+  /** The homepage asks some questions for one reader only. */
+  reader?: 'seller' | 'creator';
 }
 
 const shown = (item: FaqItem, book: PriceBook) =>
@@ -95,11 +99,14 @@ const shown = (item: FaqItem, book: PriceBook) =>
 /** The questions, and the same words as FAQPage data for search. */
 export function FaqList({ items, icon }: { items: FaqItem[]; icon: ReactNode }) {
   const { locale, book } = usePrices();
-  const rows = items.filter((item) => shown(item, book)).map((item) => ({ q: item.q, a: priceText(item.a, item.payout, book.pricing, locale, item.values) }));
+  const escrow = useLiveConfig()?.money.escrow_live === true;
+  const rows = items
+    .filter((item) => shown(item, book))
+    .map((item) => ({ q: item.q, reader: item.reader, a: priceText((escrow && item.escrow) || item.a, item.payout, book.pricing, locale, item.values) }));
   return (
     <>
       {rows.map((row) => (
-        <details className={s.faqItem} key={row.q}>
+        <details className={s.faqItem} key={row.q} data-for={row.reader}>
           <summary>
             {row.q}
             {icon}

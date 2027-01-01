@@ -370,7 +370,6 @@ test('G3-G5: descriptions fit a search result, one heading on the home page, no 
       const description = part?.meta?.description ?? (name === 'meta' ? part.description : null);
       if (description) assert.ok(description.length <= 160, `${locale} ${name}: ${description.length}`);
     }
-    assert.doesNotMatch(copy.home2.railNote, /until|instead|না হওয়া পর্যন্ত/i);
   }
   assert.equal(read('components/site/SiteHome.tsx').match(/<h1/g).length, 1);
   assert.equal(read('components/listings/ListingWizard.tsx').match(/<h1/g), null);

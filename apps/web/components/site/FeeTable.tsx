@@ -12,7 +12,7 @@ import s from './site.module.css';
 
 /**
  * Fees program P6: the one fee table, from the Pricing Book in the site config: the seller's
- * fee on top, the creator's, and the free Workstation. `short` (the home and `/sell`) links
+ * fee on top, the creator's, and the free Workstation. `short` (`/sell`) links
  * to `/fees`; `full` is `/fees`. One early-access note, never a badge per row.
  */
 export function FeeTable({
@@ -22,14 +22,12 @@ export function FeeTable({
 }: {
   locale: SiteLocale;
   config: SiteConfig;
-  /** `home` (S4): no notes; on phones the whole table folds to one line. */
-  variant?: 'short' | 'full' | 'home';
+  variant?: 'short' | 'full';
 }) {
   if (!config.pricing) return null;
   const t = siteCopy[locale].fees;
   const payout = siteCopy[locale].payout;
   const full = variant === 'full';
-  const home = variant === 'home';
   const dealsEarly = workModes(config).commission !== 'LIVE';
   const hiresEarly = !paidWorkLive(config);
   const earlyNote = dealsEarly && hiresEarly ? t.earlyBoth : dealsEarly ? t.earlyDeals : hiresEarly ? t.earlyHires : null;
@@ -40,25 +38,14 @@ export function FeeTable({
   ];
   return (
     <section
-      className={`${s.section} ${s.toneBand}${home ? ` ${s.feesHome}` : ''}`}
+      className={`${s.section} ${s.toneBand}`}
       aria-labelledby={full ? undefined : 'fees-title'}
       aria-label={full ? t.title : undefined}
       id="fees"
     >
       <div className={s.wrap}>
-        {home ? (
-          <Link prefetch={false} className={s.feesLine} href={sitePath('/fees', locale)}>
-            <span>
-              <strong>{t.eyebrow}</strong>
-              <span>
-                <PriceText text={t.oneLine} payout={payout.oneLine} />
-              </span>
-            </span>
-            <Glyph name="arrow" size={18} />
-          </Link>
-        ) : null}
         {full ? null : <SectionHead eyebrow={t.eyebrow} title={t.title} lead={t.lead} id="fees-title" center />}
-        {earlyNote && !home ? (
+        {earlyNote ? (
           <LiveEarly>
             <p className={s.feeNote}>
               <StatusBadge value="EARLY_ACCESS" locale={locale} feature={dealsEarly ? 'commission' : 'paid_work'} />

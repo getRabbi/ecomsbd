@@ -1,27 +1,15 @@
 /*
- * WP-S2: the public site's design system ("Two doors"), shared by /, /sell,
- * /earn, /how-it-works, /fees, /explore and the network pages' frame.
+ * The public site's design system: the tokens (final design, 2027), the type, the buttons and
+ * the sections of /sell, /earn, /how-it-works, /fees, /explore and the network pages. The menu
+ * bar and the footer are in `frame.module.css`, the homepage in `home.module.css`.
  *
- * Light only. Ink #0B1220 for text and the dark sections, the brand orange as
- * the one accent (the primary action and the line that matters), neutrals
- * from the workspace tokens. Small text never sits in orange on white
- * (3.4:1): it uses --brand-ink, and the orange button carries ink text.
- *
- * Grid: 1200 px, 12 columns, gutter 24 (16 under 640). Spacing 4/8/12/16/24/
- * 32/48/64/96/128. Sections 96 px (64 on a phone). Radii 16/24; two shadows
- * (card, floating); borders 1 px neutral-200.
- * Type (desktop / phone): H1 56/34, H2 40/28, H3 22/18, body 18/16 at 1.6,
- * eyebrow 13 (capitals and tracking in English only). Card copy uses the
- * phone body size (16) on every screen.
- *
- * Motion is CSS: one 7 s loop (the hero object, paused off screen by
- * `Motion`), and scroll-driven effects only inside
- * `@supports (animation-timeline: view())`. Reduced motion and Save-Data show
- * the final, still states.
+ * Light only, one orange. Text on a button is white (4.9:1); small orange text on white uses
+ * --brand-ink. Motion is CSS: a loop that pauses off screen (`Motion`) and scroll-driven effects
+ * inside `@supports (animation-timeline: view())`; reduced motion and Save-Data show the final,
+ * still states.
  */
 
-.site,
-.embed {
+.site {
   --ink: #171923;
   --ink-2: #3b4050;
   --soft: #525868;
@@ -76,11 +64,12 @@
   -webkit-font-smoothing: antialiased;
 }
 
-.site :where(h1, h2, h3, p, ul, ol, dl, dd, figure) {
+/* Without weight of their own, so a style of any file of the site wins whatever the load order. */
+:where(.site) :where(h1, h2, h3, p, ul, ol, dl, dd, figure) {
   margin: 0;
 }
 
-.site :where(a) {
+:where(.site) :where(a) {
   color: inherit;
 }
 
@@ -90,13 +79,6 @@
 }
 
 /* WP-S5: a site preview shown inside the workspace (Seller Home's Business card). */
-.embed {
-  display: grid;
-  gap: 8px;
-  max-width: 760px;
-  margin-top: 16px;
-  color: var(--ink);
-}
 
 .skip {
   position: absolute;
@@ -134,14 +116,6 @@
 
 /* ---------------------------------------------------------------- type --- */
 
-.h1 {
-  font-size: 56px;
-  font-weight: 800;
-  line-height: 1.08;
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-}
-
 .h2 {
   font-size: 40px;
   font-weight: 800;
@@ -157,24 +131,12 @@
   letter-spacing: -0.01em;
 }
 
-.site[lang='bn'] :is(.h1, .h2, .h3, .pageTitle, .doorHeadline) {
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
-.site[lang='bn'] :is(.h1, .pageTitle, .doorHeadline) {
-  line-height: 1.25;
-}
-
 .site[lang='bn'] .h2 {
   line-height: 1.3;
 }
 
 /* Bangla sublines: no single word alone on the last line (headings are balanced above;
    keepLastWords() in lib/site-text.ts is the fallback where text-wrap is not supported). */
-.site[lang='bn'] :is(.heroSub, .lead, .pageLead, .doorLine) {
-  text-wrap: pretty;
-}
 
 .body {
   color: var(--ink-2);
@@ -253,12 +215,6 @@
 
 .btnGhost:hover {
   border-color: var(--ink);
-}
-
-.btnSm {
-  min-height: 40px;
-  padding: 6px 14px;
-  font-size: 15px;
 }
 
 .arrow {
@@ -430,30 +386,19 @@ a:hover .arrow {
 /* Below the fold: skip rendering until it comes near the screen. S4: sized
    near a real section (640 px, 900 on phones where they stack) so the scroll bar
    does not jump; sections near the top render at once. */
-main > .section:not(:first-child):not(.eager),
-.home2 > .section:not(.eager) {
+main > .section:not(:first-child):not(.eager) {
   content-visibility: auto;
   contain-intrinsic-size: auto 640px;
 }
 
 @media (max-width: 720px) {
-  main > .section:not(:first-child):not(.eager),
-  .home2 > .section:not(.eager) {
+  main > .section:not(:first-child):not(.eager) {
     contain-intrinsic-size: auto 900px;
   }
 }
 
 /* The home's sections measured 166–899 px (desktop) and 154–877 px (phone, after
    the HomeMobile folds): the placeholders take the averages. */
-.home2 > .section:not(.eager) {
-  contain-intrinsic-size: auto 550px;
-}
-
-@media (max-width: 560px) {
-  .home2 > .section:not(.eager) {
-    contain-intrinsic-size: auto 570px;
-  }
-}
 
 .toneBand {
   background: var(--band);
@@ -504,35 +449,6 @@ main > .section:not(:first-child):not(.eager),
   background:
     radial-gradient(48% 52% at 50% 64%, rgba(255, 69, 0, 0.07), transparent 70%),
     linear-gradient(180deg, #fff 0%, #fbfcfd 100%);
-}
-
-.heroHead {
-  max-width: 940px;
-  margin: 0 auto var(--s6);
-  text-align: center;
-}
-
-.heroHead .h1 {
-  max-width: 15em;
-  margin-inline: auto;
-}
-
-.heroSub {
-  max-width: 680px;
-  margin: var(--s4) auto 0;
-  color: var(--ink-2);
-  font-size: 18px;
-}
-
-.jumpRow {
-  display: none;
-}
-
-.heroDoors {
-  display: grid;
-  grid-template-columns: minmax(0, 3.5fr) minmax(0, 5fr) minmax(0, 3.5fr);
-  gap: var(--s5);
-  align-items: stretch;
 }
 
 /*
@@ -1674,9 +1590,6 @@ main > .section:not(:first-child):not(.eager),
 }
 
 /* S4: "Coming next" follows the grey fees band on the home, not a white section. */
-.feesHome + .sectionTight {
-  padding-top: var(--s6);
-}
 
 /* --------------------------------------------------------------- role hero --- */
 
@@ -1798,12 +1711,6 @@ main > .section:not(:first-child):not(.eager),
   font-size: 11.5px;
 }
 
-.miniEnd {
-  margin-left: auto;
-  text-align: right;
-  white-space: nowrap;
-}
-
 .swatch {
   flex: none;
   width: 40px;
@@ -1891,12 +1798,6 @@ main > .section:not(:first-child):not(.eager),
   background: var(--band);
 }
 
-.wellHead {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 10px;
-}
-
 /* A real deal card, at the app's sizes. */
 .deal {
   display: grid;
@@ -1971,8 +1872,7 @@ main > .section:not(:first-child):not(.eager),
   text-transform: uppercase;
 }
 
-.site[lang='bn'] .table th,
-.embed[lang='bn'] .table th {
+.site[lang='bn'] .table th {
   font-size: 11.5px;
   letter-spacing: 0;
 }
@@ -2164,10 +2064,6 @@ main > .section:not(:first-child):not(.eager),
 }
 
 /* -- dashboard preview -- */
-.screenLabel {
-  display: flex;
-  justify-content: flex-end;
-}
 
 .browser {
   overflow: hidden;
@@ -2292,8 +2188,7 @@ main > .section:not(:first-child):not(.eager),
   text-transform: uppercase;
 }
 
-.site[lang='bn'] .kpi span,
-.embed[lang='bn'] .kpi span {
+.site[lang='bn'] .kpi span {
   font-size: 11.5px;
   letter-spacing: 0;
 }
@@ -2391,12 +2286,6 @@ main > .section:not(:first-child):not(.eager),
 }
 
 /* A second <dd> (a <small> beside dt/dd broke the list: Lighthouse definition-list). */
-.planRow .planNote {
-  flex-basis: 100%;
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 400;
-}
 
 .feeNotes {
   display: grid;
@@ -2544,10 +2433,6 @@ main > .section:not(:first-child):not(.eager),
   outline-offset: 2px;
 }
 
-.trustGrid > .soonLine {
-  grid-column: 1 / -1;
-}
-
 .verifiedMark {
   color: var(--good);
   font-weight: 700;
@@ -2571,10 +2456,6 @@ main > .section:not(:first-child):not(.eager),
     padding-block: var(--s5) var(--s6);
   }
 
-  .heroHead {
-    margin-bottom: var(--s5);
-  }
-
   .door.doorHero {
     padding: 20px;
   }
@@ -2585,10 +2466,6 @@ main > .section:not(:first-child):not(.eager),
 @media (min-width: 900px) and (max-height: 699.98px) {
   .hero {
     padding-top: var(--s4);
-  }
-
-  .hero .h1 {
-    font-size: 40px;
   }
 }
 
@@ -2624,14 +2501,6 @@ main > .section:not(:first-child):not(.eager),
     grid-column: 1 / -1;
   }
 
-  .footGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .footBrand {
-    grid-column: 1 / -1;
-  }
-
   .doorHeadline,
   .pageTitle {
     font-size: 44px;
@@ -2647,23 +2516,6 @@ main > .section:not(:first-child):not(.eager),
   .hero {
     min-height: 0;
     padding-block: var(--s5) var(--s7);
-  }
-
-  .heroHead {
-    margin-bottom: var(--s6);
-  }
-
-  .jumpRow {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s3);
-    max-width: 440px;
-    margin: var(--s5) auto 0;
-  }
-
-  .heroDoors {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--s4);
   }
 
   /* One column: the object sets its own height, and only the width can limit it. */
@@ -2751,7 +2603,6 @@ main > .section:not(:first-child):not(.eager),
     font-size: 16px;
   }
 
-  .h1,
   .doorHeadline,
   .pageTitle {
     font-size: 34px;
@@ -2766,7 +2617,6 @@ main > .section:not(:first-child):not(.eager),
     font-size: 18px;
   }
 
-  .heroSub,
   .lead,
   .doorLarge .doorLine {
     font-size: 16px;
@@ -2774,10 +2624,6 @@ main > .section:not(:first-child):not(.eager),
 
   .models {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .footGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .table .hideSmall {
@@ -2797,14 +2643,6 @@ main > .section:not(:first-child):not(.eager),
   }
 }
 
-@media (max-width: 379px) {
-  .jumpRow .btn,
-  .jumpRow .btnDark {
-    padding-inline: 12px;
-    font-size: 15px;
-  }
-}
-
 /* Reduced motion: every moving part rests on its final state. */
 @media (prefers-reduced-motion: reduce) {
   .site *,
@@ -2813,8 +2651,7 @@ main > .section:not(:first-child):not(.eager),
     scroll-behavior: auto;
   }
 
-  .arrow,
-  .caret {
+  .arrow {
     transition: none;
   }
 }
@@ -2857,237 +2694,6 @@ main > .section:not(:first-child):not(.eager),
 /* ===================================================== S4 homepage (Site polish) ===
    HomeDesktop / HomeMobile.dc.html. The role switch sets data-site-role on .home2;
    both versions are laid out and one is shown. */
-.home2:not([data-site-role='creator']) .forCreator,
-.home2[data-site-role='creator'] .forSeller {
-  display: none;
-}
-
-.eager {
-  content-visibility: visible;
-}
-
-.roleSwitch {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  margin-bottom: var(--s5);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: #fff;
-}
-
-.roleSwitch button {
-  min-height: 44px;
-  padding: 0 var(--s4);
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink-2);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.roleSwitch button[aria-pressed='true'] {
-  background: var(--night);
-  color: #fff;
-}
-
-.hero2 {
-  min-height: 0;
-}
-
-.hero2Grid {
-  display: grid;
-  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-  gap: var(--s6);
-  align-items: center;
-}
-
-.hero2Text .h1 {
-  max-width: 14em;
-}
-
-.hero2Text .heroSub {
-  margin-inline: 0;
-}
-
-.hero2Grid .heroObjectCol {
-  min-height: 440px;
-}
-
-.heroCtas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s3);
-  margin-top: var(--s5);
-}
-
-.heroTrust {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2) var(--s5);
-  margin: var(--s5) 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--ink-2);
-  font-size: 15px;
-}
-
-.heroTrust li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.heroTrust svg {
-  color: var(--good);
-}
-
-.liveStrip {
-  border-block: 1px solid var(--line);
-  background: #fff;
-}
-
-.liveStripRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2) var(--s5);
-  min-height: 56px;
-  margin: 0;
-  padding-block: var(--s3);
-  font-size: 15px;
-}
-
-.liveStripRow [hidden] {
-  display: none;
-}
-
-.liveDot::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 8px;
-  border-radius: 999px;
-  background: var(--good);
-  vertical-align: middle;
-}
-
-.liveCouriers {
-  margin-left: auto;
-  color: var(--muted);
-}
-
-.steps2 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.step2 {
-  display: grid;
-  align-content: start;
-  gap: var(--s2);
-  padding: var(--s5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: #fff;
-}
-
-.step2Num {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  background: var(--brand-soft);
-  color: var(--brand-ink);
-  font-weight: 800;
-}
-
-.returnRule {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  margin: var(--s5) 0 0;
-  padding: var(--s4) var(--s5);
-  border-radius: var(--radius-lg);
-  background: var(--good-soft);
-  color: var(--good);
-  font-weight: 600;
-}
-
-.railBox {
-  min-height: 420px;
-}
-
-.railGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-  gap: var(--s4);
-}
-
-.railCard {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  min-width: 0;
-  padding: var(--s4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: #fff;
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.railImage {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  border-radius: 12px;
-  background: var(--band);
-  object-fit: cover;
-}
-
-.railAvatar {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 999px;
-  background: var(--brand-soft);
-  color: var(--brand-ink);
-  font-size: 22px;
-  font-weight: 800;
-  object-fit: cover;
-}
-
-.railAll {
-  display: grid;
-  place-items: center;
-  min-width: 48px;
-  border-radius: var(--radius-lg);
-  background: #fff;
-  border: 1px solid var(--line);
-  color: var(--ink);
-  font-size: 22px;
-  text-decoration: none;
-}
-
-.founding {
-  display: grid;
-  gap: var(--s3);
-  max-width: 640px;
-  padding: var(--s6);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-lg);
-  background: #fff;
-}
 
 .calcGrid {
   display: grid;
@@ -3105,45 +2711,11 @@ main > .section:not(:first-child):not(.eager),
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
-.calcInputs {
-  display: grid;
-  gap: var(--s3);
-}
-
-.calcInputs .miniMuted {
-  margin: 0;
-  color: #b8c2cf;
-}
-
 .calcRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s3);
-}
-
-.calcStep {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-}
-
-.calcStep button {
-  width: 44px;
-  height: 44px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 12px;
-  background: transparent;
-  color: #fff;
-  font: inherit;
-  font-size: 20px;
-  cursor: pointer;
-}
-
-.calcStep output {
-  min-width: 6ch;
-  text-align: center;
-  font-weight: 700;
 }
 
 /* The plan calculator (/fees, plans section) on the light section. */
@@ -3192,305 +2764,19 @@ main > .section:not(:first-child):not(.eager),
   font-size: 28px;
 }
 
-.calcResult {
-  padding-top: var(--s4);
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.calcResult > div {
-  display: grid;
-  gap: 4px;
-}
-
-.calcResult strong {
-  font-size: 36px;
-  line-height: 1.1;
-}
-
-.calcResult .forSeller strong {
-  color: #ffb59a;
-}
-
-.calcResult .forCreator strong {
-  color: #9fe0bd;
-}
-
-.calcResult p {
-  margin: 0;
-  color: #b8c2cf;
-}
-
-.trust4 {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--s4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.trustCard {
-  display: grid;
-  align-content: start;
-  gap: var(--s2);
-  padding: var(--s5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: #fff;
-}
-
-.trustIcon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--band);
-  color: var(--ink);
-}
-
-.wsBand {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) auto;
-  gap: var(--s6);
-  align-items: center;
-}
-
-.coming {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: var(--s5);
-  align-items: center;
-}
-
-.comingList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s3) var(--s5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.comingList li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-}
-
 @media (max-width: 960px) {
-  .hero2Grid,
-  .calcGrid,
-  .wsBand,
-  .coming {
+  .calcGrid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .hero2Grid .heroObjectCol {
-    min-height: 320px;
-  }
-
-  .steps2 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .trust4,
-  .railGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .railAll {
-    min-height: 48px;
-    grid-column: 1 / -1;
   }
 }
 
 /* Phones fold the fees to one line (HomeMobile screen 3); wider screens show the table. */
-.feesLine,
-.startBar {
-  display: none;
-}
-
-@media (max-width: 560px) {
-  /*
-   * HomeMobile: about six screens. The first screen is the switch, the promise
-   * and the live numbers (no illustration; the start button is the sticky bar),
-   * then compact steps, deals that swipe sideways, trust 2 × 2, fees in one line.
-   */
-  .hero2Grid .heroObjectCol,
-  .hero2 .heroCtas {
-    display: none;
-  }
-
-  .startBar {
-    position: sticky;
-    bottom: 0;
-    z-index: 40;
-    display: block;
-    padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--line);
-    background: rgba(255, 255, 255, 0.96);
-  }
-
-  .startBar > a {
-    width: 100%;
-    min-height: 48px;
-    justify-content: center;
-  }
-
-  .home2:not([data-site-role='creator']) .startBar > .forCreator,
-  .home2[data-site-role='creator'] .startBar > .forSeller {
-    display: none;
-  }
-
-  .steps2 {
-    gap: var(--s4);
-  }
-
-  .step2 {
-    grid-template-columns: 40px minmax(0, 1fr);
-    gap: 2px var(--s3);
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-
-  .step2Num {
-    grid-row: span 2;
-  }
-
-  .railGrid {
-    grid-auto-columns: 78%;
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    margin-inline: calc(-1 * var(--s4));
-    padding: 0 var(--s4) var(--s2);
-    overflow-x: auto;
-    scroll-padding-inline: var(--s4);
-    scroll-snap-type: x mandatory;
-    overscroll-behavior-x: contain;
-  }
-
-  .railGrid > * {
-    scroll-snap-align: start;
-  }
-
-  .railAll {
-    grid-column: auto;
-  }
-
-  .trust4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s3);
-  }
-
-  .trustCard {
-    padding: var(--s4);
-  }
-
-  .trustCard .h3 {
-    font-size: 16px;
-  }
-
-  .trustCard .body {
-    font-size: 14px;
-  }
-
-  .trustIcon {
-    width: 36px;
-    height: 36px;
-  }
-
-  .feesHome {
-    padding-block: var(--s5) 0;
-    background: transparent;
-  }
-
-  .feesHome > .wrap > :not(.feesLine) {
-    display: none;
-  }
-
-  /* A blur of the dark hero buttons under a 72 % white bar read as a smudge. */
-  .header::before {
-    background: rgba(255, 255, 255, 0.94);
-  }
-
-  .feesLine {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--s3);
-    min-height: 64px;
-    padding: var(--s4);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: #fff;
-    color: var(--ink);
-    text-decoration: none;
-  }
-
-  .feesLine > span {
-    display: grid;
-    gap: 2px;
-  }
-
-  .feesLine > span > span {
-    color: var(--muted);
-    font-size: 14px;
-  }
-
-  .heroCtas > a {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .roleSwitch {
-    display: flex;
-  }
-
-  .roleSwitch button {
-    flex: 1 1 0;
-    padding: 0 var(--s2);
-  }
-
-  .liveCouriers {
-    margin-left: 0;
-  }
-
-  .founding {
-    padding: var(--s5);
-  }
-}
 
 /* S6: 44 px tap targets on phones for the brand, text links, the language switch and
    the footer (links inside a sentence stay inline, as WCAG allows). */
 @media (max-width: 560px) {
-  .brand,
   .textLink,
   .requestLink {
-    min-height: 44px;
-  }
-
-  .lang {
-    padding: 0;
-  }
-
-  .lang a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .footer ul {
-    gap: 0;
-  }
-
-  .footer li > a {
-    display: inline-flex;
-    align-items: center;
-    min-width: 44px;
     min-height: 44px;
   }
 }
@@ -3498,234 +2784,3 @@ main > .section:not(:first-child):not(.eager),
 /* ------------------------------------------------------- hero stack --- */
 /* Speed run 2 (HomeDesktop.dc.html): two cards per role, overlapping, in the
    hero's right column. Hidden below 561 px with the column (.heroObjectCol). */
-
-.stack {
-  position: relative;
-  width: min(100%, 460px);
-  height: 440px;
-}
-
-.stackPair {
-  position: absolute;
-  inset: 0;
-}
-
-.stackCard {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  box-shadow: 0 30px 60px -30px rgba(11, 18, 32, 0.35);
-  color: var(--ink);
-  font-size: 14px;
-  line-height: 1.35;
-}
-
-.stackMain {
-  left: 0;
-  top: 10px;
-  width: min(380px, 88%);
-  padding: 18px;
-  gap: var(--s3);
-}
-
-.stackSide {
-  right: 0;
-  top: 250px;
-  width: min(280px, 66%);
-  padding: 16px;
-}
-
-.stackHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--s2);
-  font-size: 15px;
-}
-
-.stackChip {
-  display: inline-flex;
-  align-self: flex-start;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #f2f4f7;
-  color: var(--ink-2);
-  font-size: 12.5px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.stackChipBrand {
-  background: var(--brand-soft);
-  color: var(--brand-ink);
-}
-
-.stackChipGood {
-  background: var(--good-soft);
-  color: var(--good);
-}
-
-.stackChipViolet {
-  background: #efebff;
-  color: #4a2fc4;
-}
-
-.stackRow {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  padding: 10px;
-  border-radius: 14px;
-  background: #f8fafc;
-}
-
-.stackAvatar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 999px;
-  background: #ffd9cc;
-  color: var(--brand-ink);
-  font-weight: 800;
-}
-
-.stackAvatar[data-tone='1'] {
-  background: #e5ddff;
-  color: #4a2fc4;
-}
-
-.stackAvatar[data-tone='2'] {
-  background: #dbe6ff;
-  color: #1d4fb8;
-}
-
-.stackWho {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.stackWho > span,
-.stackMuted,
-.stackNote {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.stackMuted {
-  font-size: 13px;
-}
-
-.stackInvite,
-.stackTake {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  font-weight: 700;
-}
-
-.stackInvite {
-  min-height: 34px;
-  padding: 0 12px;
-  background: var(--brand);
-  color: #fff;
-  font-size: 13px;
-}
-
-.stackLine {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s2);
-}
-
-.stackChipGood + .stackLine,
-.stackUrl + .stackLine {
-  padding-top: var(--s2);
-  border-top: 1px solid var(--line);
-}
-
-.stackUrl {
-  font-size: 15px;
-}
-
-.stackGood {
-  color: var(--good);
-}
-
-.stackDeal {
-  left: 30px;
-  top: 0;
-  width: min(360px, 82%);
-  padding: 0;
-  overflow: hidden;
-}
-
-.stackDeal + .stackSide {
-  top: 210px;
-  width: min(270px, 62%);
-}
-
-.stackArt {
-  display: flex;
-  align-items: flex-end;
-  height: 150px;
-  padding: 14px;
-  background: linear-gradient(135deg, #ffb59a, #c2410c);
-}
-
-.stackTag {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(11, 18, 32, 0.75);
-  color: #fff;
-  font-size: 12.5px;
-  font-weight: 700;
-}
-
-.stackBody {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 18px;
-}
-
-.stackVerified {
-  color: var(--good);
-  font-weight: 700;
-}
-
-.stackEarn {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s2);
-  color: var(--muted);
-}
-
-.stackEarn > .num {
-  color: #4a2fc4;
-  font-size: 32px;
-  font-weight: 800;
-}
-
-.stackChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.stackTake {
-  min-height: 46px;
-  background: #6d4aff;
-  color: #fff;
-}

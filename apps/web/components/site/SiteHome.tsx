@@ -1,288 +1,343 @@
+import Link from 'next/link';
 
+import { courierName } from '@/lib/couriers';
+import { taka } from '@/lib/fees';
+import { homeWords, type HomeWords } from '@/lib/home-words';
 import { getSiteConfig, perRequest } from '@/lib/site-api';
-import { requestAccessHref, signupHref, type SiteConfig } from '@/lib/site-config';
-import { siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
+import { siteCouriers, type SiteConfig } from '@/lib/site-config';
+import { EARN_PAISA, PARCEL } from '@/lib/site-home';
+import { LEGAL, listWords, siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
 import { keepLastWords } from '@/lib/site-text';
+import { siteWords } from '@/lib/site-words';
 
-import { FAQ } from './FAQ';
-import { FeeTable } from './FeeTable';
-import { FinalDoors } from './FinalDoors';
 import { Glyph } from './glyphs';
-import { HeroStack } from './HeroStack';
-import { HomeRail, LiveStrip, RoleSwitch, ROLE_BOOT, TakaCalc } from './HomeLive';
+import { Endings, FeeGlance, LiveStrip, MonthCalc, ROLE_BOOT, RoleSwitch, Settled } from './HomeLive';
 import { creatorSignup, sellerSignup } from './links';
-import { courierList, SectionHead } from './parts';
-import type { FaqItem } from './prices';
+import { FaqList, PriceText, type FaqItem } from './prices';
 import { SiteShell } from './SiteChrome';
-import { StatusBadge } from './StatusBadge';
-import s from './site.module.css';
+import h from './home.module.css';
 
 /**
- * Site polish S4: ecomsbd.com (`/`, rewritten to `/ecomsbd`) and `/bn`, after
- * HomeDesktop/HomeMobile.dc.html. One page for two readers: a role switch
- * (`?role=` and the remembered choice, seller by default) swaps the copy that
- * differs; both versions are in the HTML and a script before first paint
- * picks one, so nothing jumps. Every status and count reads the site config.
+ * ecomsbd.com (`/`) and `/bn`, after the final design (Main, HomeCreator and the phones).
+ * One page for two readers: the switch (`?role=`, then the remembered choice, else the seller)
+ * swaps the words marked `data-for`. Both are in the HTML and a script before the first paint
+ * picks one, so nothing jumps; without a script both are there to read.
  */
 
-/** The Workstation door: a seller account, landing on the Workstation. */
-const workstationSignup = (locale: SiteLocale) => signupHref('seller', locale, '/dashboard');
+const READERS = ['seller', 'creator'] as const;
+type Reader = (typeof READERS)[number];
 
-function Hero({ locale }: { locale: SiteLocale }) {
-  const t = siteCopy[locale];
-  const h = t.home2;
-  const sides = [
-    { role: 'seller' as const, cls: s.forSeller, copy: h.seller, cta: t.hero.seller.cta, href: sellerSignup(locale), alt: sitePath('/explore', locale) },
-    { role: 'creator' as const, cls: s.forCreator, copy: h.creator, cta: t.hero.creator.cta, href: creatorSignup(locale), alt: sitePath('/deals', locale) },
-  ];
+/** AVIF with a JPEG behind it; the size is set, and only the first picture loads at once. */
+function Picture({ name, alt = '', width, height, first }: { name: string; alt?: string; width: number; height: number; first?: boolean }) {
   return (
-    <section className={`${s.hero} ${s.hero2}`} aria-labelledby="hero-title">
-      <div className={`${s.wrap} ${s.hero2Grid}`}>
-        <div className={s.hero2Text}>
-          <RoleSwitch label={h.roleLabel} seller={h.roleSeller} creator={h.roleCreator} />
-          {/* One heading for the page: the role switch shows one of its two texts. */}
-          <h1 className={s.h1} id="hero-title">
-            {sides.map((side) => (
-              <span key={side.role} className={side.cls}>
-                {keepLastWords(side.copy.h1)}
+    <picture>
+      <source srcSet={`/site/${name}.avif`} type="image/avif" />
+      <img src={`/site/${name}.jpg`} alt={alt} width={width} height={height} decoding="async" {...(first ? { fetchPriority: 'high' as const } : { loading: 'lazy' as const })} />
+    </picture>
+  );
+}
+
+/** "Steadfast, Pathao and RedX", or "your courier" when none is known. */
+function courierNames(config: SiteConfig, locale: SiteLocale): string {
+  const names = siteCouriers(config).map((code) => courierName(code));
+  return names.length ? listWords(names, locale) : siteCopy[locale].nav.yourCourier;
+}
+
+const signup = { seller: sellerSignup, creator: creatorSignup };
+
+function Hero({ locale, t, couriers }: { locale: SiteLocale; t: HomeWords; couriers: string }) {
+  const words = siteWords[locale].menu;
+  const cta = { seller: words.sellerCta, creator: words.creatorCta };
+  const earn = taka(EARN_PAISA, locale);
+  const price = taka(PARCEL.pricePaisa, locale);
+  const order = t.order;
+  return (
+    <section className={h.hero} aria-labelledby="hero-title">
+      <div className={`${h.wrap} ${h.heroGrid}`}>
+        <div className={h.heroText}>
+          <RoleSwitch t={t.role} />
+          {/* One heading for the page: the switch shows one of its two texts. */}
+          <h1 className={h.h1} id="hero-title">
+            {READERS.map((reader) => (
+              <span key={reader} data-for={reader}>
+                {keepLastWords(t.hero[reader].h1)}
               </span>
             ))}
           </h1>
-          {sides.map((side) => (
-            <div key={side.role} className={side.cls} data-hero-side={side.role}>
-              <p className={s.heroSub}>{keepLastWords(side.copy.sub)}</p>
-              <div className={s.heroCtas}>
-                <a className={side.role === 'seller' ? s.btn : s.btnDark} href={side.href} data-cta={side.role} data-cta-pos="hero">
-                  {side.cta}
-                  <Glyph name="arrow" size={18} />
-                </a>
-                <a className={s.btnGhost} href={side.alt}>
-                  {side.copy.cta2}
-                </a>
-              </div>
-              <ul className={s.heroTrust}>
-                {side.copy.trust.map((line) => (
-                  <li key={line}>
-                    <Glyph name="check" size={16} />
-                    {line}
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {READERS.map((reader) => (
+            <p key={reader} className={h.sub} data-for={reader}>
+              {keepLastWords(t.hero[reader].sub)}
+            </p>
           ))}
+          <div className={h.ctas}>
+            {READERS.map((reader) => (
+              <a key={reader} className={h.go} href={signup[reader](locale)} data-cta={reader} data-cta-pos="hero" data-for={reader}>
+                {cta[reader]}
+              </a>
+            ))}
+            <a className={h.see} href="#route">
+              {t.hero.see}
+            </a>
+          </div>
+          <p className={h.note} data-for="seller">
+            {t.hero.seller.note.replace('{couriers}', couriers)}
+          </p>
+          <p className={h.note} data-for="creator">
+            <PriceText text={t.hero.creator.note} payout={t.hero.creator.notePayout} />
+          </p>
         </div>
-        <div className={s.heroObjectCol} data-hero-col="object">
-          <HeroStack locale={locale} />
+        <div className={h.order} role="img" aria-label={order.label.replace('{earn}', earn)}>
+          <div className={h.video}>
+            <Picture name="maya" width={312} height={468} first />
+            <span className={h.example}>{siteWords[locale].example}</span>
+            <div className={h.product}>
+              <Picture name="bag" width={54} height={54} />
+              <span>
+                <strong>{order.product.replace('{price}', price)}</strong>
+                <span className={h.wide}>{order.code}</span>
+                <span className={h.narrow}>{order.delivered}</span>
+              </span>
+              <span className={`${h.narrow} ${h.earned}`}>
+                <strong>{earn}</strong>
+                {READERS.map((reader) => (
+                  <span key={reader} data-for={reader}>
+                    {order[reader].who}
+                  </span>
+                ))}
+              </span>
+            </div>
+          </div>
+          <ol className={h.slip}>
+            <li>
+              <i />
+              <span>
+                <strong>{order.step1}</strong>
+                <span>{order.step1Line}</span>
+              </span>
+            </li>
+            <li>
+              <i />
+              <span>
+                <strong>{order.step2}</strong>
+                <span>{order.step2Line}</span>
+              </span>
+            </li>
+            {READERS.map((reader) => (
+              <li key={reader} data-for={reader}>
+                <span>{order[reader].who}</span>
+                <strong>{earn}</strong>
+                <span>{order[reader].back}</span>
+                <span>{order[reader].backValue}</span>
+              </li>
+            ))}
+          </ol>
         </div>
       </div>
+    </section>
+  );
+}
+
+/** What else each reader gets: three cards with an example in each (the words alone on a phone). */
+function More({ locale, t }: { locale: SiteLocale; t: HomeWords['more'] }) {
+  const money = (amount: number) => taka(amount * 100, locale);
+  const number = (value: string) => (locale === 'bn' ? value.replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]!) : value);
+  const { seller, creator } = t;
+  const head = (card: { title: string; line: string }, escrow?: string) => (
+    <div>
+      <h3>{card.title}</h3>
+      <p>{escrow ? <Settled direct={card.line} escrow={escrow} /> : card.line}</p>
+    </div>
+  );
+  const payments = (label: string, rows: { name: string; line: string }[], amounts: number[]) => (
+    <ul className={h.inset} aria-label={label}>
+      {rows.map((row, i) => (
+        <li key={row.line}>
+          <span>
+            <strong>{row.name}</strong>
+            <span className={i ? h.good : undefined}>{row.line}</span>
+          </span>
+          <b>{money(amounts[i]!)}</b>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <section className={`${h.wrap} ${h.block}`} aria-label={`${seller.title} / ${creator.title}`}>
+      <div data-for="seller">
+        <h2 className={h.h2}>{seller.title}</h2>
+        <div className={h.cards}>
+          <article>
+            {head(seller.cards[0]!)}
+            <ul className={h.inset} aria-label={seller.creators}>
+              {seller.people.map((person, i) => (
+                <li key={person.name}>
+                  <Picture name={i ? 'farah' : 'maya-small'} width={50} height={50} />
+                  <span>
+                    <strong>{person.name}</strong>
+                    <span>{person.line}</span>
+                  </span>
+                  <em>{person.value}</em>
+                </li>
+              ))}
+            </ul>
+          </article>
+          <article>
+            {head(seller.cards[1]!)}
+            <dl className={`${h.inset} ${h.numbers}`} aria-label={seller.today}>
+              <div>
+                <dt>{seller.newOrders}</dt>
+                <dd>{number('14')}</dd>
+              </div>
+              <div>
+                <dt>{seller.toPack}</dt>
+                <dd>{number('8')}</dd>
+              </div>
+              <div>
+                <dt>{seller.cash}</dt>
+                <dd>{money(38_200)}</dd>
+              </div>
+            </dl>
+          </article>
+          <article>
+            {head(seller.cards[2]!, seller.escrowPay)}
+            {payments(seller.list, seller.pay, [972, 336])}
+          </article>
+        </div>
+      </div>
+      <div data-for="creator">
+        <h2 className={h.h2}>{creator.title}</h2>
+        <div className={h.cards}>
+          <article>
+            {head(creator.cards[0]!)}
+            <div className={`${h.inset} ${h.deal}`}>
+              <Picture name="kurti" width={320} height={128} />
+              <p>
+                <span>{creator.product}</span>
+                <strong>{creator.earn.replace('{amount}', money(174))}</strong>
+              </p>
+            </div>
+          </article>
+          <article>
+            {head(creator.cards[1]!)}
+            <div className={`${h.inset} ${h.link}`}>
+              <p>ecomsbd.com/go/MAYA10</p>
+              <dl className={h.numbers} aria-label={creator.numbers}>
+                <div>
+                  <dt>{creator.clicks}</dt>
+                  <dd>{number('352')}</dd>
+                </div>
+                <div>
+                  <dt>{creator.orders}</dt>
+                  <dd>{number('16')}</dd>
+                </div>
+                <div>
+                  <dt>{creator.arrived}</dt>
+                  <dd>{number('12')}</dd>
+                </div>
+              </dl>
+            </div>
+          </article>
+          <article>
+            {head(creator.cards[2]!, creator.escrowPay)}
+            {payments(creator.list, creator.pay, [912, 336])}
+          </article>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Rules({ t }: { t: HomeWords['rules'] }) {
+  const rule = (words: { title: string; line: string }) => (
+    <>
+      <strong>{words.title}</strong> <span>{words.line}</span>
+    </>
+  );
+  return (
+    <section className={`${h.wrap} ${h.block} ${h.aside}`} aria-labelledby="rules-title" id="safe">
+      <h2 className={h.h2} id="rules-title">
+        {t.title}
+      </h2>
+      <ol className={h.rules}>
+        {t.list.map((words) => (
+          <li key={words.title}>{rule(words)}</li>
+        ))}
+        <li>
+          <Settled direct={rule(t.direct)} escrow={rule(t.escrow)} />
+        </li>
+      </ol>
+    </section>
+  );
+}
+
+/** The questions, two of them only for their reader. */
+export function homeFaq(locale: SiteLocale, config: SiteConfig): FaqItem[] {
+  const t = homeWords[locale].faq;
+  return [
+    t.start,
+    { ...t.paySeller, reader: 'seller' },
+    { ...t.payCreator, reader: 'creator' },
+    t.late,
+    { q: t.couriers.q, a: t.couriers.a.replace('{couriers}', courierNames(config, locale)) },
+    t.workstation,
+    t.both,
+  ];
+}
+
+function Questions({ locale, config, t }: { locale: SiteLocale; config: SiteConfig; t: HomeWords['faq'] }) {
+  return (
+    <section className={`${h.wrap} ${h.block} ${h.aside}`} aria-labelledby="faq-title" id="faq">
+      <div>
+        <h2 className={h.h2} id="faq-title">
+          {t.title}
+        </h2>
+        <p>
+          {t.else}{' '}
+          <Link prefetch={false} href={LEGAL.support[locale]} data-faq-support="">
+            {t.support}
+          </Link>
+        </p>
+      </div>
+      <div className={h.faq}>
+        <FaqList items={homeFaq(locale, config)} icon={<Glyph name="plus" size={20} />} />
+      </div>
+    </section>
+  );
+}
+
+function Doors({ locale, t }: { locale: SiteLocale; t: HomeWords['doors'] }) {
+  return (
+    <section className={`${h.wrap} ${h.block} ${h.doors}`} aria-label={t.label}>
+      {READERS.map((reader: Reader) => (
+        <article key={reader} data-door={reader}>
+          <div>
+            <h2>{t[reader].title}</h2>
+            <p>{t[reader].line}</p>
+            <a href={signup[reader](locale)} data-cta={reader} data-cta-pos="final">
+              {t[reader].cta}
+            </a>
+          </div>
+          <Picture name={reader === 'seller' ? 'arif' : 'samira'} width={210} height={236} />
+        </article>
+      ))}
     </section>
   );
 }
 
 /**
- * HomeMobile: on phones the start button stays at the bottom while the page
- * scrolls (CSS sticky at the end of the page, so it settles above the footer
- * and never covers it). Hidden from 561 px, where the hero keeps its buttons.
+ * On a phone the start button stays at the bottom while the page scrolls (sticky at the end of
+ * the page, so it settles above the footer and never covers it).
  */
-function StartBar({ locale }: { locale: SiteLocale }) {
-  const t = siteCopy[locale];
+function StartBar({ locale, t }: { locale: SiteLocale; t: HomeWords['doors'] }) {
   return (
-    <div className={s.startBar}>
-      <a className={`${s.btn} ${s.forSeller}`} href={sellerSignup(locale)} data-cta="seller" data-cta-pos="mobile_row">
-        {t.hero.seller.cta}
-        <Glyph name="arrow" size={18} />
-      </a>
-      <a className={`${s.btnDark} ${s.forCreator}`} href={creatorSignup(locale)} data-cta="creator" data-cta-pos="mobile_row">
-        {t.hero.creator.cta}
-        <Glyph name="arrow" size={18} />
-      </a>
-    </div>
-  );
-}
-
-function Steps({ locale }: { locale: SiteLocale }) {
-  const h = siteCopy[locale].home2;
-  const list = (steps: readonly { title: string; body: string }[]) => (
-    <ol className={s.steps2}>
-      {steps.map((step, i) => (
-        <li key={step.title} className={s.step2}>
-          <span className={s.step2Num} aria-hidden="true">
-            {i + 1}
-          </span>
-          <h3 className={s.h3}>{step.title}</h3>
-          <p className={s.body}>{step.body}</p>
-        </li>
-      ))}
-    </ol>
-  );
-  return (
-    <section className={`${s.section} ${s.eager}`} aria-labelledby="steps-title" id="how">
-      <div className={s.wrap}>
-        <SectionHead eyebrow={h.stepsEyebrow} title={h.stepsTitle} lead={h.stepsLead} id="steps-title" />
-        <div className={s.forSeller}>{list(h.sellerSteps)}</div>
-        <div className={s.forCreator}>{list(h.creatorSteps)}</div>
-        <p className={s.returnRule}>
-          <Glyph name="check" size={18} />
-          {h.returnRule}
-        </p>
-      </div>
-    </section>
-  );
-}
-
-function Founding({ locale, role }: { locale: SiteLocale; role: 'seller' | 'creator' }) {
-  const t = siteCopy[locale];
-  const f = t.home2.founding;
-  return (
-    <div className={s.founding} data-testid={`founding-${role}`}>
-      <p className={s.eyebrow}>{f.eyebrow}</p>
-      <h3 className={s.h3}>{role === 'seller' ? f.sellerTitle : f.creatorTitle}</h3>
-      <p className={s.body}>{role === 'seller' ? f.sellerBody : f.creatorBody}</p>
-      <div>
-        {role === 'seller' ? (
-          <a className={s.btn} href={sellerSignup(locale)} data-cta="seller" data-cta-pos="split">
-            {t.hero.seller.cta}
-          </a>
-        ) : (
-          <a className={s.btnDark} href={creatorSignup(locale)} data-cta="creator" data-cta-pos="split">
-            {t.hero.creator.cta}
-          </a>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function Rail({ locale }: { locale: SiteLocale }) {
-  const t = siteCopy[locale];
-  const h = t.home2;
-  const head = (r: { eyebrow: string; title: string }, id: string) => <SectionHead eyebrow={r.eyebrow} title={r.title} lead={h.railNote} id={id} />;
-  return (
-    <section className={`${s.section} ${s.toneBand}`} aria-label={h.railSeller.title}>
-      <div className={`${s.wrap} ${s.railBox}`}>
-        <HomeRail
-          locale={locale}
-          sellerHead={head(h.railSeller, 'rail-seller-title')}
-          creatorHead={head(h.railCreator, 'rail-creator-title')}
-          sellerFounding={<Founding locale={locale} role="seller" />}
-          creatorFounding={<Founding locale={locale} role="creator" />}
-          perDelivered={t.live.perDelivered}
-          level={t.live.level}
-          dealsHref={sitePath('/deals', locale)}
-          creatorsHref={sitePath('/explore', locale)}
-        />
-      </div>
-    </section>
-  );
-}
-
-function Calc({ locale }: { locale: SiteLocale }) {
-  const c = siteCopy[locale].home2.calc;
-  return (
-    <section className={`${s.section} ${s.toneDark}`} aria-labelledby="calc-title">
-      <div className={`${s.wrap} ${s.calcGrid}`}>
-        <div>
-          <p className={s.eyebrow}>{c.eyebrow}</p>
-          <h2 className={`${s.h2} ${s.forSeller}`} id="calc-title">
-            {keepLastWords(c.sellerTitle)}
-          </h2>
-          <h2 className={`${s.h2} ${s.forCreator}`}>{keepLastWords(c.creatorTitle)}</h2>
-          <p className={`${s.lead} ${s.forSeller}`}>{c.sellerSub}</p>
-          <p className={`${s.lead} ${s.forCreator}`}>{c.creatorSub}</p>
-        </div>
-        <TakaCalc locale={locale} t={c} />
-      </div>
-    </section>
-  );
-}
-
-const TRUST_GLYPHS = ['truck', 'lock', 'shield', 'scale'] as const;
-
-function Trust({ locale }: { locale: SiteLocale }) {
-  const h = siteCopy[locale].home2;
-  return (
-    <section className={s.section} aria-labelledby="trust-title" id="safe">
-      <div className={s.wrap}>
-        <SectionHead eyebrow={h.trustEyebrow} title={h.trustTitle} id="trust-title" />
-        <ul className={s.trust4}>
-          {h.trust.map((card, i) => (
-            <li key={card.title} className={s.trustCard}>
-              <span className={s.trustIcon} aria-hidden="true">
-                <Glyph name={TRUST_GLYPHS[i] ?? 'check'} size={22} />
-              </span>
-              <h3 className={s.h3}>{card.title}</h3>
-              <p className={s.body}>{card.body}</p>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-function WorkstationBand({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
-  const w = siteCopy[locale].home2.ws;
-  return (
-    <section className={`${s.section} ${s.toneBand}`} aria-labelledby="ws-title">
-      <div className={`${s.wrap} ${s.wsBand}`}>
-        <div>
-          <p className={s.eyebrow}>{w.eyebrow}</p>
-          <h2 className={s.h2} id="ws-title">
-            {keepLastWords(w.title)}
-          </h2>
-          <p className={s.lead}>{w.body.replace('{couriers}', courierList(config, locale))}</p>
-        </div>
-        <div>
-          <a className={s.btnDark} href={workstationSignup(locale)} data-cta="seller" data-cta-pos="final">
-            {w.cta}
-            <Glyph name="arrow" size={18} />
-          </a>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const COMING = ['campaign', 'direct', 'swarm', 'cpm'] as const;
-
-function ComingNext({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
-  const h = siteCopy[locale].home2;
-  return (
-    <section className={`${s.section} ${s.sectionTight}`} aria-labelledby="coming-title">
-      <div className={`${s.wrap} ${s.coming}`}>
-        <div>
-          <p className={s.eyebrow}>{h.comingEyebrow}</p>
-          <h2 className={s.h3} id="coming-title">
-            {h.comingTitle}
-          </h2>
-        </div>
-        <ul className={s.comingList}>
-          {COMING.map((key) => (
-            <li key={key}>
-              {h.coming[key]} <StatusBadge value={config.status[key]} locale={locale} feature={key} />
-            </li>
-          ))}
-        </ul>
-        <a className={s.requestLink} href={requestAccessHref('campaign', locale)}>
-          {h.comingAsk}
-          <Glyph name="arrow" size={16} className={s.arrow} />
+    <div className={h.startBar}>
+      {READERS.map((reader) => (
+        <a key={reader} className={h.go} href={signup[reader](locale)} data-cta={reader} data-cta-pos="mobile_row" data-for={reader}>
+          {t[reader].cta}
         </a>
-      </div>
-    </section>
+      ))}
+    </div>
   );
-}
-
-/** The home's six questions. */
-export function homeFaq(locale: SiteLocale, config: SiteConfig): FaqItem[] {
-  const t = siteCopy[locale].faq;
-  return [
-    t.start,
-    config.money.escrow_live ? { q: t.pay.q, a: t.pay.escrow, payout: siteCopy[locale].payout.payEscrow } : { q: t.pay.q, a: t.pay.direct },
-    t.returns,
-    t.customers,
-    { q: t.join.q, a: t.join.a },
-    siteCopy[locale].home2.faqWorkstation,
-  ];
 }
 
 export async function SiteHome({ locale }: { locale: SiteLocale }) {
@@ -296,32 +351,44 @@ export async function SiteHome({ locale }: { locale: SiteLocale }) {
   );
 }
 
+/** Without a script there is no switch to press: both readers and both endings show. */
+const NO_SCRIPT = '[data-site-role] [data-for],[data-site-role] [data-when]{display:revert!important}[data-needs-script]{display:none!important}';
+
 /** Everything between the header and the footer; the clock test draws it at any moment. */
 export function HomeBody({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
-  const h = siteCopy[locale].home2;
+  const t = homeWords[locale];
   return (
     <>
-      <div className={s.home2} data-site-role="seller" suppressHydrationWarning>
+      <div className={h.home} data-site-role="seller" suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{ __html: ROLE_BOOT }} />
-        <Hero locale={locale} />
-        <LiveStrip
-          locale={locale}
-          label={h.live.label}
-          deals={h.live.deals}
-          creators={h.live.creators}
-          couriersLabel={h.live.couriers}
-          couriers={courierList(config, locale)}
-        />
-        <Steps locale={locale} />
-        <Rail locale={locale} />
-        <Calc locale={locale} />
-        <Trust locale={locale} />
-        <WorkstationBand locale={locale} config={config} />
-        <FeeTable locale={locale} config={config} variant="home" />
-        <ComingNext locale={locale} config={config} />
-        <FAQ locale={locale} items={homeFaq(locale, config)} title={siteCopy[locale].faq.title} />
-        <FinalDoors locale={locale} config={config} />
-        <StartBar locale={locale} />
+        <noscript>
+          <style dangerouslySetInnerHTML={{ __html: NO_SCRIPT }} />
+        </noscript>
+        <Hero locale={locale} t={t} couriers={courierNames(config, locale)} />
+        <section className={`${h.wrap} ${h.block}`} aria-labelledby="route-title" id="route">
+          <Endings t={t.route} />
+        </section>
+        <LiveStrip t={t.live} locale={locale} />
+        <section className={h.dark} aria-label={`${t.calc.seller.title} / ${t.calc.creator.title}`} id="calculator">
+          <div className={h.wrap}>
+            <MonthCalc t={t.calc} />
+          </div>
+        </section>
+        <More locale={locale} t={t.more} />
+        <Rules t={t.rules} />
+        <section className={`${h.wrap} ${h.block}`} aria-labelledby={config.pricing ? 'fee-title' : undefined} id="fees">
+          <FeeGlance
+            t={t.fee}
+            link={
+              <Link prefetch={false} href={`${sitePath('/fees', locale)}#calculator`}>
+                {t.fee.link}
+              </Link>
+            }
+          />
+        </section>
+        <Questions locale={locale} config={config} t={t.faq} />
+        <Doors locale={locale} t={t.doors} />
+        <StartBar locale={locale} t={t.doors} />
       </div>
       <script
         type="application/ld+json"

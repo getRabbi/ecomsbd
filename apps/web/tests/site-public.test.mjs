@@ -211,7 +211,7 @@ test('the fees page takes every number from the site config', async () => {
 test('the fee table carries one early-access note, not a badge per row', async () => {
   const fees = await readFile(new URL('../components/site/FeeTable.tsx', import.meta.url), 'utf8');
   assert.equal((fees.match(/<StatusBadge /g) ?? []).length, 1);
-  assert.match(fees, /earlyNote && !home \?/);
+  assert.match(fees, /earlyNote \? \(/);
 });
 
 // ------------------------------------------------------------ WP-S3 ---
@@ -291,6 +291,7 @@ test('role buttons are marked for the funnel beacon', async () => {
   const sources = await Promise.all(CTA_FILES.map((f) => read(`../components/site/${f}`)));
   const all = sources.join(' ');
   for (const role of ['seller', 'creator']) assert.match(all, new RegExp(`data-cta="${role}"`));
+  assert.equal((sources[0].match(/data-cta=\{reader\} data-cta-pos="(hero|final|mobile_row)"/g) ?? []).length, 3);
   // The doors mark their button with the role they open.
   assert.match(sources[CTA_FILES.indexOf('Door.tsx')], /data-cta=\{role\}/);
   // Every sign-up link on these pages carries a role marker.
@@ -312,7 +313,7 @@ test('a role button says where it sits, from the list the API stores (WP-S2)', a
   const sources = (await Promise.all(CTA_FILES.map((f) => read(`../components/site/${f}`)))).join(' ');
   const used = new Set([...sources.matchAll(/data-cta-pos="([a-z_]+)"/g)].map((m) => m[1]));
   for (const position of used) assert.ok(CTA_POSITIONS.includes(position), position);
-  // S4: the homepage's role switch replaced the phone jump row (mobile_row stays a stored value).
+  // The homepage marks its buttons with the reader they are for.
   for (const position of ['split', 'final', 'header']) assert.ok(used.has(position), position);
   // The doors pass theirs through (hero or final).
   assert.match(sources, /data-cta-pos=\{position\}/);

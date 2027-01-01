@@ -4,15 +4,15 @@ Brief: `docs/build/HOMEPAGE_LOGIN_FINAL_PROMPT.md`, design: `docs/design/homepag
 
 ## Now
 
-S0 to S2 are done. Next: S3, the homepage.
+S0 to S3 are done. Next: S4, the fees page.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | S0 | Map, no code | done | "site-final: S0 map" |
 | S1 | Prices from one source | done | "site-final: S1 prices from one source" |
 | S2 | Menu, footer, language, logged-in button | done | "site-final: S2 menu, footer, language" |
-| S3 | Homepage | next | |
-| S4 | Fees page | | |
+| S3 | Homepage | done | "site-final: S3 homepage" |
+| S4 | Fees page | next | |
 | S5 | Login, sign-up, code, reset | | |
 | S6 | First steps and the phone app | | |
 | S7 | Proof, then stop | | |
@@ -97,6 +97,15 @@ The HTML file itself keeps the numbers of its build until a script runs. After a
 - "Opening in stages" is now a part of `/sell`, "What our team checks" a part of `/earn`; the menu leads there.
 - Differences from the design, on purpose: on a tablet (560 to 1080 px) "Start free" stays in the bar beside the menu button; the phone list shows "Open deals" only while there is one.
 
+## S3: the homepage
+
+- `components/site/SiteHome.tsx` (drawn on the server), `HomeLive.tsx` (switch, parcel, calculator, fee; they read `usePrices()`), `home.module.css`, words in `lib/home-words.ts`. Words for one reader carry `data-for`, the two endings `data-when`; both are in the HTML. Without a script a `<noscript>` style shows both readers and both endings and hides the switches.
+- The example parcel (৳1,800, 12%) and its fee are counted with today's price book. Every sentence about who holds the money has a second form for `escrow_live`; it is taken from the live config.
+- While a withdrawal costs creators something, the sentences that call it free change too.
+- Pictures: `public/site/`, AVIF and JPEG, made from the design folder (293 px wide originals, so the large one is a little soft; real pictures replace them under the same names).
+- Removed: `HeroStack`, `HeroStackCards`, `HomeRail`, `ComingNext`, `WorkstationBand`, `Steps`, `Trust`, `Founding`, the fee table's home form, `siteCopy.home2`, `hero.stack` and about 900 lines of styles nothing used.
+- Differences from the design, on purpose: no "she" or "her" in the words; all six questions on a phone too; what the offer says comes from the offer itself; the calculator keeps room for two lines so the sliders do not move.
+
 ## Blockers
 
 None.
@@ -116,6 +125,7 @@ None.
 
 ## Log
 
+- 2027-01-01: S3 done. The new homepage in both languages, for both readers.
 - 2027-01-01: S2 done. New bar, phone menu and footer; the language travels; the logged-in button; one more field in the public config.
 - 2027-01-01: S1 done. One source for prices, the clock test, four more fields in the API's `next` version.
 - 2027-01-01: S0 done. Code, design, open pull requests, `RELEASE_ORDER.md` and the live price book read.
