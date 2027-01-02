@@ -7,6 +7,11 @@ Public Data API v3 with the server key `YOUTUBE_API_KEY`: `videos.list`, `channe
 A unit is taken before each call; an empty share raises `SOCIAL_QUOTA_EXHAUSTED` and the
 reading waits. Redis down → no unmetered calls (`QUOTA_COUNTER_DOWN`).
 
+The newest videos come from the uploads playlist that `channels.list` names
+(`contentDetails.relatedPlaylists.uploads`). YouTube answers 404 `playlistNotFound` for that
+playlist while a channel has no public video, so it is not asked for when `videoCount` is 0. When
+only the videos cannot be read, the channel's own numbers are stored and the error is still raised.
+
 **Whose channel it is.** Two ways to prove it, both level L1:
 
 * *Signing in with Google* (`YOUTUBE_OAUTH_CLIENT_ID`, `YOUTUBE_OAUTH_CLIENT_SECRET`, both or
@@ -19,12 +24,13 @@ with the redirect `<API>/v1/social/oauth/google/callback`; on the consent screen
 privacy policy and terms of `ecomsbd.com` and the scope `youtube.readonly`; then publish it. Until
 Google has verified the app, people see a warning page first and at most 100 of them can connect.
 
-**Status (2026-12-30):** the API key is set. `social_youtube_enabled` is off and there is no OAuth
-client yet.
+**Status (2027-01-02):** the API key and the OAuth client are set. `social_youtube_enabled` is on
+for the test creator only; the app is not verified by Google.
 
 ## Detection
 `GET /v1/admin/social/status` (key set, flag, today's units); Sentry `SOCIAL_QUOTA_70`;
-`SOCIAL_PLATFORM_UNAVAILABLE` (`HTTP_403`, `NETWORK`) in the job logs.
+`SOCIAL_PLATFORM_UNAVAILABLE` (`HTTP_403`, `NETWORK`) in the job logs; `youtube: call refused`
+with the call, the status and Google's own `reason`.
 
 ## Containment
 `social_youtube_enabled` off: channel adds and reads refused (`FLAG_OFF`); posts fall

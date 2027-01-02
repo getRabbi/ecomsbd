@@ -124,6 +124,8 @@ Map<String, dynamic> _statement({
   'tds_paisa': 0,
   'state': state,
   'trx_ref': state == 'PAID_MARKED' ? 'AB123' : null,
+  'check_until': state == 'PAID_MARKED' ? '2026-12-25T04:00:00Z' : null,
+  'proof_url': state == 'PAID_MARKED' ? 'https://img.example/p.jpg' : null,
   'due_at': '2026-12-18T04:00:00Z',
   'counterpart': counterpart,
 };
@@ -255,6 +257,8 @@ void main() {
     );
     await tester.tap(find.textContaining(moneyEn['money.state.PAID_MARKED']!));
     await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+    expect(find.text(moneyEn['money.seeProof']!), findsOneWidget);
+    expect(find.textContaining('No answer by then counts'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Nothing came to my bKash');
     await tester.tap(find.text(moneyEn['money.notReceived']!));
     await settle(tester, frames: 8, step: const Duration(milliseconds: 50));

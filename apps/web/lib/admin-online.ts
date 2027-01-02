@@ -83,6 +83,7 @@ export const ONLINE_PURPOSES: Record<string, string> = {
   PLAN: 'Plans',
   CREDIT_PACK: 'SMS and call packs',
   MARKET_FEE: 'Fee invoices',
+  MARKET_WALLET: 'Wallets for creators',
 };
 
 const REASONS: Record<string, string> = {
@@ -143,6 +144,8 @@ export function refundEffect(result: Record<string, unknown> | null): string | n
       return `${String(result.taken_back)} units taken back, ${String(result.already_used)} were already used`;
     case 'PACK_MISSING':
       return 'The pack was not found, so nothing was taken back';
+    case 'WALLET':
+      return `৳${Number(result.taken_paisa) / 100} taken out of the wallet, ৳${Number(result.used_paisa) / 100} was already set aside or paid to creators`;
     case 'INVOICE_KEPT':
       return 'The invoice stays paid';
     case 'PLAN_ENDED':
@@ -155,7 +158,10 @@ export function refundEffect(result: Record<string, unknown> | null): string | n
 }
 
 /** What writing down a refund will do, before the button is pressed. */
-export function refundWill(row: Pick<StaffOnlinePayment, 'state'>): string {
+export function refundWill(row: Pick<StaffOnlinePayment, 'state'> & { purpose?: string }): string {
+  if (row.state !== 'REVIEW' && row.purpose === 'MARKET_WALLET') {
+    return 'Only what is still free in the wallet is taken back. Look at the wallet before you refund it in EPS: money that is set aside or paid to creators is not free.';
+  }
   return row.state === 'REVIEW'
     ? 'Nothing was delivered for this payment, so nothing is taken back.'
     : 'What is left of the purchase is then taken back at once.';

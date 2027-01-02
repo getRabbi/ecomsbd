@@ -10,13 +10,14 @@ YouTube Data API v3 with an API key only (no creator login), verified level L1:
   call = 1 unit; an id the API no longer returns is ``available=False``.
 * ``embed_problem``: whether one video may play on our pages (``videos.list``, 1 unit).
 * ``channel_profile``: ``channels.list`` by id, handle or user name (1 unit).
-* ``recent_items``: the uploads playlist (``UU`` + channel id) through
-  ``playlistItems.list`` (1 unit).
+* ``recent_items``: the uploads playlist that ``channels.list`` names, through
+  ``playlistItems.list`` (1 unit; 1 more when the channel was not read just before).
+  A channel without public videos has none to read: YouTube answers 404 for its playlist.
 
 Every call takes its units from the :class:`~app.social.quota.QuotaBucket`
 first. 403 ``quotaExceeded`` → :class:`QuotaExhaustedError`; other failures →
-:class:`PlatformUnavailableError` (one attempt, no retry storms). The key never
-appears in a log line or an exception.
+:class:`PlatformUnavailableError` (one attempt, no retry storms). A refused call is
+logged with Google's own reason; the key never appears in a log line or an exception.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ import httpx
 
 from app.core.clock import utc_now
 from app.core.config import Settings
+from app.core.logging import get_logger
 from app.social.port import (
     ChannelStats,
     Connection,
@@ -47,6 +49,8 @@ from app.social.port import (
 from app.social.quota import QuotaBucket
 
 __all__ = ["API_BASE", "YouTubePublic", "parse_url"]
+
+log = get_logger(__name__)
 
 API_BASE = "https://www.googleapis.com/youtube/v3"
 # ``\Z``: ``$`` would also take an id with a line break behind it.
@@ -128,6 +132,15 @@ def _video_url(kind: str, video_id: str) -> str:
     return f"https://www.youtube.com/watch?v={video_id}"
 
 
+def _reason(response: httpx.Response) -> str | None:
+    """Google's word for a refusal (``playlistNotFound``), and nothing else of its answer."""
+    try:
+        reason = response.json()["error"]["errors"][0]["reason"]
+    except (ValueError, LookupError, TypeError):
+        return None
+    return reason if isinstance(reason, str) and re.fullmatch(r"[A-Za-z]{1,60}", reason) else None
+
+
 class YouTubePublic:
     code = "youtube"
 
@@ -146,6 +159,8 @@ class YouTubePublic:
         self._key = settings.youtube_api_key.get_secret_value()
         self._http = http
         self._bucket = bucket or QuotaBucket("youtube", settings)
+        #: From the last ``channels.list``: a channel's uploads playlist and its public videos.
+        self._uploads: dict[str, tuple[str | None, int | None]] = {}
 
     async def _get(self, resource: str, params: dict[str, str], *, purpose: str) -> dict[str, Any]:
         await self._bucket.take(self.manifest.cost(f"{resource}.list"), purpose=purpose)
@@ -159,6 +174,15 @@ class YouTubePublic:
         finally:
             if self._http is None:
                 await client.aclose()
+        if response.status_code != 200:
+            log.warning(
+                "youtube: call refused",
+                extra={
+                    "resource": resource,
+                    "status": response.status_code,
+                    "reason": _reason(response),
+                },
+            )
         if response.status_code == 403 and "quotaExceeded" in response.text:
             raise QuotaExhaustedError("YouTube quota exceeded")
         if response.status_code != 200:
@@ -280,7 +304,9 @@ class YouTubePublic:
     async def _channel(self, ident: str, kind: str, *, purpose: str) -> ChannelStats:
         param = {"channel": "id", "handle": "forHandle", "user": "forUsername"}[kind]
         data = await self._get(
-            "channels", {"part": "snippet,statistics", param: ident}, purpose=purpose
+            "channels",
+            {"part": "snippet,statistics,contentDetails", param: ident},
+            purpose=purpose,
         )
         items = [i for i in data.get("items") or [] if isinstance(i, dict)]
         if not items:
@@ -289,6 +315,9 @@ class YouTubePublic:
         snippet = item.get("snippet") or {}
         stats = item.get("statistics") or {}
         thumbs = (snippet.get("thumbnails") or {}).get("default") or {}
+        playlists = (item.get("contentDetails") or {}).get("relatedPlaylists") or {}
+        videos = _int(stats.get("videoCount"))
+        self._uploads[str(item.get("id"))] = (playlists.get("uploads") or None, videos)
         return ChannelStats(
             platform="youtube",
             channel_id=str(item.get("id")),
@@ -297,7 +326,7 @@ class YouTubePublic:
             followers=None
             if stats.get("hiddenSubscriberCount")
             else _int(stats.get("subscriberCount")),
-            video_count=_int(stats.get("videoCount")),
+            video_count=videos,
             view_count=_int(stats.get("viewCount")),
             description=snippet.get("description"),
             thumbnail_url=thumbs.get("url"),
@@ -312,11 +341,18 @@ class YouTubePublic:
     ) -> list[ContentRef]:
         if not _CHANNEL_ID.match(channel_id):
             raise UnsupportedUrlError("a channel id starts with UC")
+        if channel_id not in self._uploads:
+            await self._channel(channel_id, "channel", purpose="portfolio")
+        playlist, videos = self._uploads.pop(channel_id, (None, None))
+        if videos == 0:
+            return []
+        if playlist is None:
+            raise PlatformUnavailableError("YouTube named no uploads playlist", reason="BAD_ANSWER")
         data = await self._get(
             "playlistItems",
             {
                 "part": "contentDetails",
-                "playlistId": "UU" + channel_id[2:],
+                "playlistId": playlist,
                 "maxResults": str(max(1, min(50, limit))),
             },
             purpose="portfolio",

@@ -2,7 +2,7 @@
 
 import { config } from './config';
 import { type AppName, createGetHub, type Read } from './get-hub';
-import { forgetAnswers } from './last-answers';
+import { expectAnswers, forgetAnswers, questionOf } from './last-answers';
 import { holdLoader, isBackgroundWrite, withLoader } from './logo-loader';
 import { withQuietRetry } from './retry';
 import { getAccessToken, signOutHere } from './supabase';
@@ -236,14 +236,18 @@ async function streamCall(path: string, body?: unknown, query?: Query): Promise<
   );
 }
 
+/** A read as the API names it in a batch: `/v1/orders?limit=5`. */
+function buildPart(path: string, query?: Query): string {
+  const url = new URL(buildUrl(path, query));
+  return `${url.pathname}${url.search}`;
+}
+
 /** Speed run 2: bootstrap + batched GETs (`lib/get-hub.ts`). */
 const hub = createGetHub({
   one: (path, query, signal) => request(path, { query, signal }),
   partPath: (path, query) => {
-    const url = new URL(buildUrl(path, query));
-    return url.pathname.startsWith('/v1/') && !url.pathname.startsWith('/v1/app/')
-      ? `${url.pathname}${url.search}`
-      : null;
+    const part = buildPart(path, query);
+    return part.startsWith('/v1/') && !part.startsWith('/v1/app/') ? part : null;
   },
   batch: (parts) => streamCall('/app/batch', { requests: parts }),
   boot: (app) => streamCall('/app/bootstrap', undefined, { app }),
@@ -257,9 +261,21 @@ const hub = createGetHub({
   },
 });
 
-/** The app shell's first reads in one call; GETs for them share its answer. */
-export function startBootstrap(app: AppName, who: string, ahead: readonly Read[]): void {
-  hub.startBoot(app, who, ahead);
+/** The app shell's first reads in one call; GETs for them share its answer. False: already started. */
+export function startBootstrap(app: AppName, who: string, ahead: readonly Read[]): boolean {
+  return hub.startBoot(app, who, ahead);
+}
+
+/** What the API kept of its last answers to these reads, for `useApi` to show until they answer. */
+export function askLastAnswers(reads: readonly Read[]): void {
+  const parts = reads.map(([path, query]) => buildPart(path, query));
+  const questions = reads.map(([path, query]) => questionOf(path, query));
+  const all = streamCall('/app/last', { requests: parts }).then(async (response): Promise<Record<string, unknown>> => {
+    if (!response.ok) return {};
+    const kept = (await response.json()) as Record<string, unknown>;
+    return Object.fromEntries(questions.map((question, i) => [question, kept[parts[i] as string]]));
+  });
+  expectAnswers(questions, all);
 }
 
 /** Forget the bootstrap answers and the last screens (another tab switched the shop). */

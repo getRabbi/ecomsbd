@@ -46,7 +46,12 @@ from app.orders.parser.charges import (
     take_unit_price,
 )
 from app.orders.parser.districts import find_district, is_district_only
-from app.orders.parser.payments import Payments, names_payment, take_payments
+from app.orders.parser.payments import (
+    Payments,
+    is_payment_name,
+    names_payment,
+    take_payments,
+)
 
 __all__ = [
     "AMOUNT_NOT_WRITTEN",
@@ -95,6 +100,8 @@ _BANGLISH_LABELS: dict[str, str] = {
     "sorbomot": "amount",
     "dam": "amount",
     "ponno": "product",
+    "nam": "name",
+    "thikana": "address",
 }
 
 #: Words that indicate a line is describing where to deliver.
@@ -476,7 +483,7 @@ _FIELD_SPLIT_RE = re.compile(r"\s*(?:(?<!\d),|,(?!\d)|,(?!\d{3}(?!\d)|\d{2},\d)|
 _FIELD_EDGES = " ,;/|"
 
 #: Label words that open a name written without a colon: "Name Rahim".
-_NAME_LABEL_WORDS = frozenset({"name", "নাম"})
+_NAME_LABEL_WORDS = frozenset({"name", "nam", "নাম"})
 
 #: Words that only introduce a phone number ("my number is", "আমার নাম্বার").
 _PHONE_INTRO_WORDS = frozenset(
@@ -1436,7 +1443,8 @@ class DeterministicOrderParser:
         pending: ParsedItem | None = None
         for raw_line, was_labelled in sources:
             item = self._parse_item_line(raw_line)
-            if item is None or is_delivery_name(item.name):
+            # "Total bill 1200/-" is the amount, which is read on its own.
+            if item is None or is_delivery_name(item.name) or is_payment_name(item.name):
                 continue
             if not item.name:
                 # "XL দুইটা" on its own line describes the product before it.

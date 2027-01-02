@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../data/hire/work.dart';
+import '../../data/last_answers.dart';
 import '../../data/market/deals.dart';
 import '../../data/market/market.dart';
 import '../../data/market/market_v2.dart';
@@ -37,11 +38,33 @@ class StudioPhoneHome extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(authControllerProvider).profile;
-    final profile = ref.watch(creatorProfileProvider).valueOrNull;
-    final reading = ref.watch(todayProvider);
+    final profile = ref
+        .orLast(
+          ref.watch(creatorProfileProvider),
+          '/market/creator/profile',
+          CreatorProfile.fromJson,
+        )
+        .valueOrNull;
+    final reading = ref.orLast(
+      ref.watch(todayProvider),
+      '/market/today',
+      TodayAnswer.new,
+    );
     final today = reading.valueOrNull;
-    final counts = ref.watch(creatorCountsProvider).valueOrNull;
-    final access = ref.watch(networkAccessProvider).valueOrNull;
+    final counts = ref
+        .orLast(
+          ref.watch(creatorCountsProvider),
+          '/market/creator/counts',
+          (json) => json,
+        )
+        .valueOrNull;
+    final access = ref
+        .orLast(
+          ref.watch(networkAccessProvider),
+          '/network/access',
+          (json) => json,
+        )
+        .valueOrNull;
     final approved = creatorGate(me) == Gate.open;
     final name = firstNameOf(
       (profile?.displayName ?? me?.activeTenant?.name ?? '').trim(),
@@ -140,7 +163,11 @@ class _Deals extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final answer = ref.watch(creatorHomeFeedProvider);
+    final answer = ref.orLast(
+      ref.watch(creatorHomeFeedProvider),
+      '/discovery/feed',
+      (json) => json,
+    );
     final feed = answer.valueOrNull;
     if (feed != null) return DealsForYou(feed: feed, onSeeAll: onSeeAll);
     return answer.hasError

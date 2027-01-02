@@ -30,12 +30,14 @@ function Avatar({ url, name }: { url: string | null; name: string }) {
  * account's own numbers with their time, the chosen videos with theirs, and every control.
  */
 export function TikTokAccountCard({
-  account, canConnect, onConnect, onChanged,
+  account, canConnect, onConnect, onChanged, onLeft,
 }: {
   account: TikTokAccount;
   canConnect: boolean;
   onConnect: () => void;
   onChanged: () => void;
+  /** The account was disconnected. */
+  onLeft?: () => void;
 }) {
   const { t, locale } = useSession();
   const [busy, setBusy] = useState(false);
@@ -49,13 +51,14 @@ export function TikTokAccountCard({
   const link = safeUrl(profile?.profile_url);
   const known = error ? tiktokProblem(error) : null;
 
-  async function run(work: () => Promise<unknown>, done: string | null) {
+  async function run(work: () => Promise<unknown>, done: string | null, after?: () => void) {
     setBusy(true);
     setError(null);
     setNote(null);
     try {
       await work();
       setNote(done);
+      after?.();
       onChanged();
     } catch (caught) {
       setError(caught);
@@ -131,7 +134,7 @@ export function TikTokAccountCard({
             <button type="button" className="btn btn--sm" autoFocus onClick={() => setLeaving(false)}>{t('tt.no')}</button>
             <button
               type="button" className="btn btn--sm btn--danger" disabled={busy}
-              onClick={() => void run(() => api.delete(`/social/connections/${account.id}`), null)}
+              onClick={() => void run(() => api.delete(`/social/connections/${account.id}`), null, onLeft)}
             >
               {t('tt.yes')}
             </button>

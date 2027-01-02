@@ -147,9 +147,9 @@ function Result({ number, onSettled }: { number: string; onSettled: () => void }
           {c.again}
         </button>
       )}
-      {payment.purpose === 'MARKET_FEE' ? (
+      {payment.purpose === 'MARKET_FEE' || payment.purpose === 'MARKET_WALLET' ? (
         <p>
-          <Link href="/creators/money">{c.backInvoices}</Link>
+          <Link href="/creators/money">{payment.purpose === 'MARKET_FEE' ? c.backInvoices : c.backWallet}</Link>
         </p>
       ) : null}
     </Card>

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
+import { OnlineCheckout } from '@/components/fees/OnlineCheckout';
+import { OnlineHistory } from '@/components/fees/OnlineHistory';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { api, upload } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
@@ -24,10 +26,12 @@ import {
   type SellerWallet,
   type StatementDetail,
   type StatementView,
+  type WalletOffer,
   type Withdrawal,
 } from '@/lib/market-money';
 import { feesCopy, pct } from '@/lib/fees';
 import { formatPaisa } from '@/lib/money';
+import { onlineCopy } from '@/lib/online-pay';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
@@ -85,7 +89,7 @@ export function StatementsCard({ disputesEnabled }: { disputesEnabled: boolean }
 }
 
 function StatementDetailView({ id, disputesEnabled, onChanged }: { id: string; disputesEnabled: boolean; onChanged: () => void }) {
-  const { t, money } = useMoney();
+  const { t, money, date } = useMoney();
   const detail = useApi<StatementDetail>(`/market/statements/${id}`);
   const [why, setWhy] = useState('');
   const [error, setError] = useState<unknown>(null);
@@ -124,6 +128,13 @@ function StatementDetailView({ id, disputesEnabled, onChanged }: { id: string; d
       <span>
         {t('money.orders')}: {data.commissions.map((c) => `${c.order_number ?? '—'} (${money(c.net_to_creator_paisa)})`).join(', ')}
       </span>
+      {data.trx_ref ? <span>{paidLine(data.trx_ref)}</span> : null}
+      {data.proof_url ? (
+        <a href={data.proof_url} target="_blank" rel="noreferrer noopener" data-testid="statement-proof">
+          {t('money.seeProof')}
+        </a>
+      ) : null}
+      {data.check_until ? <strong data-testid="statement-answer-by">{t('money.answerBy', { date: date(data.check_until) })}</strong> : null}
       {canConfirm(data.state) ? (
         <div style={{ display: 'grid', gap: 6, maxWidth: 480 }}>
           <div style={line}>
@@ -142,53 +153,72 @@ function StatementDetailView({ id, disputesEnabled, onChanged }: { id: string; d
           </div>
         </div>
       ) : null}
-      {data.trx_ref ? <span>{paidLine(data.trx_ref)}</span> : null}
     </div>
   );
 }
 
-/** ESCROW: the seller's wallet (deposit, refund, history). */
-export function WalletCard({ wallet, onChanged }: { wallet: SellerWallet; onChanged: () => void }) {
-  const { t, money } = useMoney();
+/**
+ * The wallet a shop pays its creators from. Money comes in on EPS's page, like every other online
+ * payment; what is free goes back through support, who refund the payment it came with.
+ */
+export function WalletCard({ wallet }: { wallet: SellerWallet }) {
+  const { t, locale, money } = useMoney();
+  const offer = useApi<WalletOffer>('/market/wallet');
   const history = useApi<{ items: RailOperation[] }>('/market/rail-operations');
   const [amount, setAmount] = useState('');
-  const [error, setError] = useState<unknown>(null);
+  const [asked, setAsked] = useState<number | null>(null);
   const paisa = takaToPaisa(amount);
-
-  async function move(path: string, prefix: string) {
-    if (paisa === null) return;
-    setError(null);
-    try {
-      const op = await api.post<RailOperation>(path, { amount_paisa: paisa, request_key: requestKey(prefix) });
-      if (op.redirect_url && op.status !== 'SUCCEEDED' && op.redirect_url.startsWith('https://')) {
-        window.open(op.redirect_url, '_blank', 'noopener');
-      }
-      setAmount('');
-      history.reload();
-      onChanged();
-    } catch (caught) {
-      setError(caught);
-    }
-  }
+  const { min_top_up_paisa: min, max_top_up_paisa: max, online } = offer.data ?? {};
+  const fits = paisa !== null && min !== undefined && max !== undefined && paisa >= min && paisa <= max && paisa % 100 === 0;
+  const range = min !== undefined && max !== undefined ? t('money.wallet.range', { min: money(min), max: money(max) }) : '';
+  const words = onlineCopy[locale];
 
   return (
     <Card title={t('money.wallet')}>
-      {error ? <ErrorState error={error} /> : null}
-      <p style={{ fontSize: 22, margin: 0 }}>{t('money.wallet.balance', { amount: money(wallet.wallet_paisa) })}</p>
+      <p style={{ fontSize: 22, margin: 0 }} data-testid="wallet-free">
+        {t('money.wallet.balance', { amount: money(wallet.wallet_paisa) })}
+      </p>
       <p className="card__hint">{t('money.wallet.reserved', { amount: money(wallet.reserved_paisa) })}</p>
-      {wallet.funding_needed_paisa > 0 ? (
-        <p className="card__hint">{t('money.wallet.needed', { amount: money(wallet.funding_needed_paisa) })}</p>
+      {wallet.funding_needed_paisa > 0 ? <p className="field__error">{t('money.wallet.needed', { amount: money(wallet.funding_needed_paisa) })}</p> : null}
+      <p className="card__hint">{t('money.wallet.about')}</p>
+      {offer.error && !offer.data ? <ErrorState error={offer.error} onRetry={offer.reload} /> : null}
+      {online?.available ? (
+        <form
+          style={line}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (fits) setAsked(paisa);
+          }}
+        >
+          <input
+            className="input"
+            inputMode="numeric"
+            placeholder={t('money.wallet.amount')}
+            aria-label={t('money.wallet.amount')}
+            aria-describedby="wallet-range"
+            aria-invalid={(amount !== '' && !fits) || undefined}
+            value={amount}
+            onChange={(event) => {
+              setAmount(event.target.value);
+              setAsked(null);
+            }}
+            data-testid="wallet-amount"
+          />
+          <button type="submit" className="btn btn--primary btn--sm" disabled={!fits} data-testid="wallet-add">
+            {t('money.wallet.deposit')}
+          </button>
+          <span id="wallet-range" className={amount !== '' && !fits ? 'field__error' : 'card__hint'}>
+            {range}
+          </span>
+        </form>
       ) : null}
-      <div style={line}>
-        <input className="input" inputMode="decimal" placeholder={t('money.wallet.amount')} aria-label={t('money.wallet.amount')} value={amount} onChange={(event) => setAmount(event.target.value)} />
-        <button type="button" className="btn btn--primary btn--sm" disabled={paisa === null} onClick={() => void move('/market/deposits', 'dep')}>
-          {t('money.wallet.deposit')}
-        </button>
-        <button type="button" className="btn btn--sm" disabled={paisa === null} onClick={() => void move('/market/wallet/refunds', 'ref')}>
-          {t('money.wallet.refund')}
-        </button>
-      </div>
+      {online && !online.available ? <p className="card__hint">{t('money.wallet.off')}</p> : null}
+      {asked !== null && online?.available ? (
+        <OnlineCheckout key={asked} purchase={{ wallet_paisa: asked }} item={t('money.wallet')} totalPaisa={asked} offer={online} once={words.walletOnce} agree={words.walletAgree} />
+      ) : null}
       <Operations items={history.data?.items} />
+      <OnlineHistory purpose="MARKET_WALLET" />
+      <p className="card__hint">{t('money.wallet.back')}</p>
     </Card>
   );
 }

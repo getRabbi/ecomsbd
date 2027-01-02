@@ -21,6 +21,7 @@ import pytest
 import pytest_asyncio
 import sqlalchemy as sa
 from httpx import AsyncClient
+from pydantic import SecretStr
 
 import app.social.connections as connections_module
 from app.common.feature_flags import FeatureFlag
@@ -34,6 +35,7 @@ from app.social.fakes import FakePlatform
 from app.social.leaving import parse_signed_request
 from app.social.models import SocialChannel, SocialConnection
 from app.social.port import QuotaExhaustedError
+from app.social.youtube import YouTubePublic
 from tests.hire_support import set_flags
 from tests.test_auth_flow import auth_header
 from tests.test_market_supply import _creator, market_flags  # noqa: F401
@@ -296,6 +298,72 @@ async def test_refresh_by_hand_and_leaving(client: AsyncClient) -> None:
             .where(SocialConnection.external_account_id == IG)
         )
     assert left == 0
+
+
+def _real_youtube(numbers: dict[str, str], refused: tuple[int, str]) -> list[str]:
+    """YouTube's own adapter on a channel with ``numbers``, whose uploads playlist is refused
+    with ``(status, reason)``; the list of what it asked for."""
+    asked: list[str] = []
+
+    def route(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path.rsplit("/", 1)[-1])
+        if asked[-1] == "channels":
+            item = {
+                "id": YT,
+                "snippet": {"title": "Rima Styles", "customUrl": "@rimastyles"},
+                "statistics": numbers,
+                "contentDetails": {"relatedPlaylists": {"uploads": "UU" + YT[2:]}},
+            }
+            return httpx.Response(200, json={"items": [item]})
+        status, reason = refused
+        return httpx.Response(status, json={"error": {"errors": [{"reason": reason}]}})
+
+    settings = _settings().model_copy(update={"youtube_api_key": SecretStr("youtube-key-test")})
+    http = httpx.AsyncClient(transport=httpx.MockTransport(route))
+    registry.override("youtube", YouTubePublic(settings, http=http))
+    return asked
+
+
+async def test_a_youtube_channel_without_videos_refreshes(client: AsyncClient) -> None:
+    numbers = {"subscriberCount": "1", "videoCount": "0", "viewCount": "0"}
+    asked = _real_youtube(numbers, (404, "playlistNotFound"))
+    creator = await _creator(client)
+    headers = auth_header(creator)
+    done = await _connect(client, creator, "youtube")
+    numbers["subscriberCount"] = "2"
+    account = f"/v1/social/accounts/{done['account_ids'][0]}"
+    read = await client.post(f"{account}/refresh", headers=headers)
+    assert read.status_code == 200, read.text
+    assert (read.json()["followers"], read.json()["video_count"]) == (2, 0)
+    await _age("youtube", timedelta(hours=2))
+    assert (await jobs.social_sync())["failed"] == 0
+    assert "playlistItems" not in asked
+    assert (await client.get("/v1/portfolio", headers=headers)).json()["items"] == []
+
+
+@pytest.mark.parametrize(
+    ("refused", "code"),
+    [
+        ((404, "playlistNotFound"), "SOCIAL_PLATFORM_UNAVAILABLE"),
+        ((403, "playlistItemsNotAccessible"), "SOCIAL_PLATFORM_UNAVAILABLE"),
+        ((403, "quotaExceeded"), "SOCIAL_QUOTA_EXHAUSTED"),
+    ],
+)
+async def test_numbers_are_kept_when_only_the_posts_cannot_be_read(
+    client: AsyncClient, refused: tuple[int, str], code: str
+) -> None:
+    numbers = {"subscriberCount": "12000", "videoCount": "5", "viewCount": "900"}
+    _real_youtube(numbers, refused)
+    creator = await _creator(client)
+    done = await _connect(client, creator, "youtube")
+    numbers["subscriberCount"] = "12500"
+    read = await client.post(
+        f"/v1/social/accounts/{done['account_ids'][0]}/refresh", headers=auth_header(creator)
+    )
+    # The creator hears that it failed, and still has the numbers that were read.
+    assert read.status_code >= 400 and read.json()["code"] == code, read.text
+    [account] = (await _platforms(client, creator))["youtube"]["accounts"]
+    assert (account["state"], account["followers"]) == ("LIVE", 12500)
 
 
 async def test_an_ended_login_asks_to_connect_again(

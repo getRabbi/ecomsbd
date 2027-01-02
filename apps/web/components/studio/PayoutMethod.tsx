@@ -249,7 +249,7 @@ const TICK = <path d="m5 12.5 4.5 4.5L19 7.5" />;
 function Safe({ escrow }: { escrow: boolean }) {
   const { t } = useSums();
   const lines: [ReactNode, string, string][] = [
-    escrow ? [LOCK, t('pm.safe.only'), t('pm.safe.onlyBody')] : [LOCK, t('pm.safe.shops'), t('pm.safe.shopsBody')],
+    [LOCK, t('pm.safe.shops'), t('pm.safe.shopsBody')],
     escrow ? [CLOCK, t('pm.safe.wait'), t('pm.safe.waitBody')] : [CLOCK, t('pm.safe.tell'), t('pm.safe.tellBody')],
     [TICK, t('pm.safe.one'), t('pm.safe.oneBody')],
   ];

@@ -6,8 +6,10 @@
     founding-creators rail.
 ``POST /v1/app/batch`` ``{"requests": ["/v1/orders?limit=5", ...]}``
     Up to :data:`MAX_PARTS` GETs a page sends at once, in one request.
+``POST /v1/app/last`` ``{"requests": ["/v1/market/today", ...]}``
+    What the reads of a Home answered last, to show until they answer again.
 
-Both answer in NDJSON, one line per part **as soon as that part is ready**:
+The first two answer in NDJSON, one line per part **as soon as that part is ready**:
 ``{"i": 0, "key": "me", "status": 200, "body": {...}}``. A slow part therefore
 never holds back a fast one, and the client resolves each read on arrival.
 
@@ -35,6 +37,8 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.api.deps import SettingsDep, TenantPrincipal
+from app.common import last_answers
 from app.core.context import current_context
 from app.core.errors import AuthenticationError, ValidationError
 
@@ -233,3 +237,15 @@ class BatchBody(BaseModel):
 async def batch(request: Request, body: BatchBody) -> Response:
     _require_bearer(request)
     return await _stream(request, [(str(i), path) for i, path in enumerate(body.requests)])
+
+
+@router.post("/last", summary="What up to 12 GETs of a Home answered last, as far as it is kept")
+async def last(principal: TenantPrincipal, settings: SettingsDep, body: BatchBody) -> Response:
+    """``{"/v1/market/today": {...}}``; a read without a kept answer is left out. Shown until
+    the reads themselves answer, see :mod:`app.common.last_answers`."""
+    kept = await last_answers.read(settings, principal, body.requests)
+    return Response(
+        last_answers.as_object(kept),
+        media_type="application/json",
+        headers={"cache-control": "no-store"},
+    )

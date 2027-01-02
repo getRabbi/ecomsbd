@@ -23,15 +23,15 @@ import { ErrorState } from '@/components/ui';
 import { WhenNear } from '@/components/WhenNear';
 import { rangeParam } from '@/lib/earnings-chart';
 import type { EarningsSummary } from '@/lib/market-deals';
-import type { MoneySummary, RailOperation, StatementView } from '@/lib/market-money';
+import { balanceOf, type MoneySummary, type RailOperation, type StatementView } from '@/lib/market-money';
 import { useSession } from '@/lib/session';
 import { earnTab, stepParam, type EarnTab } from '@/lib/studio-home';
 import { useApi } from '@/lib/useApi';
 
 /**
  * Creator earnings (Studio final, D16): the money card, where the money is, what was earned
- * when and by what, and everything that moved. Four more tabs: withdrawals (only while
- * ecomsbd holds the money), links and orders, the shops' statements, claims and disputes.
+ * when and by what, and everything that moved. Four more tabs: withdrawals (only while they
+ * are open), links and orders, the shops' statements, claims and disputes.
  *
  * All of it is in the address, so a link, a message or the phone's Back lands on the right
  * part: `?tab=`, `?range=`, `?step=` (Home's money steps show the orders at that step),
@@ -51,15 +51,15 @@ function Earnings() {
   const { t } = useSession();
   const { params, go, open, close } = useAddress();
   const money = useApi<MoneySummary>('/market/money/summary');
-  const escrow = money.data?.settlement_mode === 'ESCROW' && money.data.balance ? money.data.balance : null;
+  const balance = balanceOf(money.data);
   const step = stepParam(params.get('step'));
   // Came by a link with a step: straight to its orders. A press on this page stays in place.
   const [arrived] = useState(step !== null);
   const asked = earnTab(params);
   // Without a balance here there is nothing to withdraw, so that tab is not there either.
-  const tab: EarnTab = asked === 'withdrawals' && money.data && !escrow ? 'overview' : asked;
-  const tabs: EarnTab[] = ['overview', ...(escrow ? (['withdrawals'] as const) : []), 'links', 'statements', 'claims'];
-  const history = useApi<{ items: RailOperation[] }>(escrow && (tab === 'withdrawals' || params.get('withdraw')) ? '/market/rail-operations' : null);
+  const tab: EarnTab = asked === 'withdrawals' && money.data && !balance ? 'overview' : asked;
+  const tabs: EarnTab[] = ['overview', ...(balance ? (['withdrawals'] as const) : []), 'links', 'statements', 'claims'];
+  const history = useApi<{ items: RailOperation[] }>(balance && (tab === 'withdrawals' || params.get('withdraw')) ? '/market/rail-operations' : null);
   const method = money.data?.receive_method?.set ? (money.data.receive_method.masked ?? '') : null;
 
   const show = (next: EarnTab, more: Record<string, string | null> = {}) =>
@@ -88,23 +88,22 @@ function Earnings() {
             onFollow={() => show('withdrawals', { follow: '1' })}
           />
         ) : null}
-        {tab === 'withdrawals' && escrow ? <Withdrawals balance={escrow} method={method} history={history} focus={params.get('follow') === '1'} /> : null}
+        {tab === 'withdrawals' && balance ? <Withdrawals balance={balance} method={method} history={history} focus={params.get('follow') === '1'} /> : null}
         {tab === 'withdrawals' && !money.data && !money.error ? <Holding height={420} /> : null}
         {tab === 'links' ? (
           <LinksOrders step={step} jump={arrived} onStep={(next) => go({ step: next }, 'replace')} disputes={money.data?.disputes_enabled ?? false} onClaim={() => show('claims')} />
         ) : null}
         {tab === 'statements' ? (
           <>
-            {/* While ecomsbd holds the money no shop can forget to send it. */}
-            {money.data && !escrow ? <PaymentHelp onClaims={() => show('claims')} /> : null}
+            {money.data ? <PaymentHelp onClaims={() => show('claims')} /> : null}
             <StatementsCard disputesEnabled={money.data?.disputes_enabled ?? false} />
           </>
         ) : null}
         {tab === 'claims' ? <Claims disputes={money.data?.disputes_enabled} commissionId={params.get('commission')} /> : null}
       </div>
-      {params.get('withdraw') && escrow ? (
+      {params.get('withdraw') && balance ? (
         <WithdrawPanel
-          balance={escrow}
+          balance={balance}
           method={method}
           onClose={() => close('withdraw')}
           onSent={() => {
@@ -136,8 +135,8 @@ function Overview({
   onFollow: () => void;
 }) {
   const earnings = useApi<EarningsSummary>('/market/earnings/summary');
-  // Only while shops pay straight does the card speak of a statement.
-  const statements = useApi<{ items: StatementView[] }>(money && money.settlement_mode !== 'ESCROW' ? '/market/statements' : null);
+  // The card of what shops owe speaks of their next statement.
+  const statements = useApi<{ items: StatementView[] }>(money ? '/market/statements' : null);
   return (
     <div className="sf-block">
       {earnings.error && !earnings.data ? <ErrorState error={earnings.error} onRetry={earnings.reload} /> : null}

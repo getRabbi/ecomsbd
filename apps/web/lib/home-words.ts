@@ -132,7 +132,7 @@ const en = {
       { title: 'Buyers belong to the shop.', line: 'Creators never see a name, phone number or address.' },
       { title: 'People check people.', line: 'Our team looks at each creator’s account before the first deal.' },
     ],
-    direct: { title: 'Shops pay creators directly.', line: 'ecomsbd never holds the money. It keeps the record both sides see.' },
+    direct: { title: 'Shops pay creators directly.', line: 'ecomsbd keeps the record both sides see. Some shops pay through a wallet on ecomsbd instead.' },
     escrow: { title: 'The money is there first.', line: 'The shop puts the commission in before, and it goes to the creator after the delivery. Both sides see the same record.' },
   },
   fee: {
@@ -301,7 +301,7 @@ const bn: HomeWords = {
       { title: 'ক্রেতা দোকানেরই।', line: 'ক্রিয়েটর নাম, ফোন বা ঠিকানা দেখে না।' },
       { title: 'মানুষ যাচাই করে।', line: 'প্রথম কাজের আগে আমাদের টিম প্রতিটি ক্রিয়েটরের পেজ দেখে।' },
     ],
-    direct: { title: 'দোকান সরাসরি টাকা দেয়।', line: 'ecomsbd টাকা ধরে রাখে না, দুই পক্ষের হিসাব রাখে।' },
+    direct: { title: 'দোকান সরাসরি টাকা দেয়।', line: 'ecomsbd দুই পক্ষের হিসাব রাখে। কিছু দোকান ecomsbd-এর ওয়ালেট থেকেও টাকা দেয়।' },
     escrow: { title: 'টাকা আগেই জমা থাকে।', line: 'দোকান কমিশন আগে জমা দেয়, ডেলিভারির পরে সেটা ক্রিয়েটরের কাছে যায়। দুই পক্ষ একই হিসাব দেখে।' },
   },
   fee: {

@@ -568,6 +568,10 @@ def _staff_alert(p: Params, locale: str) -> tuple[str, str]:
         if locale == "bn":
             return (f"এক দিনের বেশি অপেক্ষায় আছে: {shop}", what)
         return (f"Waits for more than a day: {shop}", what)
+    if str(p.get("kind")) == "MONEY_CLOSING":
+        if locale == "bn":
+            return (f"অ্যাকাউন্ট বন্ধ হচ্ছে, টাকা বাকি আছে: {shop}", what)
+        return (f"An account with money is closing: {shop}", what)
     if str(p.get("kind")) == "PAYOUT_FUNDS":
         if locale == "bn":
             return ("টাকা পাঠানোর অ্যাকাউন্টে টাকা কম", "সব ক্রিয়েটরের ব্যালেন্সের চেয়ে কম আছে।")
@@ -921,6 +925,10 @@ _MARKET_EN: dict[str, tuple[str, str]] = {
         "{who} says {amount} is paid",
         "Check your account and tap Received (or Not received).",
     ),
+    "STATEMENT_UNANSWERED": (
+        "Did {amount} from {who} arrive?",
+        "Check your account today and tap Received or Not received.",
+    ),
     "STATEMENT_SETTLED": ("Payment confirmed", "{who} confirmed receiving {amount}."),
     "STATEMENT_AUTO_CONFIRMED": (
         "Statement settled",
@@ -1097,6 +1105,10 @@ _MARKET_BN: dict[str, tuple[str, str]] = {
     "STATEMENT_PAID_MARKED": (
         "{who} বলছেন {amount} দেওয়া হয়েছে",
         "আপনার অ্যাকাউন্ট দেখে 'পেয়েছি' (বা 'পাইনি') চাপুন।",
+    ),
+    "STATEMENT_UNANSWERED": (
+        "{who}-এর {amount} কি পেয়েছেন?",
+        "আজই আপনার অ্যাকাউন্ট দেখে 'পেয়েছি' বা 'পাইনি' চাপুন।",
     ),
     "STATEMENT_SETTLED": ("পেমেন্ট নিশ্চিত", "{who} {amount} পাওয়া নিশ্চিত করেছেন।"),
     "STATEMENT_AUTO_CONFIRMED": (

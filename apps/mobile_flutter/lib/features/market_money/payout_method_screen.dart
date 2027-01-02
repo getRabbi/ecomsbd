@@ -248,7 +248,9 @@ class _PayoutMethodScreenState extends ConsumerState<PayoutMethodScreen> {
           ],
         ),
         for (final key in <String>[
-          if (held) ...<String>['only', 'wait'] else 'shops',
+          // A shop that pays straight sees the number, also beside a balance.
+          'shops',
+          if (held) 'wait',
           'tell',
         ])
           Row(

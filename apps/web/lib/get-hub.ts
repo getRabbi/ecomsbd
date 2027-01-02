@@ -153,7 +153,7 @@ interface Queued {
 export interface GetHub {
   get: <T>(path: string, query?: Query, signal?: AbortSignal) => Promise<T>;
   /** `who`: the signed-in user. The same start again does nothing while its answers are fresh. */
-  startBoot: (app: AppName, who?: string, ahead?: readonly Read[]) => void;
+  startBoot: (app: AppName, who?: string, ahead?: readonly Read[]) => boolean;
   forget: () => void;
 }
 
@@ -227,7 +227,7 @@ export function createGetHub(deps: HubDeps): GetHub {
   const startBoot = (app: AppName, who = '', ahead: readonly Read[] = []) => {
     // React may run the first render twice before it shows it: one app start, not two.
     const me = booted.get(canonicalKey('/me'));
-    if (started === `${app}|${who}` && me && (me.landedAt === null || now() - me.landedAt < keepMs)) return;
+    if (started === `${app}|${who}` && me && (me.landedAt === null || now() - me.landedAt < keepMs)) return false;
     started = `${app}|${who}`;
     const byKey = new Map<string, { path: string; query: Query; answer: Deferred }>();
     for (const [key, [path, query]] of Object.entries(bootKeys(app))) {
@@ -268,6 +268,7 @@ export function createGetHub(deps: HubDeps): GetHub {
         // Parts that never came: plain requests.
         for (const item of byKey.values()) fallback(item);
       });
+    return true;
   };
 
   // Reads already handed out keep their answer; nothing new is served from it.
@@ -282,15 +283,41 @@ export function createGetHub(deps: HubDeps): GetHub {
  * address: a filter or a tab asks for something else.
  */
 const FIRST_READS: Record<string, readonly Read[]> = {
-  '/home': [['/market/seller-home/last'], ['/market/seller-home']],
+  '/home': [['/market/seller-home']],
   '/creators/explore': [['/creators/explore?sort=recommended&limit=1'], ['/discovery/seller/feed?surface=for_you']],
   '/creators/work': [['/market/listings', { results: true }]],
   '/creators/money': [['/market/seller-payments']],
   '/dashboard': [['/workstation/today']],
+  '/studio': [['/market/creator/profile'], ['/market/today'], ['/market/creator/counts'], ['/market/earnings/summary']],
 };
 
 export function firstReads(pathname: string, search: string): readonly Read[] {
   return search ? [] : (FIRST_READS[pathname.replace(/\/+$/, '')] ?? []);
+}
+
+/**
+ * Both Homes, and every read they make: what the API kept of the answers is on screen until the
+ * new ones land. Each is in `PATHS` of the API's `last_answers.py`, in the words the screen uses.
+ */
+const HOMES: Record<string, readonly Read[]> = {
+  '/home': [['/market/seller-home']],
+  '/studio': [
+    ['/network/access'],
+    ['/market/creator/profile'],
+    ['/market/creator/counts'],
+    ['/market/today'],
+    ['/market/earnings/summary'],
+    ['/market/contracts'],
+    ['/market/reviews/count'],
+    ['/market/trust'],
+    ['/network/profile-views'],
+    ['/opportunities'],
+    ['/discovery/feed', { surface: 'for_you', platform: 'web' }],
+  ],
+};
+
+export function homeReads(pathname: string): readonly Read[] {
+  return HOMES[pathname.replace(/\/+$/, '')] ?? [];
 }
 
 /** The app a first load lands in, before any shell has drawn (for the bootstrap). */

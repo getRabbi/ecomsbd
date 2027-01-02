@@ -276,6 +276,8 @@ test('staff read in words what recording a refund does', () => {
   assert.equal(refundEffect(null), null);
   assert.match(refundWill({ state: 'REVIEW' }), /nothing is taken back/);
   assert.match(refundWill({ state: 'PAID' }), /taken back at once/);
+  assert.match(refundWill({ state: 'PAID', purpose: 'MARKET_WALLET' }), /still free in the wallet/);
+  assert.equal(refundEffect({ kind: 'WALLET', taken_paisa: 50_000, used_paisa: 100_000 }), '৳500 taken out of the wallet, ৳1000 was already set aside or paid to creators');
 });
 
 test('coming back and pressing again opens the same payment, a separate purchase does not', () => {
@@ -298,4 +300,13 @@ test('coming back and pressing again opens the same payment, a separate purchase
   assert.deepEqual([again.key, again.retryOf], ['key-4', NUMBER]);
   const later = '9'.repeat(20);
   assert.equal(askFor(month, 100, { ...again, number: later }, later, false, key).key, 'key-4');
+});
+
+test('money for the wallet: its own purchase, its own words, never called delivered goods', () => {
+  const paid = { purpose: 'MARKET_WALLET', state: 'PAID', amount_paisa: 1_50_000, name_en: 'Wallet for creators', name_bn: 'ক্রিয়েটরদের ওয়ালেট', refund_requested_at: null, checking: false, money_received: true };
+  assert.equal(samePurchase(paid, { wallet_paisa: 1_50_000 }), true);
+  assert.equal(samePurchase(paid, { wallet_paisa: 2_00_000 }), false);
+  assert.equal(resultText(paid, 'en', String).body, '৳1,500 is in your wallet for creators.');
+  assert.match(resultText(paid, 'bn', String).body, /৳১,৫০০/);
+  for (const locale of ['en', 'bn']) assert.equal(onlineCopy[locale].walletAgree.split('{terms}').length, 2);
 });

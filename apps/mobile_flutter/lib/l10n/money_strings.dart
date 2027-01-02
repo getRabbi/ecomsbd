@@ -34,6 +34,8 @@ const moneyEn = <String, String>{
   'money.received': 'Received',
   'money.notReceived': 'Not received',
   'money.notReceivedWhy': 'What happened? (the seller sees this)',
+  'money.answerBy': 'Answer by {date}. No answer by then counts as received.',
+  'money.seeProof': 'See the screenshot of the payment',
   'money.state.OPEN': 'To pay',
   'money.state.PAID_MARKED': 'Marked paid',
   'money.state.SETTLED': 'Settled',
@@ -102,6 +104,9 @@ const moneyBn = <String, String>{
   'money.received': 'পেয়েছি',
   'money.notReceived': 'পাইনি',
   'money.notReceivedWhy': 'কী হয়েছে? (সেলার এটি দেখবেন)',
+  'money.answerBy':
+      '{date}-এর মধ্যে জানান। কিছু না জানালে টাকা পেয়েছেন ধরা হবে।',
+  'money.seeProof': 'পেমেন্টের স্ক্রিনশট দেখুন',
   'money.state.OPEN': 'দিতে হবে',
   'money.state.PAID_MARKED': 'দেওয়া হয়েছে বলা হয়েছে',
   'money.state.SETTLED': 'মিটে গেছে',

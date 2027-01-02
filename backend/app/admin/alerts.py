@@ -25,6 +25,7 @@ from app.db.session import session_scope, system_session
 from app.hires.models import Hire, HireEvent, HireState
 from app.market_ledger.models import MarketRailOperation
 from app.market_ledger.payout_desk import WAITING as WITHDRAWALS_WAITING
+from app.market_ledger.wallet import held_paisa
 from app.notifications.models import NotificationKind, Severity
 from app.notifications.templates import render
 from app.notifications.transport import EmailMessage
@@ -44,6 +45,7 @@ _DECIDES = {
     "WITHDRAWAL": AdminPermission.PAYOUT_SEND,
     "WITHDRAWAL_LATE": AdminPermission.PAYOUT_SEND,
     "PAYOUT_FUNDS": AdminPermission.PAYOUT_SEND,
+    "MONEY_CLOSING": AdminPermission.PAYOUT_SEND,
 }
 #: How a payment was made, in the staff's words. A new method shows its own name.
 METHODS = {"BKASH": "bKash", "NAGAD": "Nagad", "EPS": "Online payment (EPS)"}
@@ -105,6 +107,13 @@ async def alert_staff(kind: str, subject_id: uuid.UUID) -> str:
         elif kind == "PAYOUT_FUNDS":
             shop, asked, waiting = None, business_date(), 1
             what = "The account that pays creators holds less than all their balances together"
+        elif kind == "MONEY_CLOSING":
+            held = await held_paisa(db, subject_id)
+            if not held:
+                return "GONE"
+            shop = await db.get(Tenant, subject_id)
+            what = f"৳{held / 100:,.2f} is left here: pay it back before the account is gone"
+            waiting = 1
         elif kind == "HIRE_HELD":
             hire = await db.get(Hire, subject_id)
             if hire is None or hire.state not in _HELD_IN:

@@ -31,6 +31,7 @@ from app.api.health import router as health_router
 from app.api.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
 from app.api.public_v1 import router as public_router
 from app.api.v1.router import api_router
+from app.common.last_answers import KeepLastAnswers
 from app.core.config import AppEnv, Settings, get_settings
 from app.core.logging import configure_logging, get_logger
 from app.core.observability import init_sentry
@@ -164,7 +165,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # Middleware is applied bottom-up, so the context middleware added last runs
     # first and every other layer sees a trace id. The catch-all goes in first,
-    # under CORS, so an unexpected 500 still carries the CORS headers (P2).
+    # under CORS, so an unexpected 500 still carries the CORS headers (P2). Under that only
+    # the keeper of the last answers: it reads who asked from what the route found out.
+    app.add_middleware(KeepLastAnswers, settings=settings)
     app.add_middleware(UnhandledErrorMiddleware)
     if settings.cors_allow_origins:
         app.add_middleware(

@@ -207,8 +207,14 @@ async def earnings_summary(
         or 0
     )
     now = utc_now()
-    # Part of ``due``: the return time is over, and no weekly list has it yet.
-    ready = [row for row in rows if row.state == CommissionState.RELEASABLE]
+    # Part of ``due``: the return time is over, and no weekly list has it yet. One that waits
+    # for a shop's wallet comes into the balance instead, never onto a list.
+    ready = [
+        row
+        for row in rows
+        if row.state == CommissionState.RELEASABLE and row.settlement_mode != "ESCROW"
+    ]
+    straight = [row for row in rows if row.state == CommissionState.SETTLED]
     months: dict[str, int] = {}
     for offset in range(5, -1, -1):
         local = (now + timedelta(hours=6)).replace(day=1)
@@ -244,6 +250,11 @@ async def earnings_summary(
             "count": len(ready),
             "amount_paisa": sum(row.net_to_creator_paisa for row in ready),
         },
+        # Part of ``paid``: what shops sent straight; the rest was withdrawn.
+        "paid_by_shops": {
+            "count": len(straight),
+            "amount_paisa": sum(row.net_to_creator_paisa for row in straight),
+        },
         "hires_paid": await _hires_paid(db, principal.require_tenant()),
         **await _money_side(db, settings, principal.require_tenant()),
     }
@@ -269,16 +280,14 @@ async def _hires_paid(db: DbSession, creator: uuid.UUID) -> dict[str, int]:
 
 
 async def _money_side(db: DbSession, settings: SettingsDep, creator: uuid.UUID) -> dict[str, Any]:
-    """WP-M4: the mode the creator is paid in and, in ESCROW, the balance."""
-    from app.common.feature_flags import FeatureFlagService, FlagKey
+    """How the creator is paid and, once money of theirs went through a wallet, the balance."""
     from app.market_ledger.escrow import EscrowService
 
-    if not await FeatureFlagService(db).is_enabled(FlagKey.MARKET_ESCROW_ENABLED):
-        return {"settlement_mode": "DIRECT", "next_statement_at": next_period_end(utc_now())}
-    return {
-        "settlement_mode": "ESCROW",
-        "balance": await EscrowService(db, settings).creator_view(creator),
-    }
+    escrow = EscrowService(db, settings)
+    side = await escrow.creator_side(creator) | {"next_statement_at": next_period_end(utc_now())}
+    if side["settlement_mode"] == "ESCROW":
+        side["balance"] = await escrow.creator_view(creator)
+    return side
 
 
 Period = Annotated[dashboard.Range, Query(alias="range")]

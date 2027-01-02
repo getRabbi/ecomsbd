@@ -49,8 +49,9 @@ test('two names of one person: capitals, spaces and dots do not count; a differe
 
 test('what is said about safety is true in both ways of paying', () => {
   const page = src('components/studio/PayoutMethod.tsx');
-  // While shops pay straight the number is on their statement, and nothing waits 24 hours.
-  assert.match(page, /escrow \? \[LOCK, t\('pm\.safe\.only'\), t\('pm\.safe\.onlyBody'\)\] : \[LOCK, t\('pm\.safe\.shops'\)/);
+  // A shop that pays straight sees the number on its statement, whether others use a wallet or not.
+  assert.match(page, /\n    \[LOCK, t\('pm\.safe\.shops'\), t\('pm\.safe\.shopsBody'\)\],/);
+  assert.doesNotMatch(page, /pm\.safe\.only/);
   assert.match(page, /escrow \? \[CLOCK, t\('pm\.safe\.wait'\).*: \[CLOCK, t\('pm\.safe\.tell'\)/);
   assert.match(page, /moved \? \(escrow \? 'pm\.savedWait' : 'pm\.savedDue'\) : 'pm\.saved'/);
 });

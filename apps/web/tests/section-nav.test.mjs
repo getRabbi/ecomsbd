@@ -81,16 +81,13 @@ test('Q-7: the money steps open on real money, never on a fixed step', () => {
   assert.equal(stepParam('x'), null);
   // Marketplace V2: the big sum is that step; each step opens its own orders.
   const block = src('components/market-v2/StudioHome.tsx');
-  assert.match(block, /steps\.find\(\(step\) => step\.key === now\)/);
+  assert.match(block, /steps\.find\(\(step\) => step\.key === now && hasMoney\(step\)\)/);
   assert.match(block, /\/studio\/earnings\?step=\$\{step\.key\}/);
 });
 
 test('Q-7: Seller Home asks for its first screen at once and for the light Workstation figures', () => {
   const home = src('components/seller/home/SellerHome.tsx');
   assert.match(home, /asks \? '\/market\/seller-home' : null/);
-  // The last answer is on screen only until the new one is, and never in place of an error.
-  assert.match(home, /asks && !home\.data \? '\/market\/seller-home\/last' : null/);
-  assert.match(home, /home\.data \?\? \(home\.error \? null : last\.data\)/);
   assert.match(home, /'\/analytics\/today'/);
   assert.match(home, /me\?\.workstation_used === true && can\('money\.view'\) \? \(\s*<WhenNear/);
 });

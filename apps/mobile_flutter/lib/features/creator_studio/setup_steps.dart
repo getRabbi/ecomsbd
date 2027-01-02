@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/providers.dart';
 import '../../core/env.dart';
+import '../../data/last_answers.dart';
 import '../../data/market/market.dart' show creatorProfileProvider;
 import '../../data/market/setup_line.dart';
 import '../../data/network/network_access.dart';
@@ -146,7 +147,13 @@ class _SetupLineCardState extends ConsumerState<SetupLineCard> {
 
   @override
   Widget build(BuildContext context) {
-    final access = ref.watch(networkAccessProvider).valueOrNull;
+    final access = ref
+        .orLast(
+          ref.watch(networkAccessProvider),
+          '/network/access',
+          (json) => json,
+        )
+        .valueOrNull;
     final setup = Setup.of(access);
     final kept = _kept;
     if (access == null || setup == null || kept == null || _gone) {

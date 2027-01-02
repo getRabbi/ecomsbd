@@ -5,8 +5,8 @@ import './studio.css';
 import Link from 'next/link';
 
 import type { EarningsSummary } from '@/lib/market-deals';
-import type { CreatorBalance, MoneySummary, StatementView } from '@/lib/market-money';
-import { pipeline, splitDue } from '@/lib/studio-home';
+import { balanceOf, type CreatorBalance, type MoneySummary, type StatementView } from '@/lib/market-money';
+import { owedByShops, pipeline, splitDue } from '@/lib/studio-home';
 import { cardView, methodText } from '@/lib/withdraw';
 
 import { useSums } from './parts';
@@ -35,9 +35,9 @@ export function useCardLine() {
 }
 
 /**
- * The money card. While ecomsbd holds the money: what can be taken out and the one thing to
- * do about it, in eight states. While shops pay straight: what they owe, and no button that
- * promises a withdrawal.
+ * The money cards. The balance: what can be taken out and the one thing to do about it, in
+ * eight states. And what shops that pay straight owe, with no button that promises a
+ * withdrawal. A creator may have both; their own kind of money stands first.
  */
 export function MoneyCard({
   summary,
@@ -52,11 +52,21 @@ export function MoneyCard({
   onWithdraw: () => void;
   onFollow: () => void;
 }) {
-  if (summary.settlement_mode !== 'ESCROW' || !summary.balance) return <DueCard earnings={earnings} statements={statements} />;
-  return <BalanceState balance={summary.balance} method={summary.receive_method?.set ? (summary.receive_method.masked ?? '') : null} onWithdraw={onWithdraw} onFollow={onFollow} />;
+  const balance = balanceOf(summary);
+  const own = balance !== null && summary.settlement_mode === 'ESCROW';
+  const due = !own || owedByShops(earnings).count > 0 ? <DueCard earnings={earnings} statements={statements} /> : null;
+  if (!balance) return due;
+  return (
+    <div className="sf-moneys">
+      {own ? null : due}
+      <BalanceState balance={balance} first={!own} method={summary.receive_method?.set ? (summary.receive_method.masked ?? '') : null} onWithdraw={onWithdraw} onFollow={onFollow} />
+      {own ? due : null}
+    </div>
+  );
 }
 
-function BalanceState({ balance, method, onWithdraw, onFollow }: { balance: CreatorBalance; method: string | null; onWithdraw: () => void; onFollow: () => void }) {
+/** `first`: nothing of theirs came through a wallet yet, so the card says what would. */
+function BalanceState({ balance, first, method, onWithdraw, onFollow }: { balance: CreatorBalance; first: boolean; method: string | null; onWithdraw: () => void; onFollow: () => void }) {
   const { t, locale, money } = useSums();
   const lineOf = useCardLine();
   const view = cardView(balance, method !== null);
@@ -68,7 +78,7 @@ function BalanceState({ balance, method, onWithdraw, onFollow }: { balance: Crea
     <section className="sf-money" data-testid="money-card" data-state={view.state}>
       <span className="sf-money__label">{t('wd.available')}</span>
       <b className="sf-money__sum">{money(balance.available_paisa)}</b>
-      <p className="sf-money__line">{lineOf(balance, view.line)}</p>
+      <p className="sf-money__line">{first ? t('wd.from') : lineOf(balance, view.line)}</p>
       {failed ? <p className="sf-money__soft">{t('wd.why', { why: failed })}</p> : null}
       {view.strip ? (
         <div className="sf-strip" role="img" aria-label={t('wd.strip', { n: view.strip.done, of: view.strip.of })}>
@@ -80,6 +90,7 @@ function BalanceState({ balance, method, onWithdraw, onFollow }: { balance: Crea
       <p className="sf-money__soft">
         {days > 0 ? t('wd.rule', { min: money(balance.min_payout_paisa), n: days }) : t('wd.ruleMin', { min: money(balance.min_payout_paisa) })}
       </p>
+      {balance.payout_pending_paisa > 0 && view.state !== 'IN_PROGRESS' ? <p className="sf-money__soft">{t('wd.pending', { amount: money(balance.payout_pending_paisa) })}</p> : null}
       {balance.owed_paisa > 0 ? <p className="sf-money__soft">{t('wd.owed', { amount: money(balance.owed_paisa) })}</p> : null}
       <div className="sf-money__act">
         {view.act === 'method' || view.act === 'verify' ? (
@@ -108,12 +119,13 @@ function BalanceState({ balance, method, onWithdraw, onFollow }: { balance: Crea
 /** Shops pay the creator themselves: what is due, from whom next, and no withdraw button. */
 function DueCard({ earnings, statements }: { earnings: EarningsSummary | null; statements: StatementView[] | undefined }) {
   const { t, money, day, dayMonth } = useSums();
-  const { ready, listed: due } = splitDue(earnings, pipeline(earnings, new Date()).find((step) => step.key === 'due'));
+  const all = pipeline(earnings, new Date()).find((step) => step.key === 'due');
+  const { ready, listed: due } = splitDue(earnings, all && { ...all, ...owedByShops(earnings) });
   const open = (statements ?? []).filter((row) => row.state === 'OPEN' || row.state === 'OVERDUE');
   const late = open.find((row) => row.state === 'OVERDUE');
   const next = late ?? [...open].sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
   return (
-    <section className="sf-money sf-money--due" data-testid="money-card" data-state="DIRECT">
+    <section className="sf-money sf-money--due" data-testid="due-card">
       <span className="sf-money__label">{t('se.due')}</span>
       <b className="sf-money__sum">{money(due.amount_paisa)}</b>
       <p className="sf-money__line">{due.count ? t('se.dueLine', { n: due.count }) : t('se.dueNone')}</p>

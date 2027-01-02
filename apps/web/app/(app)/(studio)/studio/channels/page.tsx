@@ -105,6 +105,11 @@ function Channels() {
     })();
   }, [ticket]);
 
+  /** "Connected" is over once an account is disconnected: the notice goes, also after a reload. */
+  function clearResult() {
+    if (result) window.history.replaceState(null, '', window.location.pathname);
+  }
+
   async function run(work: () => Promise<unknown>) {
     setError(null);
     try {
@@ -150,7 +155,7 @@ function Channels() {
   for (const account of tiktok.data?.accounts ?? []) {
     if (!account.profile) continue;
     tiktokCards[account.profile.channel_row_id] = (
-      <TikTokAccountCard account={account} canConnect={tiktok.data?.available ?? false} onConnect={() => void connectTikTok()} onChanged={reloadAll} />
+      <TikTokAccountCard account={account} canConnect={tiktok.data?.available ?? false} onConnect={() => void connectTikTok()} onChanged={reloadAll} onLeft={clearResult} />
     );
   }
   const outcome = loginResult(result, params.get('on'));
@@ -168,7 +173,7 @@ function Channels() {
         {ticket ? <div className="notice" role="status">{t('sc.finishing')}</div> : null}
         {error ? (problem ? <p className="notice notice--warn" role="alert">{t(problem)}</p> : <ErrorState error={error} />) : null}
         {channels.error ? <ErrorState error={channels.error} onRetry={channels.reload} /> : null}
-        <ConnectAccounts accounts={accounts} manage instead={tiktokCards} onChanged={reloadAll}>
+        <ConnectAccounts accounts={accounts} manage instead={tiktokCards} onChanged={reloadAll} onLeft={clearResult}>
           {/* Without this read TikTok stands there like the others, but without its controls. */}
           {tiktok.error && !tiktok.data ? <ErrorState error={tiktok.error} onRetry={tiktok.reload} /> : null}
         </ConnectAccounts>

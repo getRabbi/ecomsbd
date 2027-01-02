@@ -470,6 +470,7 @@ async def on_commission_changed(session: AsyncSession, event: OutboxEvent) -> No
 _MONEY_EVENTS: dict[str, tuple[str | None, str | None]] = {
     "STATEMENT_ISSUED": ("STATEMENT_DUE", "STATEMENT_READY"),
     "STATEMENT_PAID_MARKED": (None, "STATEMENT_PAID_MARKED"),
+    "STATEMENT_UNANSWERED": (None, "STATEMENT_UNANSWERED"),
     "STATEMENT_SETTLED": ("STATEMENT_SETTLED", None),
     "STATEMENT_OVERDUE": ("STATEMENT_OVERDUE", "STATEMENT_LATE"),
     "FEE_INVOICE_ISSUED": ("FEE_INVOICE", None),
