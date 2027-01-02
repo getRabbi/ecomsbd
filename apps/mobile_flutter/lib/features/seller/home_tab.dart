@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/providers.dart';
+import '../../data/last_answers.dart';
 import '../../data/market/market_v2.dart';
 import '../../data/market/market_v2_api.dart' show sellerCountsProvider;
 import '../../data/market/setup_line.dart' show hideUntil;
@@ -30,7 +31,13 @@ class SellerHomeTab extends ConsumerWidget {
     final asks =
         shopAccess(profile).browse ||
         (profile?.can('settings.manage') ?? false);
-    final answer = asks ? ref.watch(sellerFirstProvider) : null;
+    final answer = asks
+        ? ref.orLast(
+            ref.watch(sellerFirstProvider),
+            '/market/seller-home',
+            SellerHomeAnswer.fromJson,
+          )
+        : null;
     final home = answer?.valueOrNull;
     return SellerTabBody(
       key: const ValueKey<String>('seller-home'),

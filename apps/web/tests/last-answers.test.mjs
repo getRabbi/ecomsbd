@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { beforeEach, mock, test } from 'node:test';
 
+import { homeReads } from '../lib/get-hub.ts';
 import * as last from '../lib/last-answers.ts';
 
 /** Q-10: a screen you come back to opens with what it showed last time. */
@@ -72,6 +73,51 @@ test('lists and figures only: never what a form starts from, a conversation or o
   ]) {
     assert.ok(!last.isScreen(path), path);
   }
+});
+
+test('what the API kept of a Home comes to exactly the questions asked, and only while the page opens', async () => {
+  const [home, feed] = [last.questionOf('/market/seller-home'), last.questionOf('/discovery/feed', { surface: 'for_you' })];
+  assert.equal(home, '/market/seller-home|{}');
+  mock.timers.enable({ apis: ['Date'] });
+  last.expectAnswers([home, feed], Promise.resolve({ [home]: { sales: 3 } }));
+  assert.deepEqual(await last.comingAnswer(home), { sales: 3 });
+  assert.equal(await last.comingAnswer(feed), null, 'the API had none');
+  assert.equal(last.comingAnswer('/orders|{}'), null, 'never asked');
+  mock.timers.tick(last.COMING_MS + 1);
+  assert.equal(last.comingAnswer(home), null);
+  mock.timers.reset();
+
+  last.expectAnswers([home], Promise.reject(new Error('down')));
+  assert.equal(await last.comingAnswer(home), null, 'a failed call costs nothing');
+  last.expectAnswers([home], Promise.resolve({ [home]: 1 }));
+  last.forgetAnswers();
+  assert.equal(last.comingAnswer(home), null, 'a write, a shop switch or another person');
+});
+
+test('every read a Home names is one its screen makes, and one the API keeps', () => {
+  const api = read('../../backend/app/common/last_answers.py');
+  const studio = ['app/(app)/(studio)/studio/page.tsx', 'components/market-v2/StudioHome.tsx', 'components/studio/HomeOffers.tsx', 'components/studio/ProfileOverview.tsx', 'components/network/Access.tsx']
+    .map(read).join('');
+  const screens = { '/home': read('components/seller/home/SellerHome.tsx'), '/studio': studio };
+  for (const [page, text] of Object.entries(screens)) {
+    const reads = homeReads(page);
+    assert.ok(reads.length > 0 && reads.length <= 12, page);
+    for (const [path] of reads) {
+      assert.ok(text.includes(`'${path}'`), `${page}: ${path}`);
+      assert.ok(api.includes(`"/v1${path}"`), `kept: ${path}`);
+      assert.ok(path === '/market/creator/profile' || last.isScreen(path), `shown: ${path}`);
+    }
+  }
+  assert.deepEqual(homeReads('/orders'), []);
+});
+
+test('an old Home is on screen only until the answer, never in place of an error, never under the logo', () => {
+  const hook = read('lib/useApi.ts');
+  assert.match(hook, /if \(keeps && answered\.current === null\) \{\n\s+void comingAnswer\(question\)/);
+  assert.match(hook, /settledTicket\.current !== ticket && !controller\.signal\.aborted/);
+  assert.match(hook, /old = true;\n\s+release\(\);/);
+  assert.match(hook, /if \(old\) setData\(null\);\n\s+setError\(caught\)/);
+  assert.match(read('lib/boot.ts'), /const mine = kind === null \|\| studio === \(kind === 'CREATOR'\)/);
 });
 
 test('wired in: the write path, uploads, another tab, the session; forms never ask for an old answer', () => {

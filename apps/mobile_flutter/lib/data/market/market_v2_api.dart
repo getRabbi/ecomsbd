@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
 import '../hire/explore.dart';
+import '../last_answers.dart' show homeFeedQuery;
 import 'market_v2.dart';
 
 /// Marketplace V2: every read and action of the five screens (`/v1`). A block whose route
@@ -203,15 +204,8 @@ class MarketV2Repository {
 
   Future<Json> creatorCounts() => _api.get('/market/creator/counts');
 
-  Future<Json> creatorFeed() => _api.get(
-    '/discovery/feed',
-    query: <String, dynamic>{
-      'surface': 'home',
-      'platform': defaultTargetPlatform == TargetPlatform.iOS
-          ? 'ios'
-          : 'android',
-    },
-  );
+  Future<Json> creatorFeed() =>
+      _api.get('/discovery/feed', query: homeFeedQuery());
 
   Future<void> setProfilePhoto(Uint8List photo) async {
     await _api.postForm(

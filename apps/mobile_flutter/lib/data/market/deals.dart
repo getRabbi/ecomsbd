@@ -728,10 +728,8 @@ class DealsRepository {
     await _api.post('/market/invites/$inviteId/decline');
   }
 
-  Future<List<Contract>> contracts() async => <Contract>[
-    for (final row in _items(await _api.get('/market/contracts')))
-      Contract.fromJson(row),
-  ];
+  Future<List<Contract>> contracts() async =>
+      contractsOf(await _api.get('/market/contracts'));
 
   Future<void> contractAction(
     String contractId,
@@ -861,6 +859,11 @@ final dealFeedProvider = FutureProvider.autoDispose
     .family<List<FeedDeal>, String?>((ref, category) {
       return ref.watch(dealsRepositoryProvider).feed(category: category);
     });
+
+/// The answer of `/market/contracts`.
+List<Contract> contractsOf(Map<String, dynamic> json) => <Contract>[
+  for (final row in _items(json)) Contract.fromJson(row),
+];
 
 final contractsProvider = FutureProvider.autoDispose<List<Contract>>((ref) {
   return ref.watch(dealsRepositoryProvider).contracts();

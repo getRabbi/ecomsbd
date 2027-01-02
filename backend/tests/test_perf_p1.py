@@ -197,10 +197,10 @@ async def test_a_new_login_is_read_once_and_written_once_for_the_whole_first_pag
         # The login itself changed nothing in the shop: what Home showed last stays kept.
         dropped: list[uuid.UUID] = []
 
-        async def forget(_settings: object, tenant: uuid.UUID) -> None:
+        async def changed(_settings: object, tenant: uuid.UUID) -> None:
             dropped.append(tenant)
 
-        monkeypatch.setattr(deps.last_home, "forget", forget)
+        monkeypatch.setattr(deps.last_answers, "changed", changed)
         role = {"role": "seller"}
         for _first_then_again in range(2):
             fresh = {"Authorization": f"Bearer {token(session_id=str(uuid.uuid4()))}"}

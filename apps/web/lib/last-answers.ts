@@ -15,6 +15,9 @@
  * - only {@link SCREENS}: lists and figures. A form must never fill itself in from an old
  *   answer, so settings, profiles and single records are always fetched first.
  *
+ * Until the first answer is here, a Home shows what the API itself kept of its last one
+ * ({@link expectAnswers}); everything above holds for that too.
+ *
  * Pure (no React, no config).
  */
 
@@ -52,6 +55,7 @@ const SCREENS: ReadonlySet<string> = new Set([
   '/market/listings',
   '/market/money/summary',
   '/market/reviews',
+  '/market/reviews/count',
   '/market/reviews/pending',
   '/market/sample-requests',
   '/market/saved',
@@ -141,6 +145,30 @@ export function recall<T>(question: string): T | null {
   return hit.data as T;
 }
 
+// The API keeps the last answers of both Homes for a short time (`POST /app/last`), for a visit
+// that starts with this tab's memory empty. They come as one promise for all their questions.
+
+/** Later than this the page is no longer opening, and the API's old answer helps nobody. */
+export const COMING_MS = 30_000;
+const coming = new Map<string, { answer: Promise<unknown>; at: number }>();
+
+export function questionOf(path: string, query?: object): string {
+  return `${path}|${JSON.stringify(query ?? {})}`;
+}
+
+/** `all` answers these questions as the API answered them last; a question it leaves out has none. */
+export function expectAnswers(questions: readonly string[], all: Promise<Record<string, unknown>>): void {
+  const at = Date.now();
+  const safe = all.catch((): Record<string, unknown> => ({}));
+  for (const question of questions) coming.set(question, { answer: safe.then((found) => found[question] ?? null), at });
+}
+
+/** What the API answered last, while this page opens; null: nothing was asked for. */
+export function comingAnswer(question: string): Promise<unknown> | null {
+  const hit = coming.get(question);
+  return hit && Date.now() - hit.at <= COMING_MS ? hit.answer : null;
+}
+
 /** This question now fails (no access, gone): do not open with its old answer. */
 export function forgetAnswer(question: string): void {
   kept.delete(question);
@@ -150,6 +178,7 @@ export function forgetAnswer(question: string): void {
 export function forgetAnswers(): void {
   era += 1;
   kept.clear();
+  coming.clear();
 }
 
 /** The person signed in; anyone else (or nobody) starts empty. */

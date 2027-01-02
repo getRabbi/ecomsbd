@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/last_answers.dart';
 import '../../data/market/market.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/seller_blocks.dart';
@@ -48,9 +49,18 @@ class StudioTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Until the profile is done, Home carries the onboarding; then it is its own page.
+    // Until the profile is done, Home carries the onboarding; then it is its own page. The
+    // onboarding itself starts from the real profile only, never from a kept one.
     if (destination == MarketDestination.home &&
-        ref.watch(creatorProfileProvider).asData?.value.nextStep ==
+        ref
+                .orLast(
+                  ref.watch(creatorProfileProvider),
+                  '/market/creator/profile',
+                  CreatorProfile.fromJson,
+                )
+                .asData
+                ?.value
+                .nextStep ==
             CreatorStep.done) {
       return StudioPhoneHome(onNavigate: onNavigate ?? (_) {});
     }
