@@ -28,6 +28,8 @@ from app.social.youtube import YouTubePublic, batches, parse_url
 
 VID = "dQw4w9WgXcQ"
 CHAN = "UC" + "a" * 22
+#: Not ``UU`` + the channel's id: the id comes from ``channels.list``, never from a guess.
+UPLOADS = "UUnamed-by-youtube-00001"
 
 
 @pytest.mark.parametrize(
@@ -141,12 +143,13 @@ class Recorder:
                                 "viewCount": "990000",
                                 "hiddenSubscriberCount": False,
                             },
+                            "contentDetails": {"relatedPlaylists": {"uploads": UPLOADS}},
                         }
                     ]
                 },
             )
         if path.endswith("/playlistItems"):
-            assert params["playlistId"] == "UU" + CHAN[2:]
+            assert params["playlistId"] == UPLOADS
             return httpx.Response(
                 200,
                 json={
@@ -194,6 +197,81 @@ async def test_resolve_channel_profile_and_recent_items() -> None:
     assert (stats.followers, stats.video_count, stats.handle) == (12000, 80, "@rimastyles")
     recent = await yt.recent_items(None, CHAN, 2)
     assert [r.content_id for r in recent] == ["abcdefghij0", "abcdefghij1"]
+
+
+def _channel_answers(
+    videos: str, playlist: httpx.Response, uploads: str | None = UPLOADS
+) -> tuple[YouTubePublic, list[str]]:
+    """The adapter on a channel with ``videos`` public videos; the paths it asked for."""
+    asked: list[str] = []
+    item = {
+        "id": CHAN,
+        "statistics": {"subscriberCount": "1", "videoCount": videos},
+        "contentDetails": {"relatedPlaylists": {"uploads": uploads} if uploads else {}},
+    }
+
+    def route(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path.rsplit("/", 1)[-1])
+        if asked[-1] == "channels":
+            assert "contentDetails" in request.url.params["part"].split(",")
+            return httpx.Response(200, json={"items": [item]})
+        return playlist
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(route))
+    return YouTubePublic(_settings(), http=http), asked
+
+
+def _refused(status: int, reason: str) -> httpx.Response:
+    return httpx.Response(status, json={"error": {"code": status, "errors": [{"reason": reason}]}})
+
+
+async def test_the_uploads_playlist_is_the_one_the_channel_names() -> None:
+    rec = Recorder()
+    yt = _adapter(rec)
+    await yt.channel_profile(None, CHAN)
+    assert len(await yt.recent_items(None, CHAN, 5)) == 3
+    paths = [r.url.path.rsplit("/", 1)[-1] for r in rec.requests]
+    assert paths == ["channels", "playlistItems"]  # the channel is not read twice
+    # Asked for alone, or again: the channel is read first, so nothing old is used.
+    assert len(await yt.recent_items(None, CHAN, 5)) == 3
+    assert [r.url.path.rsplit("/", 1)[-1] for r in rec.requests[2:]] == paths
+
+
+async def test_a_channel_without_videos_has_no_items_and_no_error() -> None:
+    # Live, 2027-01-01: the uploads playlist of an empty channel answers 404.
+    yt, asked = _channel_answers("0", _refused(404, "playlistNotFound"))
+    stats = await yt.channel_profile(None, CHAN)
+    assert (stats.followers, stats.video_count) == (1, 0)
+    assert await yt.recent_items(None, CHAN, 12) == []
+    assert asked == ["channels"]
+
+
+@pytest.mark.parametrize(
+    ("status", "reason", "error"),
+    [
+        (404, "playlistNotFound", PlatformUnavailableError),
+        (403, "playlistItemsNotAccessible", PlatformUnavailableError),
+        (400, "keyInvalid", PlatformUnavailableError),
+        (403, "quotaExceeded", QuotaExhaustedError),
+    ],
+)
+async def test_a_refused_playlist_is_an_error_and_is_logged(
+    status: int, reason: str, error: type[Exception], caplog: pytest.LogCaptureFixture
+) -> None:
+    yt, _ = _channel_answers("5", _refused(status, reason))
+    with pytest.raises(error):
+        await yt.recent_items(None, CHAN, 12)
+    [line] = [r for r in caplog.records if r.getMessage() == "youtube: call refused"]
+    said = (line.__dict__["resource"], line.__dict__["status"], line.__dict__["reason"])
+    assert said == ("playlistItems", status, reason)
+    assert "test-key-123" not in str(line.__dict__)
+
+
+async def test_videos_without_an_uploads_playlist_is_not_read_as_none() -> None:
+    yt, asked = _channel_answers("5", _refused(404, "playlistNotFound"), uploads=None)
+    with pytest.raises(PlatformUnavailableError) as exc:
+        await yt.recent_items(None, CHAN, 12)
+    assert exc.value.reason == "BAD_ANSWER" and asked == ["channels"]
 
 
 async def test_missing_video_and_errors_never_leak_the_key() -> None:

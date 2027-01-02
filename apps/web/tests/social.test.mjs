@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
+import { policySections } from '../app/privacy-policy/content.ts';
 import { fill } from '../lib/network.ts';
 import * as social from '../lib/social.ts';
 import * as tiktok from '../lib/tiktok.ts';
@@ -105,6 +106,115 @@ test('an ended login keeps its last numbers and asks to connect again', () => {
   assert.equal(buttons(html, socialEn['sc.refresh']), 0);
   const partial = card(platforms({ instagram: { accounts: [account({ missing_scopes: ['instagram_business_manage_insights'] })] } }), { manage: true });
   assert.ok(partial.includes(socialEn['sc.missing']) && buttons(partial, socialEn['sc.expired']) === 1);
+});
+
+/** A page one can press buttons on: state is kept between renders, effects do not run. */
+function press(file, stubs) {
+  const memory = new Map();
+  let at = '';
+  let slot = 0;
+  const react = {
+    ...real('react'), useEffect: () => undefined, useRef: (current) => ({ current }),
+    useState: (first) => {
+      const key = `${at}#${slot++}`;
+      if (!memory.has(key)) memory.set(key, typeof first === 'function' ? first() : first);
+      return [memory.get(key), (next) => memory.set(key, typeof next === 'function' ? next(memory.get(key)) : next)];
+    },
+  };
+  const all = { react, ...stubs };
+  for (const [name, path] of Object.entries({ '@/components/social/ConnectAccounts': 'components/social/ConnectAccounts.tsx', '@/components/tiktok/TikTokCard': 'components/tiktok/TikTokCard.tsx' })) all[name] = load(path, all);
+  const Page = load(file, all).default;
+  const text = (node) => (Array.isArray(node) ? node.map(text).join('') : node?.props ? text(node.props.children) : typeof node === 'string' ? node : '');
+  function walk(node, path, found) {
+    if (Array.isArray(node)) node.forEach((child, n) => walk(child, `${path}.${child?.key ?? n}`, found));
+    else if (typeof node === 'string') found.words.push(node);
+    else if (typeof node?.type === 'function') {
+      [at, slot] = [path, 0];
+      walk(node.type(node.props), `${path}/`, found);
+    } else if (node?.props) {
+      if (node.type === 'button') found.buttons.push(node);
+      walk(node.props.children, `${path}>`, found);
+    }
+    return found;
+  }
+  const show = () => walk(createElement(Page), '', { words: [], buttons: [] });
+  return {
+    words: () => show().words,
+    click: async (label) => {
+      show().buttons.find((button) => text(button) === label).props.onClick();
+      await new Promise((done) => setTimeout(done));
+    },
+  };
+}
+
+function channels({ search, data, tiktokData = null, api }) {
+  const place = { search, pathname: '/studio/channels' };
+  globalThis.window = { location: place, history: { replaceState: (_state, _title, url) => { place.search = url.split('?')[1] ?? ''; } } };
+  const reads = [];
+  const answers = { '/social/accounts': data, '/social/tiktok': tiktokData };
+  const plain = ({ children }) => children ?? null;
+  const say = { ...tiktok.tiktokEn, ...socialEn };
+  const page = press('app/(app)/(studio)/studio/channels/page.tsx', {
+    '@/components/ui': { Card: plain, Chip: () => null, Drawer: plain, EmptyState: () => null, LoadingBlock: () => null, ErrorState: () => 'an error' },
+    '@/components/shell': { PageHeader: () => null }, '@/components/tiktok/PerformancePanel': {}, './VideoPicker': {},
+    '@/components/market-v2/icons': { PlatformMark: () => null }, 'next/link': { __esModule: true, default: plain },
+    'next/navigation': { useSearchParams: () => new URLSearchParams(place.search) },
+    '@/lib/api': { api }, '@/lib/channel': { platformName: (code) => code }, '@/lib/social': social, '@/lib/tiktok': tiktok,
+    '@/lib/session': { useSession: () => ({ locale: 'en', t: (key, params = {}) => fill(say[key] ?? key, params) }) },
+    '@/lib/useApi': { useApi: (path) => ({ data: answers[path] ?? null, error: null, loading: false, refreshing: false, reload: () => reads.push(path) }) },
+  });
+  return { page, place, reads };
+}
+
+test('"Connected" goes away when the account is disconnected', async () => {
+  const gone = [];
+  const api = { delete: async (path) => gone.push(path), post: async () => ({}) };
+  const data = platforms({ youtube: { accounts: [account()] } });
+  const { page, place, reads } = channels({ search: 'social=connected&on=youtube', data, api });
+  await page.click(socialEn['sc.refresh']);
+  assert.ok(page.words().includes(socialEn['sc.result.connected']), 'a refresh leaves it');
+  await page.click(socialEn['sc.disconnect']);
+  assert.ok(page.words().includes(socialEn['sc.result.connected']), 'asking first changes nothing');
+  await page.click(socialEn['sc.yes']);
+  assert.deepEqual(gone, ['/social/accounts/a1']);
+  assert.ok(!page.words().includes(socialEn['sc.result.connected']));
+  assert.equal(place.search, '', 'nor does it come back with a reload');
+  assert.ok(reads.includes('/social/accounts'));
+});
+
+test('a disconnect that failed keeps the notice, and a failed refresh shows what was read', async () => {
+  const api = { delete: async () => { throw new Error('down'); }, post: async () => { throw new Error('down'); } };
+  const data = platforms({ youtube: { accounts: [account()] } });
+  const { page, reads } = channels({ search: 'social=connected&on=youtube', data, api });
+  await page.click(socialEn['sc.refresh']);
+  assert.ok(page.words().includes('an error') && !page.words().includes(socialEn['sc.refreshed']));
+  assert.ok(reads.includes('/social/accounts'), 'the numbers are read again');
+  await page.click(socialEn['sc.disconnect']);
+  await page.click(socialEn['sc.yes']);
+  assert.ok(page.words().includes(socialEn['sc.result.connected']));
+});
+
+test('the same for TikTok, which has its own card', async () => {
+  const mine = { id: 't1', status: 'LIVE', sandbox: false, missing_scopes: [], last_synced_at: null, profile: { display_name: 'Rima' } };
+  const { page } = channels({
+    search: 'social=connected&on=tiktok', data: platforms(), tiktokData: { available: true, sandbox: false, scopes: [], accounts: [mine] },
+    api: { delete: async () => undefined },
+  });
+  assert.ok(page.words().includes(socialEn['sc.result.tiktok']));
+  await page.click(tiktok.tiktokEn['tt.disconnect']);
+  await page.click(tiktok.tiktokEn['tt.yes']);
+  assert.ok(!page.words().includes(socialEn['sc.result.tiktok']));
+});
+
+test('the privacy policy says what is done with data from Google, in both languages', () => {
+  const section = policySections.find((s) => s.id === 'integrations');
+  const parts = ['en', 'bn'].map((locale) => section[locale].paragraphs);
+  assert.equal(parts[0].length, parts[1].length);
+  for (const paragraphs of parts) {
+    const all = paragraphs.join(' ');
+    for (const said of ['youtube.readonly', 'YouTube API Services', 'Limited Use', 'https://developers.google.com/terms/api-services-user-data-policy', 'https://policies.google.com/privacy', 'https://myaccount.google.com/permissions']) assert.ok(all.includes(said), said);
+  }
+  assert.match(parts[0].join(' '), /use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy \(\S+\), including the Limited Use requirements/);
 });
 
 test('names, numbers and results', () => {
