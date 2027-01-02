@@ -7,6 +7,7 @@ to TikTok, so nothing here proves that the real service answers the same way.
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
@@ -1366,8 +1367,12 @@ async def test_a_sandbox_post_keeps_its_numbers_from_the_shop_and_moves_no_money
     for route in (path, f"{path}/performance", f"{path}/snapshots"):
         answer = await client.get(route, headers=auth_header(shop))
         assert answer.status_code == 200, answer.text
+        # Without ids and parts of a second: any four digits may stand in those.
+        shown = re.sub(
+            r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\.\d+(?=Z|\+)", "", answer.text
+        )
         for private in ("5000", "Test bio", "open-", V2, "5600", "Video 001"):
-            assert private not in answer.text, (route, private)
+            assert private not in shown, (route, private)
     async with system_session("test: the shop's campaign results") as db:
         from app.hires.dashboard import campaign_dashboard
         from app.hires.models import Hire
