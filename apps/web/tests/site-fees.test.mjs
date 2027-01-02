@@ -90,6 +90,14 @@ test('what the design does not show is still there: the bonus, the packs and a c
   const next = { effective_from: '2099-02-01T00:00:00+06:00', seller_fee_bps: 1800, plans: [plan('free', 1800, 0), plan('starter', 900, 49_900), plan('pro', 600, 149_900)], metered: true };
   const text = textOf(draw('en', config(NOW, { next }))).join(' ');
   for (const words of ['Every ৳1,000 you spend', '50 SMS and 10 calls the next month', '200 SMS', '৳99', 'New prices from 1 February 2099', '18% on Free, 9% on Growth and 6% on Pro', 'at least 7 days before']) assert.ok(text.includes(words), words);
+  assert.ok(!text.includes('is taken, VAT included'), 'the withdrawal fee does not change here');
+  // Only the withdrawal fee changes: the notice says that, and not the fees that stay.
+  const same = NOW.map((row) => ({ ...row }));
+  const only = { effective_from: '2099-02-01T00:00:00+06:00', seller_fee_bps: 1500, payout_fee_bps: 250, plans: same, metered: true };
+  const en = textOf(draw('en', config(NOW, { next: only }))).join(' ');
+  for (const words of ['New prices from 1 February 2099', '2.5% is taken, VAT included']) assert.ok(en.includes(words), words);
+  assert.ok(!en.includes('The fee is then'), 'no seller fee that stays');
+  assert.ok(textOf(draw('bn', config(NOW, { next: only }))).join(' ').includes('২.৫% কাটা হবে, ভ্যাট সহ'));
   assert.ok(!textOf(draw('en', config(NOW))).join(' ').includes('New prices from'));
 });
 

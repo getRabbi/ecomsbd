@@ -53,7 +53,7 @@ const en = {
       pack: 'Pack',
       price: 'Price',
     },
-    next: { title: 'New prices from {date}', line: 'The fee is then {free} on Free, {growth} on Growth and {pro} on Pro. Deals you already made keep their fee.', bare: 'The fee is then {free}. Deals you already made keep their fee.' },
+    next: { title: 'New prices from {date}', line: 'The fee is then {free} on Free, {growth} on Growth and {pro} on Pro. Deals you already made keep their fee.', bare: 'The fee is then {free}. Deals you already made keep their fee.', payout: 'When a creator withdraws from the ecomsbd balance, {payout} is taken, VAT included. Nothing is taken when a shop pays directly.' },
   },
   faq: {
     title: 'Questions about fees',
@@ -126,7 +126,7 @@ const bn: FeeWords = {
       pack: 'প্যাক',
       price: 'দাম',
     },
-    next: { title: '{date} থেকে নতুন দাম', line: 'তখন ফি হবে ফ্রি প্ল্যানে {free}, গ্রোথে {growth}, প্রোতে {pro}। আগে করা ডিলে আগের ফিই থাকে।', bare: 'তখন ফি হবে {free}। আগে করা ডিলে আগের ফিই থাকে।' },
+    next: { title: '{date} থেকে নতুন দাম', line: 'তখন ফি হবে ফ্রি প্ল্যানে {free}, গ্রোথে {growth}, প্রোতে {pro}। আগে করা ডিলে আগের ফিই থাকে।', bare: 'তখন ফি হবে {free}। আগে করা ডিলে আগের ফিই থাকে।', payout: 'ক্রিয়েটর ecomsbd ব্যালেন্স থেকে টাকা তুললে {payout} কাটা হবে, ভ্যাট সহ। দোকান সরাসরি টাকা দিলে কিছু কাটা হবে না।' },
   },
   faq: {
     title: 'ফি নিয়ে প্রশ্ন',

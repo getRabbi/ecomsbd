@@ -28,6 +28,13 @@ export interface PriceBook extends PriceFacts {
   next: SitePricing['next'];
 }
 
+/** Which fee the waiting version changes: the page names only those. */
+export function comingFees(now: SitePrices | null, next: SitePrices | null): { seller: boolean; payout: boolean } {
+  if (!now || !next) return { seller: false, payout: false };
+  const fees = (prices: SitePrices) => ['free', 'starter', 'pro'].map((code) => prices.plans.find((plan) => plan.code === code)?.seller_fee_bps ?? (code === 'free' ? prices.seller_fee_bps : null)).join();
+  return { seller: fees(now) !== fees(next), payout: now.payout_fee_bps !== next.payout_fee_bps };
+}
+
 export function priceFacts(config: Pick<SiteConfig, 'pricing' | 'offers' | 'timeline'>): PriceFacts {
   return { pricing: config.pricing, offers: config.offers, timeline: config.timeline };
 }
