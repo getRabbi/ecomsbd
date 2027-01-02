@@ -239,8 +239,7 @@ const studioFinalEn = <String, String>{
   'wd.trx': 'TrxID {ref}',
   'wd.withdrawn': 'Withdrawn',
   'pm.title': 'Payout method',
-  'pm.sub':
-      'Withdrawals go here, and money from shops that pay you straight',
+  'pm.sub': 'Withdrawals go here, and money from shops that pay you straight',
   'pm.subDue': 'Where shops send your money',
   'pm.now': 'Now: {method}',
   'pm.none': 'Nothing saved yet',
