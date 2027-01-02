@@ -25,7 +25,7 @@ import random
 import time
 import uuid
 from collections.abc import AsyncIterator
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -35,12 +35,13 @@ from pydantic import SecretStr
 
 import app.market.jobs  # noqa: F401  (handlers, consumers and the overdue check)
 from app.commissions.models import (
+    CommissionState,
     MarketCommission,
     MarketCommissionAdjustment,
     MarketCommissionTransition,
 )
 from app.commissions.service import CommissionService
-from app.common.feature_flags import FlagKey
+from app.common.feature_flags import FeatureFlag, FlagKey
 from app.common.outbox import OutboxEvent, OutboxTopic
 from app.consignments.models import Consignment, ConsignmentStatus
 from app.core.clock import business_date, utc_now
@@ -75,6 +76,7 @@ from app.market_ledger.models import (
     MarketJournalEntry,
     MarketRailOperation,
     MarketReconRun,
+    MarketStatement,
 )
 from app.market_ledger.service import LedgerService
 from app.market_ledger.statements import StatementService, paid_ref, seller_overdue
@@ -544,7 +546,7 @@ async def test_direct_statement_mark_paid_received_and_a_clawback(
         assert await LedgerService(sdb).balance(creator, A.CREATOR_DUE) == 10_000
 
 
-@pytest.mark.usefixtures("market_flags")
+@pytest.mark.usefixtures("market_flags", "disputes_on")
 async def test_paying_a_creator_number_proof_and_a_corrected_trx_id(
     client: AsyncClient, db, settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -640,7 +642,7 @@ async def test_paying_a_creator_number_proof_and_a_corrected_trx_id(
     assert closed.status_code == 409
 
 
-@pytest.mark.usefixtures("market_flags")
+@pytest.mark.usefixtures("market_flags", "disputes_on")
 async def test_overdue_blocks_new_contracts_and_paid_marked_auto_confirms(
     client: AsyncClient, db, settings
 ) -> None:
@@ -1515,3 +1517,223 @@ async def test_an_upheld_attribution_dispute_revokes_and_voids(
         attribution = await sdb.get(MarketOrderAttribution, earned.attribution_id)
         assert attribution is not None and attribution.status == "REVOKED"
         assert attribution.revoked_by == "DISPUTE"
+
+
+async def _marked(
+    client: AsyncClient, db: Any, settings: Any, deal: dict[str, Any], phone: str, days: int = 1
+) -> uuid.UUID:
+    """A week's payment the shop says it sent."""
+    await _released(client, db, settings, deal, phone)
+    statement_id = await _issue(settings, deal, days=days)
+    assert statement_id is not None
+    marked = await client.post(
+        f"/v1/market/statements/{statement_id}/mark-paid",
+        json={"trx_ref": "TX1"},
+        headers=auth_header(deal["shop"]),
+    )
+    assert marked.status_code == 200, marked.text
+    return statement_id
+
+
+async def _quiet_for(settings: Any, days: int) -> int:
+    """The daily job, ``days`` from now."""
+    async with system_session("test: nobody answered") as sdb:
+        return await StatementService(sdb, settings).auto_confirm(
+            now=utc_now() + timedelta(days=days)
+        )
+
+
+async def _flag_since(moment: datetime) -> None:
+    async with system_session("test: when the flag changed") as sdb:
+        await sdb.execute(
+            sa.update(FeatureFlag)
+            .where(FeatureFlag.key == str(FlagKey.MARKET_DISPUTES_ENABLED))
+            .values(updated_at=moment)
+        )
+
+
+@pytest.mark.usefixtures("market_flags", "admin_client")
+async def test_not_paid_can_be_said_with_disputes_off_and_nothing_settles_by_itself(
+    client: AsyncClient, db, settings
+) -> None:
+    deal = await _deal(client)
+    studio = auth_header(deal["creator"])
+    statement_id = await _marked(client, db, settings, deal, "01700000201")
+    path = f"/v1/market/statements/{statement_id}"
+    # Nobody is told that silence counts as paid, and it does not.
+    assert (await _statement(client, deal["shop"], statement_id))["check_until"] is None
+    assert await _quiet_for(settings, 30) == 0
+    assert (await _statement(client, deal["creator"], statement_id))["state"] == "PAID_MARKED"
+
+    said = await client.post(
+        f"{path}/not-received", json={"summary": "Nothing arrived"}, headers=studio
+    )
+    assert said.status_code == 201, said.text
+    again = await client.post(
+        f"{path}/not-received", json={"summary": "Nothing arrived"}, headers=studio
+    )
+    assert again.status_code == 409, again.text
+    await _quiet_for(settings, 30)
+    assert (await _statement(client, deal["creator"], statement_id))["state"] == "DISPUTED"
+
+    # The seller answers and support decides, as with the flag on.
+    upheld = await client.post(
+        f"/v1/admin/market/disputes/{said.json()['id']}/resolve",
+        json={"outcome": "UPHELD", "note": "The TrxID is not real"},
+        headers=admin_header(),
+    )
+    assert upheld.status_code == 200, upheld.text
+    owed = await _statement(client, deal["creator"], statement_id)
+    assert owed["state"] in ("OPEN", "OVERDUE") and owed["marked_at"] is None
+    # Nothing is marked as sent now: this one needs the flag.
+    early = await client.post(f"{path}/not-received", json={"summary": "Still no"}, headers=studio)
+    assert early.status_code == 403 and early.json()["code"] == "FEATURE_DISABLED"
+
+
+@pytest.mark.usefixtures("market_flags")
+async def test_received_still_settles_once_with_disputes_off(
+    client: AsyncClient, db, settings
+) -> None:
+    deal = await _deal(client)
+    studio = auth_header(deal["creator"])
+    statement_id = await _marked(client, db, settings, deal, "01700000202")
+    path = f"/v1/market/statements/{statement_id}"
+    for _ in range(2):
+        got = await client.post(f"{path}/received", headers=studio)
+        assert got.status_code == 200, got.text
+        assert (got.json()["state"], got.json()["settled_reason"]) == ("SETTLED", "RECEIVED")
+    late = await client.post(f"{path}/not-received", json={"summary": "Too late"}, headers=studio)
+    assert late.status_code == 409, late.text
+    async with system_session("test: one settlement") as sdb:
+        entries = (
+            await sdb.scalars(
+                sa.select(MarketCommission.state).where(
+                    MarketCommission.statement_id == statement_id
+                )
+            )
+        ).all()
+    assert entries and set(entries) == {CommissionState.SETTLED}
+
+
+@pytest.mark.usefixtures("market_flags", "disputes_on")
+async def test_silence_counts_only_after_seven_days_with_the_button(
+    client: AsyncClient, db, settings
+) -> None:
+    deal = await _deal(client)
+    statement_id = await _marked(client, db, settings, deal, "01700000203")
+    # Switched on three days after the shop marked it: the seven days start there.
+    await _flag_since(utc_now() + timedelta(days=3))
+    shown = (await _statement(client, deal["shop"], statement_id))["check_until"]
+    assert datetime.fromisoformat(shown) > utc_now() + timedelta(days=9)
+    assert await _quiet_for(settings, 8) == 0
+    assert await _quiet_for(settings, 11) >= 1
+    settled = await _statement(client, deal["creator"], statement_id)
+    assert (settled["state"], settled["settled_reason"]) == ("SETTLED", "AUTO_CONFIRMED")
+    assert await _quiet_for(settings, 11) == 0
+
+
+@pytest.mark.usefixtures("market_flags", "disputes_on", "admin_client")
+async def test_a_second_report_and_another_kind_of_dispute_hold_the_payment(
+    client: AsyncClient, db, settings
+) -> None:
+    from app.disputes.models import DisputeState, MarketDispute
+
+    deal = await _deal(client)
+    studio = auth_header(deal["creator"])
+    # The month's three are used: "I was not paid" is heard all the same.
+    for kind in ("FRAUD", "CONTENT_BREACH"):
+        made = await client.post(
+            "/v1/market/disputes",
+            json={"kind": kind, "summary": "About the deal", "contract_id": deal["contract"]["id"]},
+            headers=studio,
+        )
+        assert made.status_code == 201, made.text
+    statement_id = await _marked(client, db, settings, deal, "01700000204")
+    path = f"/v1/market/statements/{statement_id}"
+    first = await client.post(f"{path}/not-received", json={"summary": "No money"}, headers=studio)
+    assert first.status_code == 201, first.text
+    back = await client.post(
+        f"/v1/market/disputes/{first.json()['id']}/events",
+        json={"action": "WITHDRAW"},
+        headers=studio,
+    )
+    assert back.status_code == 200, back.text
+    assert (await _statement(client, deal["creator"], statement_id))["state"] == "PAID_MARKED"
+    second = await client.post(f"{path}/not-received", json={"summary": "No money"}, headers=studio)
+    assert second.status_code == 201, second.text
+
+    # Support opened a fraud case about the same payment; rejecting it says nothing about the
+    # money, and the creator's own report still stands.
+    async with system_session("test: a case of support") as sdb:
+        mine = await sdb.get(MarketDispute, uuid.UUID(second.json()["id"]))
+        assert mine is not None
+        sdb.add(
+            MarketDispute(
+                seller_tenant_id=mine.seller_tenant_id,
+                creator_tenant_id=mine.creator_tenant_id,
+                opened_by_side=mine.opened_by_side,
+                kind="FRAUD",
+                summary="Opened by support",
+                statement_id=statement_id,
+                state=DisputeState.IN_MEDIATION,
+                respond_by=mine.respond_by,
+                support_opened=True,
+            )
+        )
+        await sdb.flush()
+        fraud = await sdb.scalar(
+            sa.select(MarketDispute.id).where(
+                MarketDispute.statement_id == statement_id, MarketDispute.kind == "FRAUD"
+            )
+        )
+    done = await client.post(
+        f"/v1/admin/market/disputes/{fraud}/resolve",
+        json={"outcome": "REJECTED", "note": "No fraud here"},
+        headers=admin_header(),
+    )
+    assert done.status_code == 200, done.text
+    assert (await _statement(client, deal["creator"], statement_id))["state"] == "DISPUTED"
+
+    # Withdrawn again: seven quiet days from there, not from the mark.
+    back = await client.post(
+        f"/v1/market/disputes/{second.json()['id']}/events",
+        json={"action": "WITHDRAW"},
+        headers=studio,
+    )
+    assert back.status_code == 200, back.text
+    async with system_session("test: withdrawn later") as sdb:
+        await sdb.execute(
+            sa.update(MarketDispute)
+            .where(MarketDispute.statement_id == statement_id)
+            .values(resolved_at=utc_now() + timedelta(days=5))
+        )
+    await _quiet_for(settings, 8)
+    assert (await _statement(client, deal["creator"], statement_id))["state"] == "PAID_MARKED"
+    await _quiet_for(settings, 13)
+    assert (await _statement(client, deal["creator"], statement_id))["state"] == "SETTLED"
+
+
+@pytest.mark.usefixtures("market_flags", "admin_client")
+async def test_support_sees_the_payments_nobody_answered(client: AsyncClient, db, settings) -> None:
+    deal = await _deal(client)
+    statement_id = await _marked(client, db, settings, deal, "01700000205")
+
+    async def seen() -> tuple[int, set[str]]:
+        home = (await client.get("/v1/admin/home", headers=admin_header())).json()
+        (queue,) = [q for q in home["waiting"] if q["key"] == "held_payments"]
+        listed = await client.get(
+            "/v1/admin/market/statements", params={"state": "HELD"}, headers=admin_header()
+        )
+        assert listed.status_code == 200, listed.text
+        return queue["count"], {row["id"] for row in listed.json()["items"]}
+
+    count, ids = await seen()
+    assert str(statement_id) not in ids
+    async with system_session("test: marked eight days ago") as sdb:
+        await sdb.execute(
+            sa.update(MarketStatement)
+            .where(MarketStatement.id == statement_id)
+            .values(marked_at=utc_now() - timedelta(days=8))
+        )
+    after, ids = await seen()
+    assert after == count + 1 and str(statement_id) in ids

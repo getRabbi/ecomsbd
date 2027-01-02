@@ -470,6 +470,48 @@ void main() {
     expect(find.byKey(const ValueKey<String>('packs')), findsOneWidget);
   });
 
+  for (final play in <bool>[false, true]) {
+    testWidgets(
+      'calls that cannot run are explained, never sold (play: $play)',
+      (tester) async {
+        final shelf = _shelf(play: play);
+        final packs = (shelf['packs'] as List<dynamic>)
+            .cast<Map<String, dynamic>>();
+        await pumpCommerceScreen(
+          tester,
+          const WorkstationScreen(topUp: true),
+          harness: _harness(
+            shelf: <String, dynamic>{
+              ...shelf,
+              'packs': <dynamic>[packs.first],
+              'not_usable': <dynamic>[
+                <String, dynamic>{
+                  ...packs.last,
+                  'unavailable_reason': 'CALLS_NOT_AVAILABLE',
+                },
+              ],
+            },
+          ),
+          size: _phone,
+        );
+        final why = find.byKey(const ValueKey<String>('packs-fee.noCalls'));
+        await scrollTo(tester, why);
+        expect(find.text(feesEn['fee.noCalls']!), findsOneWidget);
+        expect(
+          find.byKey(ValueKey<String>(play ? 'buy-sms_200' : 'pack-sms_200')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(
+            ValueKey<String>(play ? 'buy-calls_100' : 'pack-calls_100'),
+          ),
+          findsNothing,
+        );
+        expectNoOverflow(tester);
+      },
+    );
+  }
+
   testWidgets('a member who cannot manage billing is told who can', (
     tester,
   ) async {

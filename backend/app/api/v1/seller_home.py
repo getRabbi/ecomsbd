@@ -89,6 +89,12 @@ def _numbers(principal: Principal, tenant: uuid.UUID) -> dict[str, sa.Select[tup
         "posted": _count(
             MarketListing.tenant_id == tenant, MarketListing.status != str(ListingStatus.DRAFT)
         ),
+        **{
+            f"listed_{key}": _count(
+                MarketListing.tenant_id == tenant, MarketListing.status == str(status)
+            )
+            for key, status in home.SELLING.items()
+        },
         "invited": sa.select(sa.func.count(sa.distinct(MarketInvite.creator_tenant_id))).where(
             MarketInvite.seller_tenant_id == tenant
         ),
@@ -316,6 +322,7 @@ async def seller_home(
         "in_market": in_market,
         "setup": ready,
         "start": home.start(ready, n["posted"], n["invited"], works),
+        "selling": home.selling(n),
         "needs": needs,
         "totals": await _totals(db, tenant, now) if n["orders"] else None,
         "creators": await _creators(

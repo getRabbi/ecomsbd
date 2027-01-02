@@ -125,6 +125,7 @@ export default function InsightsPage() {
   return <>
     <PageHeader title={t('nav.reports')} subtitle={t('ins.desktopSub')} />
     <div className="content">
+      <p className="card__hint">{t('ins.scope')}</p>
       <Card>
         <div className="toolbar">{[7, 30, 90].map((days) => <button key={days} className="btn" aria-pressed={range.days === days} onClick={() => chooseRange({ days })}>{t('ins.range', { days })}</button>)}</div>
         <form className="toolbar" onSubmit={(event) => { event.preventDefault(); if (since && until) chooseRange({ since, until }); }}>

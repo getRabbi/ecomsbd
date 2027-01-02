@@ -5,8 +5,9 @@ import { useState } from 'react';
 
 import { OrderComposer } from '@/components/OrderComposer';
 import { PasteDetect } from '@/components/PasteDetect';
+import { OrderWays } from '@/components/seller/desk/OrderWays';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, ErrorState } from '@/components/ui';
+import { Card, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatDate, formatPaisa } from '@/lib/money';
 import { draftPrefill, type QuickOrderDraft } from '@/lib/extension';
@@ -51,19 +52,16 @@ export default function InboxPage() {
     <>
       <PageHeader title={t('inbox.title')} subtitle={t('inbox.subtitle')} />
       <div className="content">
-        <div className="notice">
-          <span>
-            <strong>{t('inbox.liveSoon')}</strong> <Chip label={t('int.comingSoon')} tone="neutral" />
-            <br />
-            <span className="card__hint">{t('inbox.liveSoonHint')}</span>
-          </span>
-        </div>
-
         <Card title={t('act.pasteOrder')} hint={t('inbox.pasteHint')}>
           {canWrite ? <PasteDetect onReview={setPrefill} /> : <p className="card__hint">{t('err.forbidden')}</p>}
         </Card>
 
         {canWrite ? <Drafts onReview={setPrefill} /> : null}
+
+        {/* What works stands first; what is not open yet comes after it. */}
+        <div style={{ marginTop: 18 }}>
+          <OrderWays skip="paste" soon={['MESSENGER', 'WHATSAPP']} />
+        </div>
       </div>
 
       {prefill ? (

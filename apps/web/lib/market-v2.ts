@@ -542,6 +542,35 @@ export function compareRows(cards: CompareCard[], format: string): CompareRow[] 
     .filter((row) => row.key === 'price' || row.values.some((v) => v !== null));
 }
 
+/** What a creator says and shows of themselves, next to what is measured (`compareRows`). */
+export interface CompareFacts {
+  platform: string;
+  followers: number | null;
+  /** The platform or our team checked the number. */
+  checked: boolean;
+  topics: string[];
+  videos: number | null;
+  /** Their lowest price, only of a creator who can be hired: before the shop's fee. */
+  from: number | null;
+  availability: CompareCard['availability'] | null;
+}
+
+export function compareFacts(card: CompareCard): CompareFacts {
+  const stat = mainStat(card.stats);
+  return {
+    platform: platformLabel(stat?.platform),
+    followers: stat?.followers ?? null,
+    checked: Boolean(stat?.followers && stat.source !== 'L0'),
+    topics: (card.niches ?? []).slice(0, 2),
+    videos: card.videos ?? null,
+    from: card.hire_open ? card.rate_from_paisa : null,
+    availability: card.availability ?? null,
+  };
+}
+
+/** What only finished work can tell; empty for everybody while they are all new here. */
+export const RECORD: readonly CompareKey[] = ['arrive', 'onTime', 'rating'];
+
 // --------------------------------------------------------------- creator profile ---
 
 /** `GET /network/creators/{handle}`. */

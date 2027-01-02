@@ -15,7 +15,7 @@ type Invoice = { id: string; tenant_id: string; month: string; amount_paisa: num
 type Recon = { rail: string; day: string; status: string; rail_total_paisa: number; ledger_total_paisa: number; mismatches: unknown };
 type Check = { entries: number; accounts: number; unbalanced: string[]; empty: string[]; negative: { account_id: string; tenant_id: string; kind: string; balance_paisa: number }[]; ok: boolean };
 
-const STATEMENTS = { OVERDUE: 'Late', OPEN: 'To pay', PAID_MARKED: 'Shop says paid', DISPUTED: 'In a dispute', SETTLED: 'Paid' };
+const STATEMENTS = { OVERDUE: 'Late', HELD: 'No answer in 7 days', OPEN: 'To pay', PAID_MARKED: 'Shop says paid', DISPUTED: 'In a dispute', SETTLED: 'Paid' };
 const INVOICES = { OPEN: 'To pay', SUBMITTED: 'TrxID sent', PAID: 'Paid' };
 
 export default function MarketMoneyPage() {

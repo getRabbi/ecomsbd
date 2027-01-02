@@ -1,6 +1,7 @@
 /**
  * The words of ecomsbd.com (`/`, `/bn`). Names, shops and numbers in the pictures are examples
- * and say so. Prices stand as `{fee}`, `{payout}` and come from `components/site/prices.tsx`;
+ * and say so. Prices stand as `{fee}`, `{payout}`, the days of a payment as `{hold}`, `{day}`,
+ * `{due}`; all come from the live settings (`components/site/prices.tsx`);
  * what depends on who holds the money has a `direct` and an `escrow` form (D10).
  */
 
@@ -8,13 +9,13 @@ const en = {
   role: { label: 'What do you do?', seller: 'I sell products', creator: 'I create content' },
   hero: {
     seller: {
-      h1: 'Creators sell your products. You pay after delivery.',
+      h1: 'Creators sell your products. You pay only for delivered orders.',
       sub: 'Post a product in two minutes. Checked creators share it on Facebook, TikTok and YouTube with their own code. A returned parcel costs you no commission.',
       note: 'No card needed. Works with {couriers}.',
     },
     creator: {
       h1: 'Share products you like. Earn on every delivery.',
-      sub: 'Pick a product, post it with your own link and code, and see what you earn before you share. Shops pay you each week by bKash, Nagad or bank.',
+      sub: 'Pick a product, post it with your own link and code, and see what you earn before you share. When the return time of an order is over, the shop pays you by bKash, Nagad or bank.',
       note: 'Joining is free and stays free. You keep your whole commission.',
       notePayout: 'Joining is free and stays free. Deals cost you no fee; {payout} is taken when you withdraw from your ecomsbd balance.',
     },
@@ -27,14 +28,14 @@ const en = {
     step1: 'A buyer orders with the code',
     step1Line: 'Mirpur, Dhaka. Cash on delivery',
     step2: 'The courier delivers it',
-    step2Line: 'Now the commission counts',
+    step2Line: 'The return time starts',
     delivered: 'Delivered',
     seller: { who: 'You pay Maya', back: 'If it comes back', backValue: '৳0' },
-    creator: { who: 'You earn', back: 'The shop pays you', backValue: 'every week' },
+    creator: { who: 'You earn', back: 'The shop pays you', backValue: 'after the return time' },
   },
   route: {
     title: 'One parcel, two endings',
-    line: 'Money moves only when the courier hands it over. Try both.',
+    line: 'Only a delivered order costs you a commission. Try both.',
     pick: 'How does it end?',
     ok: 'Delivered',
     back: 'Returned',
@@ -43,7 +44,7 @@ const en = {
       { title: 'Share', line: 'A creator posts it with a code' },
       { title: 'Order', line: 'The buyer pays cash at the door' },
       { title: 'Delivered', line: 'The courier marks it' },
-      { title: 'Paid', line: 'On next Friday’s list' },
+      { title: 'Paid', line: 'After the return time, by a weekly list' },
     ],
     backStops: [
       { title: 'Returned', line: 'The parcel goes back' },
@@ -63,7 +64,7 @@ const en = {
       title: 'What could creators bring you?',
       sub: 'You choose the share. You pay it only for parcels that arrive.',
       label: 'Sales in a month, about',
-      line: 'You pay about {commission} to creators and {fee} to ecomsbd.',
+      line: 'You pay about {total} in all: {commission} to creators and {fee} to ecomsbd. The Free plan itself costs nothing.',
       lineNoFee: 'You pay about {commission} to creators.',
     },
     creator: {
@@ -77,7 +78,7 @@ const en = {
     rate: 'The creator’s share',
     week: 'Delivered orders in a week',
     weekValue: '{n}',
-    note: 'An estimate, not a promise. Counted with 10% off for the buyer.',
+    note: 'An estimate, not a promise. Counted with {off} off for the buyer, the fee of the Free plan and no offer.',
   },
   more: {
     seller: {
@@ -85,9 +86,9 @@ const en = {
       cards: [
         { title: 'Creators who fit your product', line: 'See their usual views and how many of their orders arrive. Our team checks each one by hand.' },
         { title: 'Workstation, free', line: 'Take orders from Facebook and Messenger, book the courier, and see which cash has not come back.' },
-        { title: 'One payment list a week', line: 'Every Friday you see who sold what. Send the money yourself, add the TrxID, and they confirm.' },
+        { title: 'One payment list a week', line: 'Every {day} you see who sold what, once the return time is over. Send the money yourself, add the TrxID, and they confirm.' },
       ],
-      escrowPay: 'Every Friday you see who sold what. The commission leaves your wallet by itself when the return time has passed.',
+      escrowPay: 'Every {day} you see who sold what. The commission leaves your wallet by itself when the return time has passed.',
       creators: 'Example creators',
       people: [
         { name: 'Maya Rahman', line: '86% arrive', value: '42.6K views' },
@@ -108,7 +109,7 @@ const en = {
       cards: [
         { title: 'Pick what suits your viewers', line: 'Each product shows what you earn for one delivery, and if the shop sends a free sample.' },
         { title: 'One link and code, all yours', line: 'Use them on Facebook, TikTok, YouTube or Instagram. You see clicks, orders and deliveries.' },
-        { title: 'Every taka written down', line: 'Each Friday the shop gets a list of your delivered orders and pays you. You say when it arrives.' },
+        { title: 'Every taka written down', line: 'Every {day} the shop gets a list of your orders past the return time and pays you. You say when it arrives.' },
       ],
       escrowPay: 'Your commission goes to your ecomsbd balance when the return time has passed. You withdraw it when you like.',
       product: 'Festive kurti',
@@ -119,7 +120,7 @@ const en = {
       numbers: 'Example numbers',
       list: 'Example payments',
       pay: [
-        { name: 'Nila Boutique', line: 'On this Friday’s list' },
+        { name: 'Nila Boutique', line: 'On this week’s list' },
         { name: 'Nila Boutique', line: 'Paid by bKash' },
       ],
     },
@@ -141,6 +142,7 @@ const en = {
     linePayout: 'Counted on what the creator earns, VAT included. Creators pay {payout} only when they withdraw from their ecomsbd balance.',
     month: '{price} a month',
     until: 'Until {date}.',
+    who: 'Once per person, after you prove a mobile number by text.',
     link: 'Find the cheapest plan for you',
   },
   faq: {
@@ -150,12 +152,12 @@ const en = {
     start: { q: 'Does it cost anything to start?', a: 'No. Opening a shop, joining as a creator and the Workstation are free. A shop pays a fee only when a creator earns.' },
     paySeller: {
       q: 'When do I pay the creator?',
-      a: 'Each Friday you get a list of delivered orders whose return time has passed, and you have 7 days to pay by bKash, Nagad or bank.',
+      a: 'Not at the delivery. First the return time passes, usually {hold}. Every {day} you get a list of the orders past it, and you have {due} to pay by bKash, Nagad or bank. Then the creator confirms.',
       escrow: 'You put the commission in first. When the return time of a delivered order has passed, it goes to the creator by itself.',
     },
     payCreator: {
       q: 'When do I get my money?',
-      a: 'Each Friday the shop gets a list of delivered orders whose return time has passed, and has 7 days to pay by bKash, Nagad or bank.',
+      a: 'Not at the delivery. First the return time passes, usually {hold}. Every {day} the shop gets a list of the orders past it, and has {due} to pay by bKash, Nagad or bank. Then you confirm.',
       escrow: 'When the return time of a delivered order has passed, your commission goes to your ecomsbd balance. You withdraw it from there.',
     },
     late: { q: 'What if a shop does not pay?', a: 'Its products stop taking new creators until it does. Both sides can add proof, and our team looks at it.' },
@@ -176,13 +178,13 @@ const bn: HomeWords = {
   role: { label: 'আপনি কী করেন?', seller: 'পণ্য বিক্রি করি', creator: 'কনটেন্ট বানাই' },
   hero: {
     seller: {
-      h1: 'ক্রিয়েটর আপনার পণ্য বেচবে। টাকা দেবেন ডেলিভারির পরে।',
+      h1: 'ক্রিয়েটর আপনার পণ্য বেচবে। টাকা দেবেন শুধু ডেলিভারি হওয়া অর্ডারে।',
       sub: '২ মিনিটে পণ্য দিন। যাচাই করা ক্রিয়েটর নিজের কোডে ফেসবুক, টিকটক আর ইউটিউবে শেয়ার করবে। ফেরত এলে কমিশন নেই।',
       note: 'কার্ড লাগে না। {couriers} চলে।',
     },
     creator: {
       h1: 'পছন্দের পণ্য শেয়ার করুন। প্রতি ডেলিভারিতে আয় করুন।',
-      sub: 'পণ্য বাছুন, নিজের লিংক আর কোডে পোস্ট দিন। কত পাবেন, আগেই দেখবেন। দোকান প্রতি সপ্তাহে বিকাশ, নগদ বা ব্যাংকে টাকা দেয়।',
+      sub: 'পণ্য বাছুন, নিজের লিংক আর কোডে পোস্ট দিন। কত পাবেন, আগেই দেখবেন। রিটার্নের সময় শেষ হলে দোকান বিকাশ, নগদ বা ব্যাংকে টাকা দেয়।',
       note: 'যোগ দেওয়া ফ্রি। কমিশনের পুরোটাই আপনার।',
       notePayout: 'যোগ দেওয়া ফ্রি। ডিলে কোনো ফি নেই; ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} কাটা হয়।',
     },
@@ -195,14 +197,14 @@ const bn: HomeWords = {
     step1: 'ক্রেতা কোড দিয়ে অর্ডার করেন',
     step1Line: 'মিরপুর, ঢাকা। ক্যাশ অন ডেলিভারি',
     step2: 'কুরিয়ার পৌঁছে দেয়',
-    step2Line: 'এখন কমিশন ধরা হয়',
+    step2Line: 'রিটার্নের সময় শুরু হয়',
     delivered: 'ডেলিভারি হয়েছে',
     seller: { who: 'মায়াকে দেবেন', back: 'ফেরত এলে', backValue: '৳০' },
-    creator: { who: 'আপনি পাবেন', back: 'দোকান টাকা দেয়', backValue: 'প্রতি সপ্তাহে' },
+    creator: { who: 'আপনি পাবেন', back: 'দোকান টাকা দেয়', backValue: 'রিটার্নের সময় শেষে' },
   },
   route: {
     title: 'একটা পার্সেল, দুই রকম শেষ',
-    line: 'টাকা লাগে শুধু ডেলিভারি হলে। দুটোই দেখুন।',
+    line: 'কমিশন লাগে শুধু ডেলিভারি হওয়া অর্ডারে। দুটোই দেখুন।',
     pick: 'কীভাবে শেষ হলো?',
     ok: 'ডেলিভারি হলো',
     back: 'ফেরত এলো',
@@ -211,7 +213,7 @@ const bn: HomeWords = {
       { title: 'শেয়ার', line: 'ক্রিয়েটর নিজের কোডে পোস্ট দেয়' },
       { title: 'অর্ডার', line: 'ক্রেতা হাতে পেয়ে টাকা দেয়' },
       { title: 'ডেলিভারি', line: 'কুরিয়ার জানিয়ে দেয়' },
-      { title: 'টাকা', line: 'পরের শুক্রবারের তালিকায় ওঠে' },
+      { title: 'টাকা', line: 'রিটার্নের সময় শেষে, সপ্তাহের তালিকায়' },
     ],
     backStops: [
       { title: 'ফেরত', line: 'পার্সেল দোকানে ফিরে যায়' },
@@ -231,7 +233,7 @@ const bn: HomeWords = {
       title: 'ক্রিয়েটর কত বিক্রি আনতে পারে?',
       sub: 'ভাগটা আপনি ঠিক করেন। দেবেন শুধু পৌঁছানো পার্সেলের জন্য।',
       label: 'মাসে বিক্রি, প্রায়',
-      line: 'ক্রিয়েটরদের দেবেন প্রায় {commission}, ecomsbd-কে {fee}।',
+      line: 'মোট দেবেন প্রায় {total}: ক্রিয়েটরদের {commission}, ecomsbd-কে {fee}। ফ্রি প্ল্যানের নিজের কোনো দাম নেই।',
       lineNoFee: 'ক্রিয়েটরদের দেবেন প্রায় {commission}।',
     },
     creator: {
@@ -245,7 +247,7 @@ const bn: HomeWords = {
     rate: 'ক্রিয়েটরের ভাগ',
     week: 'সপ্তাহে ডেলিভারি',
     weekValue: '{n}টি',
-    note: 'আনুমানিক হিসাব, প্রতিশ্রুতি নয়। ক্রেতা ১০% ছাড় পান ধরে।',
+    note: 'আনুমানিক হিসাব, প্রতিশ্রুতি নয়। ক্রেতার {off} ছাড় আর ফ্রি প্ল্যানের ফি ধরে, কোনো অফার ছাড়া।',
   },
   more: {
     seller: {
@@ -253,9 +255,9 @@ const bn: HomeWords = {
       cards: [
         { title: 'মানানসই ক্রিয়েটর', line: 'কার কত ভিউ, কত অর্ডার পৌঁছায়, আগেই দেখুন। প্রত্যেককে আমাদের টিম হাতে যাচাই করে।' },
         { title: 'ওয়ার্কস্টেশন, ফ্রি', line: 'ফেসবুক আর মেসেঞ্জারের অর্ডার, কুরিয়ার বুকিং আর কুরিয়ারের কাছে আটকে থাকা টাকা।' },
-        { title: 'সপ্তাহে একটাই তালিকা', line: 'শুক্রবার দেখবেন কে কত বেচল। টাকা পাঠিয়ে TrxID দিন, তাঁরা নিশ্চিত করেন।' },
+        { title: 'সপ্তাহে একটাই তালিকা', line: 'রিটার্নের সময় শেষে প্রতি {day} দেখবেন কে কত বেচল। টাকা পাঠিয়ে TrxID দিন, তাঁরা নিশ্চিত করেন।' },
       ],
-      escrowPay: 'শুক্রবার দেখবেন কে কত বেচল। রিটার্নের সময় পার হলে কমিশন আপনার ওয়ালেট থেকে নিজেই চলে যায়।',
+      escrowPay: 'প্রতি {day} দেখবেন কে কত বেচল। রিটার্নের সময় পার হলে কমিশন আপনার ওয়ালেট থেকে নিজেই চলে যায়।',
       creators: 'উদাহরণ: ক্রিয়েটর',
       people: [
         { name: 'মায়া রহমান', line: '৮৬% পৌঁছায়', value: '৪২.৬ হাজার ভিউ' },
@@ -276,7 +278,7 @@ const bn: HomeWords = {
       cards: [
         { title: 'পছন্দের পণ্য বাছুন', line: 'একটা ডেলিভারিতে কত পাবেন আর দোকান ফ্রি স্যাম্পল দেয় কি না, শেয়ারের আগেই লেখা থাকে।' },
         { title: 'নিজের লিংক আর কোড', line: 'ফেসবুক, টিকটক, ইউটিউব বা ইনস্টাগ্রামে দিন। কত ক্লিক, কত অর্ডার, কত ডেলিভারি, সব দেখবেন।' },
-        { title: 'সব টাকার হিসাব', line: 'প্রতি শুক্রবার দোকান আপনার ডেলিভারির তালিকা পায় আর টাকা পাঠায়। পেলে আপনি জানিয়ে দেন।' },
+        { title: 'সব টাকার হিসাব', line: 'রিটার্নের সময় শেষ হওয়া অর্ডারের তালিকা দোকান প্রতি {day} পায় আর টাকা পাঠায়। পেলে আপনি জানিয়ে দেন।' },
       ],
       escrowPay: 'রিটার্নের সময় পার হলে কমিশন আপনার ecomsbd ব্যালেন্সে আসে। যখন খুশি তুলে নিন।',
       product: 'উৎসবের কুর্তি',
@@ -287,7 +289,7 @@ const bn: HomeWords = {
       numbers: 'উদাহরণ: সংখ্যা',
       list: 'উদাহরণ: টাকা',
       pay: [
-        { name: 'নীলা বুটিক', line: 'এই শুক্রবারের তালিকায়' },
+        { name: 'নীলা বুটিক', line: 'এই সপ্তাহের তালিকায়' },
         { name: 'নীলা বুটিক', line: 'বিকাশে পেয়েছেন' },
       ],
     },
@@ -309,6 +311,7 @@ const bn: HomeWords = {
     linePayout: 'ক্রিয়েটর যা পান তার উপর, ভ্যাট সহ। ক্রিয়েটরের {payout} কাটা হয় শুধু ecomsbd ব্যালেন্স থেকে টাকা তোলার সময়।',
     month: 'মাসে {price}',
     until: '{date} পর্যন্ত।',
+    who: 'এসএমএসে মোবাইল নম্বর যাচাই করলে একজন একবার পান।',
     link: 'কোন প্ল্যানে খরচ কম?',
   },
   faq: {
@@ -318,12 +321,12 @@ const bn: HomeWords = {
     start: { q: 'শুরু করতে কি টাকা লাগে?', a: 'না। দোকান খোলা, ক্রিয়েটর হওয়া আর ওয়ার্কস্টেশন ফ্রি। দোকান ফি দেয় শুধু ক্রিয়েটর আয় করলে।' },
     paySeller: {
       q: 'ক্রিয়েটরকে টাকা কখন দিতে হয়?',
-      a: 'প্রতি শুক্রবার তালিকা হয়, রিটার্নের সময় পার হওয়া ডেলিভারির। তারপর ৭ দিন সময়, বিকাশ, নগদ বা ব্যাংকে দিন।',
+      a: 'ডেলিভারির সাথে সাথে নয়। আগে রিটার্নের সময় শেষ হয়, সাধারণত {hold}। সেই অর্ডারগুলোর তালিকা পান প্রতি {day}, আর বিকাশ, নগদ বা ব্যাংকে টাকা দেওয়ার সময় {due}। তারপর ক্রিয়েটর নিশ্চিত করেন।',
       escrow: 'কমিশন আগে জমা দেন। ডেলিভারির পর রিটার্নের সময় পার হলে সেটা নিজেই ক্রিয়েটরের কাছে যায়।',
     },
     payCreator: {
       q: 'আমার টাকা কখন পাব?',
-      a: 'প্রতি শুক্রবার দোকান তালিকা পায়, রিটার্নের সময় পার হওয়া ডেলিভারির। তারপর ৭ দিনের মধ্যে বিকাশ, নগদ বা ব্যাংকে টাকা দেয়।',
+      a: 'ডেলিভারির সাথে সাথে নয়। আগে রিটার্নের সময় শেষ হয়, সাধারণত {hold}। সেই অর্ডারগুলোর তালিকা দোকান পায় প্রতি {day}, আর বিকাশ, নগদ বা ব্যাংকে টাকা দেওয়ার সময় {due}। তারপর আপনি নিশ্চিত করেন।',
       escrow: 'ডেলিভারির পর রিটার্নের সময় পার হলে কমিশন আপনার ecomsbd ব্যালেন্সে আসে। সেখান থেকে তুলে নেন।',
     },
     late: { q: 'দোকান টাকা না দিলে?', a: 'তার পণ্যে নতুন ক্রিয়েটর আসতে পারে না, যতক্ষণ না টাকা দেয়। দুই পক্ষই প্রমাণ দিতে পারে, আমাদের টিম দেখে।' },

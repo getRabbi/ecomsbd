@@ -42,6 +42,7 @@ from app.billing.manual_payments import (
 )
 from app.billing.models import BillingPaymentSubmission, ManualPaymentState
 from app.billing.online_models import EPS_METHOD, OnlinePayment, OnlinePaymentState
+from app.billing.pack_use import require_usable
 from app.billing.providers.eps import (
     Buyer,
     EpsError,
@@ -398,6 +399,7 @@ class OnlinePaymentService:
             name = f"ecomsbd {terms.name_en} plan, {months} month{'s' if months > 1 else ''}"
         elif purchase.purpose is PaymentPurpose.CREDIT_PACK:
             pack = pack_terms(version.body, purchase.pack_code or "")
+            await require_usable(self._db, tenant_id, pack)
             row.plan_code, row.amount_paisa = PACK_PLAN_CODE, pack.price_paisa
             row.pack = pack_sold(pack, version.id, 0)
             row.snapshot = {

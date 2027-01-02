@@ -37,6 +37,8 @@ export const shellEn = {
   'shop.chooseHint':
     'You are a member of more than one shop. Pick the one to work in — you can switch at any time from the top bar.',
   'shop.setupIncomplete': 'Setup not finished',
+  'shop.test': 'Test workspace',
+  'shop.testHint': 'Test workspace. Real shops and creators do not see it.',
   'shop.loadFailed': 'Could not load your shops.',
 
   'role.OWNER': 'Owner',
@@ -149,6 +151,8 @@ export const shellBn: Record<keyof typeof shellEn, string> = {
   'shop.chooseHint':
     'আপনি একাধিক শপের সদস্য। কোন শপে কাজ করবেন বেছে নিন — ওপরের বার থেকে যেকোনো সময় বদলাতে পারবেন।',
   'shop.setupIncomplete': 'সেটআপ বাকি',
+  'shop.test': 'টেস্ট অ্যাকাউন্ট',
+  'shop.testHint': 'টেস্ট অ্যাকাউন্ট। আসল দোকান বা ক্রিয়েটর এটি দেখে না।',
   'shop.loadFailed': 'আপনার শপের তথ্য লোড করা যায়নি।',
 
   'role.OWNER': 'মালিক',

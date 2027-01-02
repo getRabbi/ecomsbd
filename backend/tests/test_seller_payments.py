@@ -40,6 +40,7 @@ async def _late(statement_id: Any, days: float) -> None:
         )
 
 
+@pytest.mark.usefixtures("disputes_on")
 async def test_owed_sent_and_received_in_one_call(client: AsyncClient, db, settings) -> None:
     deal = await _deal(client)
     shop, creator = deal["shop"], deal["creator"]
@@ -129,6 +130,7 @@ async def test_not_received_is_a_problem_with_an_answer_date(
     assert data["to_pay"] == [] and data["lately"] == [] and data["overdue"] is False
 
 
+@pytest.mark.usefixtures("disputes_on")
 async def test_everything_sent_comes_page_by_page(client: AsyncClient, db, settings) -> None:
     deal = await _deal(client)
     ids = []

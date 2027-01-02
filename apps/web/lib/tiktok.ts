@@ -32,6 +32,8 @@ export interface TikTokAccount {
   last_error: string | null;
   connected_at: string;
   profile: TikTokProfile | null;
+  /** The chosen videos here, and the newest reading of their numbers (absent from an older API). */
+  videos?: { count: number; read_at: string | null };
 }
 
 export interface TikTokOverview {
@@ -101,6 +103,8 @@ export interface Performance {
   };
   series: ViewPoint[];
   health: { status: HealthStatus; followed: boolean; every_minutes: number | null; next_read_at: string | null };
+  /** Only on a hire: when we last looked whether its post is up. */
+  checked_at?: string | null;
   /** Only for the shop of a hire: why TikTok's numbers are not shown to it. */
   withheld?: string | null;
   /** Only on a hire: why its money waits for a person. */
@@ -214,18 +218,10 @@ export const tiktokEn = {
   'tt.title': 'TikTok',
   'tt.sandbox': 'Test mode (TikTok Sandbox)',
   'tt.sandboxNote': 'This workspace uses TikTok’s Sandbox. Its numbers are for testing: they never move money and nobody outside sees them.',
-  'tt.off': 'We are opening TikTok to creators step by step, and it is not open for this workspace yet. You can still work with fixed prices there.',
-  'tt.lead': 'Connect your TikTok account to show your own videos and their numbers here.',
-  'tt.connect': 'Connect TikTok',
-  'tt.reads': 'What TikTok will ask you to allow',
   'tt.scope.user.info.basic': 'Your name and profile picture, to show which account is connected',
   'tt.scope.user.info.profile': 'Your @username, bio, verified badge and profile link',
   'tt.scope.user.info.stats': 'Your follower, following, like and video counts',
   'tt.scope.video.list': 'Your public videos and their views, likes, comments and shares',
-  'tt.use': 'We only read. We never post, comment or send messages, and we cannot see private videos or your password.',
-  'tt.store': 'Only the videos you choose are kept here. They show on your ecomsbd profile with their views, next to your account’s name, link and follower count; you can hide or remove them. If you hand in a TikTok video for a paid job, that shop gets its link; TikTok’s numbers are not shown to the shop.',
-  'tt.leave': 'You can disconnect here at any time. Then ecomsbd gives up its access at TikTok and deletes this account’s data.',
-  'tt.privacy': 'Privacy Policy',
   'tt.verified': 'Verified by TikTok',
   'tt.live': 'Connected',
   'tt.expired': 'Connect again',
@@ -236,7 +232,12 @@ export const tiktokEn = {
   'tt.likesTotal': 'Total likes',
   'tt.videosTotal': 'Videos',
   'tt.profile': 'Open TikTok profile',
-  'tt.synced': 'Last read from TikTok: {time}',
+  'tt.account': 'The account',
+  'tt.synced': 'Account numbers read from TikTok: {time}',
+  'tt.chosen': 'Your chosen videos ({n})',
+  'tt.chosenRead': 'Video numbers read from TikTok: {time}.',
+  'tt.chosenHow': 'They are read on a schedule, newer videos more often. They are not live.',
+  'tt.chosenNone': 'None yet. Choose the ones that go in your portfolio.',
   'tt.refresh': 'Refresh',
   'tt.refreshed': 'Read again from TikTok.',
   'tt.reconnect': 'Connect again',
@@ -274,6 +275,8 @@ export const tiktokEn = {
   'tt.perf.week': 'Views in the last 7 days',
   'tt.perf.every': 'Read about every {n} minutes. TikTok’s own counts can be behind.',
   'tt.perf.nightly': 'This video is read once a night.',
+  'tt.perf.up': 'The post is up. We last checked it {time}.',
+  'tt.perf.down': 'We do not find the post now. We last checked it {time}.',
   'tt.perf.open': 'Open on TikTok',
   'tt.perf.play': 'Play here',
   'tt.perf.published': 'Published {time}',
@@ -307,18 +310,10 @@ export const tiktokBn: typeof tiktokEn = {
   'tt.title': 'TikTok',
   'tt.sandbox': 'টেস্ট মোড (TikTok Sandbox)',
   'tt.sandboxNote': 'এই ওয়ার্কস্পেস TikTok-এর Sandbox ব্যবহার করছে। এর সংখ্যা শুধু পরীক্ষার জন্য: এতে কোনো টাকা নড়ে না, বাইরের কেউ দেখেও না।',
-  'tt.off': 'TikTok ক্রিয়েটরদের জন্য ধাপে ধাপে চালু হচ্ছে, এই ওয়ার্কস্পেসে এখনো চালু হয়নি। ততদিন সেখানে নির্দিষ্ট দামে কাজ করতে পারবেন।',
-  'tt.lead': 'আপনার TikTok অ্যাকাউন্ট কানেক্ট করুন, তাহলে নিজের ভিডিও ও তার সংখ্যা এখানে দেখাতে পারবেন।',
-  'tt.connect': 'TikTok কানেক্ট করুন',
-  'tt.reads': 'TikTok আপনার কাছে যেসব অনুমতি চাইবে',
   'tt.scope.user.info.basic': 'আপনার নাম ও প্রোফাইল ছবি, কোন অ্যাকাউন্ট কানেক্ট হলো তা দেখাতে',
   'tt.scope.user.info.profile': 'আপনার @username, বায়ো, ভেরিফায়েড ব্যাজ ও প্রোফাইল লিংক',
   'tt.scope.user.info.stats': 'আপনার ফলোয়ার, ফলোয়িং, লাইক ও ভিডিওর সংখ্যা',
   'tt.scope.video.list': 'আপনার পাবলিক ভিডিও এবং সেগুলোর ভিউ, লাইক, কমেন্ট ও শেয়ার',
-  'tt.use': 'আমরা শুধু পড়ি। কখনো পোস্ট, কমেন্ট বা মেসেজ করি না। প্রাইভেট ভিডিও বা পাসওয়ার্ড দেখতে পাই না।',
-  'tt.store': 'আপনি যে ভিডিও বেছে নেন, শুধু সেগুলোই এখানে থাকে। সেগুলো ভিউসহ আপনার ecomsbd প্রোফাইলে দেখা যায়, সাথে থাকে অ্যাকাউন্টের নাম, লিংক ও ফলোয়ার সংখ্যা; চাইলে লুকাতে বা সরাতে পারবেন। পেইড কাজের জন্য TikTok ভিডিও জমা দিলে ওই শপ তার লিংক পায়; TikTok-এর সংখ্যা শপকে দেখানো হয় না।',
-  'tt.leave': 'যেকোনো সময় এখান থেকে ডিসকানেক্ট করতে পারবেন। তখন ecomsbd TikTok-এ নিজের অনুমতি ছেড়ে দেয় এবং এই অ্যাকাউন্টের ডেটা মুছে ফেলে।',
-  'tt.privacy': 'গোপনীয়তা নীতি',
   'tt.verified': 'TikTok-এ ভেরিফায়েড',
   'tt.live': 'কানেক্টেড',
   'tt.expired': 'আবার কানেক্ট করুন',
@@ -329,7 +324,12 @@ export const tiktokBn: typeof tiktokEn = {
   'tt.likesTotal': 'মোট লাইক',
   'tt.videosTotal': 'ভিডিও',
   'tt.profile': 'TikTok প্রোফাইল খুলুন',
-  'tt.synced': 'TikTok থেকে শেষ পড়া হয়েছে: {time}',
+  'tt.account': 'অ্যাকাউন্ট',
+  'tt.synced': 'অ্যাকাউন্টের সংখ্যা TikTok থেকে পড়া হয়েছে: {time}',
+  'tt.chosen': 'আপনার বাছা ভিডিও ({n})',
+  'tt.chosenRead': 'ভিডিওর সংখ্যা TikTok থেকে পড়া হয়েছে: {time}।',
+  'tt.chosenHow': 'নির্দিষ্ট সময় পর পর পড়া হয়, নতুন ভিডিও বেশি বার। এগুলো লাইভ সংখ্যা নয়।',
+  'tt.chosenNone': 'এখনো কোনোটি নেই। পোর্টফোলিওতে যা যাবে, বেছে নিন।',
   'tt.refresh': 'রিফ্রেশ করুন',
   'tt.refreshed': 'TikTok থেকে আবার পড়া হয়েছে।',
   'tt.reconnect': 'আবার কানেক্ট করুন',
@@ -367,6 +367,8 @@ export const tiktokBn: typeof tiktokEn = {
   'tt.perf.week': 'গত ৭ দিনে ভিউ',
   'tt.perf.every': 'প্রায় {n} মিনিট পর পর পড়া হয়। TikTok-এর নিজের গণনা একটু পিছিয়ে থাকতে পারে।',
   'tt.perf.nightly': 'এই ভিডিও প্রতি রাতে একবার পড়া হয়।',
+  'tt.perf.up': 'পোস্টটি আছে। আমরা শেষ দেখেছি {time}।',
+  'tt.perf.down': 'পোস্টটি এখন পাচ্ছি না। আমরা শেষ দেখেছি {time}।',
   'tt.perf.open': 'TikTok-এ খুলুন',
   'tt.perf.play': 'এখানে চালান',
   'tt.perf.published': 'প্রকাশ: {time}',

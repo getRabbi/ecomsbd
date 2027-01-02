@@ -87,7 +87,10 @@ test('a connected account shows only what the platform gave, and when', () => {
   const manage = card(data, { manage: true });
   for (const text of ['Rima Styles', '@rimastyles', '8,450', '310', '230', socialEn['sc.posts'], tiktok.whenLine('2026-12-29T03:00:00Z', 'en')]) assert.ok(manage.includes(text), text);
   assert.ok(!manage.includes(`<dt>${socialEn['sc.likes']}</dt>`), 'no total likes on Instagram: left out, not 0');
-  // TikTok's own card below refreshes, chooses videos and disconnects.
+  // An account stands once: the page's fuller card for it takes its place.
+  const own = card(data, { manage: true, instead: { t1: createElement('b', null, 'the fuller card') } });
+  assert.ok(own.includes('the fuller card') && !own.includes('Rima on TikTok') && own.includes('Rima Styles'));
+  // Without that card TikTok is only shown: its controls are in it.
   assert.equal(buttons(manage, socialEn['sc.refresh']), 1);
   assert.equal(buttons(manage, socialEn['sc.disconnect']), 1);
   const elsewhere = card(data);

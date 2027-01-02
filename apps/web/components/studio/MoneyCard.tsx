@@ -6,7 +6,7 @@ import Link from 'next/link';
 
 import type { EarningsSummary } from '@/lib/market-deals';
 import type { CreatorBalance, MoneySummary, StatementView } from '@/lib/market-money';
-import { pipeline } from '@/lib/studio-home';
+import { pipeline, splitDue } from '@/lib/studio-home';
 import { cardView, methodText } from '@/lib/withdraw';
 
 import { useSums } from './parts';
@@ -107,22 +107,28 @@ function BalanceState({ balance, method, onWithdraw, onFollow }: { balance: Crea
 
 /** Shops pay the creator themselves: what is due, from whom next, and no withdraw button. */
 function DueCard({ earnings, statements }: { earnings: EarningsSummary | null; statements: StatementView[] | undefined }) {
-  const { t, money, day } = useSums();
-  const due = pipeline(earnings, new Date()).find((step) => step.key === 'due');
+  const { t, money, day, dayMonth } = useSums();
+  const { ready, listed: due } = splitDue(earnings, pipeline(earnings, new Date()).find((step) => step.key === 'due'));
   const open = (statements ?? []).filter((row) => row.state === 'OPEN' || row.state === 'OVERDUE');
   const late = open.find((row) => row.state === 'OVERDUE');
   const next = late ?? [...open].sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
   return (
     <section className="sf-money sf-money--due" data-testid="money-card" data-state="DIRECT">
       <span className="sf-money__label">{t('se.due')}</span>
-      <b className="sf-money__sum">{money(due?.amount_paisa ?? 0)}</b>
-      <p className="sf-money__line">{due?.count ? t('se.dueLine', { n: due.count }) : t('se.dueNone')}</p>
+      <b className="sf-money__sum">{money(due.amount_paisa)}</b>
+      <p className="sf-money__line">{due.count ? t('se.dueLine', { n: due.count }) : t('se.dueNone')}</p>
       {next?.counterpart ? (
         <p className="sf-money__soft">{late ? t('se.dueLate', { shop: next.counterpart }) : t('se.dueNext', { shop: next.counterpart, date: day(next.due_at) })}</p>
+      ) : null}
+      {ready?.count && earnings?.next_statement_at ? (
+        <p className="sf-money__soft">{t('se.readyLine', { sum: money(ready.amount_paisa), date: dayMonth(earnings.next_statement_at) })}</p>
       ) : null}
       <div className="sf-money__act">
         <Link className="sf-btn" href="/studio/earnings?tab=statements">
           {t('se.seePayments')}
+        </Link>
+        <Link className="sf-money__link" href="/studio/earnings?tab=statements">
+          {t('ph.link')}
         </Link>
       </div>
     </section>

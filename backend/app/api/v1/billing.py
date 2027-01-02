@@ -101,6 +101,7 @@ from app.billing.models import (
     TransactionKind,
 )
 from app.billing.online_payments import OnlinePaymentService
+from app.billing.pack_use import pack_blocker, switched_off
 from app.billing.providers.registry import PROVIDER_FLAGS
 from app.billing.service import PurchaseOutcome
 from app.core.clock import utc_now
@@ -565,31 +566,42 @@ async def list_packs(
         found = await service.availability(tenant_id, channel, purpose=PaymentPurpose.CREDIT_PACK)
         reason = str(found.reason) if found.reason else None
         accounts = [ManualPaymentAccountResponse(**a.as_dict()) for a in found.accounts]
+    kinds = {str(pack.kind) for pack in body.packs}
+    blocked = {kind: await pack_blocker(db, tenant_id, kind) for kind in sorted(kinds)}
+    off = {
+        kind: why is None and await switched_off(db, tenant_id, kind)
+        for kind, why in blocked.items()
+    }
+    usable = [pack for pack in body.packs if blocked[str(pack.kind)] is None]
     offers = OfferService(db, settings)
     discounts = {}
-    if channel is not DistributionChannel.PLAY:
-        best = await offers.pack_offers(tenant_id, [pack.price_paisa for pack in body.packs])
-        for pack, offer in zip(body.packs, best, strict=True):
+    if channel is not DistributionChannel.PLAY and usable:
+        best = await offers.pack_offers(tenant_id, [pack.price_paisa for pack in usable])
+        for pack, offer in zip(usable, best, strict=True):
             discounts[pack.code] = offer.discount_paisa if offer is not None else 0
+
+    def shown(pack: Any) -> PackOnSale:
+        return PackOnSale(
+            code=pack.code,
+            kind=str(pack.kind),
+            name_en=pack.name_en,
+            name_bn=pack.name_bn,
+            units=pack.units,
+            price=MoneyAmount(amount_paisa=pack.price_paisa),
+            play_product_id=pack.play_product_id,
+            discount_paisa=discounts.get(pack.code, 0),
+            switched_off=off[str(pack.kind)],
+            unavailable_reason=blocked[str(pack.kind)],
+        )
+
     return PacksResponse(
         available=reason is None,
         unavailable_reason=reason,
         free_until=None if body.benefits.metered else starts,
         pay_with="PLAY" if channel is DistributionChannel.PLAY else "TRX_ID",
         accounts=accounts,
-        packs=[
-            PackOnSale(
-                code=pack.code,
-                kind=str(pack.kind),
-                name_en=pack.name_en,
-                name_bn=pack.name_bn,
-                units=pack.units,
-                price=MoneyAmount(amount_paisa=pack.price_paisa),
-                play_product_id=pack.play_product_id,
-                discount_paisa=discounts.get(pack.code, 0),
-            )
-            for pack in body.packs
-        ],
+        packs=[shown(pack) for pack in usable],
+        not_usable=[shown(pack) for pack in body.packs if pack not in usable],
         credit=[
             CreditView(
                 kind=str(state.kind),

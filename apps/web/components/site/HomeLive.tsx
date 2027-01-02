@@ -5,7 +5,8 @@ import { useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { count, feeSum, pct, taka } from '@/lib/fees';
 import type { HomeWords } from '@/lib/home-words';
 import { choosable, planName } from '@/lib/plans';
-import { calcMonth, EARN_PAISA as EARN, PARCEL } from '@/lib/site-home';
+import { moneyTimeline } from '@/lib/money-timeline';
+import { BUYER_DISCOUNT_BPS, calcMonth, EARN_PAISA as EARN, PARCEL, wholeTaka } from '@/lib/site-home';
 import { priceText } from '@/lib/site-price';
 
 import h from './home.module.css';
@@ -171,6 +172,27 @@ export function Endings({ t }: { t: HomeWords['route'] }) {
   );
 }
 
+/** From the delivery to the money, with the days of the live settings. */
+export function MoneyDays() {
+  const { locale, book } = usePrices();
+  const escrow = useLiveConfig()?.money.escrow_live === true;
+  const { title, hint, steps } = moneyTimeline(book.timeline, locale, escrow);
+  return (
+    <div className={h.days} data-testid="money-days">
+      <h3>{title}</h3>
+      <p>{hint}</p>
+      <ol>
+        {steps.map((step) => (
+          <li key={step.key}>
+            <strong>{step.title}</strong>
+            <span>{step.line}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 // ----------------------------------------------------------- live numbers ---
 
 /** D11: open deals and checked creators, only when both counts are there. Nothing keeps the place. */
@@ -213,8 +235,8 @@ export function MonthCalc({ t }: { t: HomeWords['calc'] }) {
   const [week, setWeek] = useState<number>(CALC.week.start);
   const bps = book.pricing?.seller_fee_bps ?? null;
   const month = calcMonth(price, rate, week, bps ?? 0);
-  const whole = (amount: number) => taka(Math.round(amount) * 100, locale);
-  const values = { commission: whole(month.commission), fee: whole(month.fee), orders: count(Math.round(month.orders), locale) };
+  const whole = (paisa: number) => taka(wholeTaka(paisa), locale);
+  const values = { commission: whole(month.commissionPaisa), fee: whole(month.feePaisa), total: whole(month.totalPaisa), off: pct(BUYER_DISCOUNT_BPS, locale), orders: count(Math.round(month.orders), locale) };
   const say = (text: string, payout?: string) => priceText(text, payout, book.pricing, locale, values);
   const side = (role: HomeRole, big: number, line: string) => (
     <div data-for={role}>
@@ -232,14 +254,14 @@ export function MonthCalc({ t }: { t: HomeWords['calc'] }) {
   return (
     <div className={h.calc} data-testid="month-calc">
       <div>
-        {side('seller', month.sales, say(bps === null ? t.seller.lineNoFee : t.seller.line))}
-        {side('creator', month.commission, say(t.creator.line, t.creator.linePayout))}
+        {side('seller', month.salesPaisa, say(bps === null ? t.seller.lineNoFee : t.seller.line))}
+        {side('creator', month.commissionPaisa, say(t.creator.line, t.creator.linePayout))}
       </div>
       <div className={h.calcBox}>
-        <Slider label={t.price} text={whole(price)} range={CALC.price} value={price} onChange={setPrice} />
+        <Slider label={t.price} text={whole(price * 100)} range={CALC.price} value={price} onChange={setPrice} />
         <Slider label={t.rate} text={pct(rate * 100, locale)} range={CALC.rate} value={rate} onChange={setRate} />
         <Slider label={t.week} text={t.weekValue.replace('{n}', count(week, locale))} range={CALC.week} value={week} onChange={setWeek} />
-        <p>{t.note}</p>
+        <p>{say(t.note)}</p>
       </div>
     </div>
   );
@@ -264,6 +286,7 @@ export function FeeGlance({ t, link }: { t: HomeWords['fee']; link: ReactNode })
         {offer ? (
           <p className={h.offer} data-testid="home-offer">
             <strong>{locale === 'bn' ? offer.rule_bn : offer.rule_en}</strong> {t.until.replace('{date}', longDay(offer.ends_at, locale))}
+            {offer.needs_phone ? ` ${t.who}` : null}
           </p>
         ) : null}
       </div>

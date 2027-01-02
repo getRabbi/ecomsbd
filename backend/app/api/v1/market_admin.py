@@ -653,19 +653,26 @@ async def resolve_dispute(
     return _dispute_admin_view(row)
 
 
-@router.get("/statements", summary="DIRECT statements by state (overdue first)")
+@router.get(
+    "/statements",
+    summary="DIRECT statements by state (HELD: marked paid, no answer in 7 days, to look at)",
+)
 async def statements_overview(
     admin: CurrentAdmin, db: AdminDb, state: str = "OVERDUE"
 ) -> dict[str, Any]:
+    from app.core.clock import utc_now
     from app.market_ledger.models import MarketStatement
+    from app.market_ledger.statements import held_clause
 
     admin.require(AdminPermission.OPS_READ)
+    which = (
+        held_clause(utc_now())
+        if state.upper() == "HELD"
+        else MarketStatement.state == state.upper()
+    )
     rows = (
         await db.scalars(
-            sa.select(MarketStatement)
-            .where(MarketStatement.state == state.upper())
-            .order_by(MarketStatement.due_at)
-            .limit(200)
+            sa.select(MarketStatement).where(which).order_by(MarketStatement.due_at).limit(200)
         )
     ).all()
     return {

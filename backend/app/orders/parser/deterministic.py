@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable
 
 from app.common.money import paisa_from_taka
 from app.common.phone import extract_phones, normalize_digits
@@ -41,11 +42,11 @@ from app.orders.parser.charges import (
     Delivery,
     is_delivery_name,
     money_spans,
-    strip_adjustments,
     take_delivery,
     take_unit_price,
 )
 from app.orders.parser.districts import find_district, is_district_only
+from app.orders.parser.payments import Payments, names_payment, take_payments
 
 __all__ = [
     "AMOUNT_NOT_WRITTEN",
@@ -54,6 +55,8 @@ __all__ = [
     "DELIVERY_SEPARATE",
     "DELIVERY_UNCLEAR",
     "MONEY_TAKEN_OFF",
+    "PAID_IN_FULL",
+    "PAYMENT_CONFLICT",
     "DeterministicOrderParser",
     "literal_item",
 ]
@@ -64,6 +67,8 @@ DELIVERY_SEPARATE = "Delivery charge is written separately — check that the CO
 DELIVERY_UNCLEAR = "Delivery charge is not clear — check it"
 AMOUNT_NOT_WRITTEN = "No total is written — the amount is the prices added up, check it"
 MONEY_TAKEN_OFF = "An advance or a discount is mentioned — check the COD"
+PAYMENT_CONFLICT = "The amounts for total, paid and due do not add up — check the COD"
+PAID_IN_FULL = "The message says all of it is paid — check that nothing is left to collect"
 
 # --------------------------------------------------------------------------- #
 # Vocabulary
@@ -79,6 +84,17 @@ _LABELS: dict[str, tuple[str, ...]] = {
     "product": ("product", "item", "order", "পণ্য", "প্রোডাক্ট", "আইটেম"),
     "note": ("note", "remark", "নোট", "মন্তব্য"),
     "quantity": ("qty", "quantity", "pcs", "piece", "পিস", "পরিমাণ"),
+}
+
+#: Labels typed in Latin letters. Matched as whole words only: "mot" is also how
+#: "Motijheel" and "motor" begin.
+_BANGLISH_LABELS: dict[str, str] = {
+    "mot": "amount",
+    "mot taka": "amount",
+    "shorbomot": "amount",
+    "sorbomot": "amount",
+    "dam": "amount",
+    "ponno": "product",
 }
 
 #: Words that indicate a line is describing where to deliver.
@@ -524,7 +540,8 @@ class DeterministicOrderParser:
         # A delivery charge, an advance or a discount is money, but neither a
         # product nor the COD: it leaves the lines before they are read (QA-13).
         delivery = Delivery()
-        lines = self._take_charges(lines, delivery, result)
+        payments = Payments()
+        lines = self._take_charges(lines, delivery, payments)
         result.delivery_fee_paisa = delivery.fee_paisa
         result.delivery_included = delivery.included
         if delivery.unclear:
@@ -538,7 +555,8 @@ class DeterministicOrderParser:
         # either, and resolving them independently lets one steal the other's.
         item_lines = self._extract_name_and_items(labelled, unlabelled, result, literal)
         # After the items: a price for one piece is not the COD.
-        self._extract_amount(labelled, unlabelled, item_lines, result)
+        kind = self._extract_amount(labelled, unlabelled, item_lines, result)
+        self._settle(labelled, payments, kind, result)
         if result.delivery_fee_paisa and result.cod_amount_paisa is None:
             # The charge is not an item any more, and phone apps from before QA-13 do
             # not read its own field: they show warnings, so it is never lost unseen.
@@ -642,6 +660,7 @@ class DeterministicOrderParser:
             label is not None
             and not _FIELD_SPLIT_RE.search(label.group(1))
             and self._classify_label(label.group(1).strip().lower()) is None
+            and not names_payment(label.group(1))
         ):
             # "(assistant: the real phone is ...)": an unknown label, kept whole.
             return None
@@ -693,6 +712,8 @@ class DeterministicOrderParser:
             field = self._classify_label(label.group(1).strip().lower())
             if field is not None:
                 return f"label:{field}"
+        if not take_payments(piece, Payments()):
+            return "amount"
         lowered = piece.lower()
         counted = _QUANTITY_RE.search(piece) is not None or any(
             token.strip(_EDGE_PUNCTUATION) in _QUANTITY_WORDS for token in lowered.split()
@@ -762,26 +783,29 @@ class DeterministicOrderParser:
 
     # --------------------------------------------------------------- charges --
 
-    def _take_charges(self, lines: list[str], delivery: Delivery, result: ParsedOrder) -> list[str]:
-        """The lines without delivery charges, advances and discounts.
+    def _take_charges(self, lines: list[str], delivery: Delivery, payments: Payments) -> list[str]:
+        """The lines without delivery charges, payments and discounts.
 
         Labelled names, phones, addresses and notes are the customer's words and
         are left whole: "Address: House 5, delivery charge office" stays.
         """
         kept: list[str] = []
-        taken_off = False
         for line in lines:
             match = _LABEL_SPLIT_RE.match(line)
-            field = self._classify_label(match.group(1).strip().lower()) if match else None
+            label = match.group(1).strip().lower() if match else ""
+            field = self._classify_label(label) if match else None
             parts = [line]
-            if field not in {"name", "phone", "address", "note"}:
+            if field not in {"name", "phone", "address", "note"} or names_payment(label):
                 line = take_delivery(line, delivery)
-                line, adjusted = strip_adjustments(line)
-                taken_off = taken_off or adjusted
-                parts = _SUM_AT_END_RE.split(line, maxsplit=1)
+                parts = [
+                    part
+                    for left in take_payments(line, payments)
+                    for part in _SUM_AT_END_RE.split(left, maxsplit=1)
+                ]
+            elif field == "note":
+                # The note stays as it is written, and what it says was paid still counts.
+                take_payments(line, payments)
             kept.extend(part for part in parts if part and not self._is_noise(part))
-        if taken_off:
-            result.warnings.append(MONEY_TAKEN_OFF)
         return kept
 
     # ----------------------------------------------------------------- noise --
@@ -853,7 +877,9 @@ class DeterministicOrderParser:
             return "amount:cod"
         if re.search(r"sub\s*-?\s*total|সাব\s*-?\s*টোটাল", label):
             return "amount:price"
-        if any(word in label for word in ("total", "amount", "মোট", "টোটাল")):
+        if any(word in label for word in ("total", "amount", "মোট", "টোটাল")) or re.search(
+            r"\b(?:sh?orbo)?mot\b", label
+        ):
             return "amount:total"
         return "amount:price"
 
@@ -862,7 +888,7 @@ class DeterministicOrderParser:
         for field, keywords in _LABELS.items():
             if any(keyword in raw_label for keyword in keywords):
                 return field
-        return None
+        return _BANGLISH_LABELS.get(raw_label)
 
     @staticmethod
     def _exact_label(raw_label: str) -> str | None:
@@ -876,6 +902,8 @@ class DeterministicOrderParser:
         fields: set[str] = set()
         for word in words:
             matched = {field for field, keywords in _LABELS.items() if word in keywords}
+            if word in _BANGLISH_LABELS:
+                matched.add(_BANGLISH_LABELS[word])
             if not matched:
                 return None
             fields |= matched
@@ -966,8 +994,9 @@ class DeterministicOrderParser:
         unlabelled: list[str],
         item_lines: dict[str, ParsedItem],
         result: ParsedOrder,
-    ) -> None:
-        """The COD the message states, or nothing.
+    ) -> str | None:
+        """The COD the message states, or nothing. Returns where it was read: the kind of
+        label, ``"loose"`` for an amount without one, or ``None``.
 
         What the prices and the delivery charge add up to is a calculation, not
         a statement; pricing does it (``chat_orders.service.price_pasted``), so
@@ -985,7 +1014,7 @@ class DeterministicOrderParser:
                     only.unit_price_paisa = amount
                     if separate_delivery:
                         # The price of the one piece; delivery comes on top.
-                        return
+                        return None
                 else:
                     self._unclear(result, AMOUNT_UNCLEAR)
             if kind != "amount:cod" and self._leaves_delivery_out(result, amount):
@@ -994,7 +1023,7 @@ class DeterministicOrderParser:
             # A labelled total is the seller's word. "Price: 2450" for two pieces is not.
             unclear = kind == "amount:price" and AMOUNT_UNCLEAR in result.warnings
             result.confidence["amount"] = FieldConfidence.LOW if unclear else FieldConfidence.EXACT
-            return
+            return kind
 
         phone_digits = {phone.lstrip("+")[-10:] for phone in result.phones}
         candidates: list[tuple[int, bool]] = []
@@ -1039,7 +1068,7 @@ class DeterministicOrderParser:
             result.confidence["amount"] = FieldConfidence.NONE
             if len(line_prices) > 1:
                 result.warnings.append(AMOUNT_NOT_WRITTEN)
-            return
+            return None
 
         with_currency = [value for value, marked in candidates if marked]
         if with_currency:
@@ -1059,6 +1088,150 @@ class DeterministicOrderParser:
         if self._leaves_delivery_out(result, result.cod_amount_paisa):
             result.confidence["amount"] = FieldConfidence.LOW
             self._unclear(result, DELIVERY_SEPARATE)
+        return "loose"
+
+    # ------------------------------------------------------------- payments --
+
+    def _settle(
+        self,
+        labelled: dict[str, list[str]],
+        payments: Payments,
+        kind: str | None,
+        result: ParsedOrder,
+    ) -> None:
+        """The COD once the message says what was paid, is due or was taken off (P0-03).
+
+        A written COD wins, then the amount written as due, then the total less what was
+        paid. Only amounts that agree with each other are certain. Anything worked out,
+        and anything that disagrees, is marked for the seller to check.
+        """
+        if not (payments.stated or payments.off):
+            return
+        result.payment_stated = payments.stated
+        stated = result.cod_amount_paisa
+        fee = 0 if result.delivery_included else (result.delivery_fee_paisa or 0)
+        bare = self._totals(labelled, None if kind == "amount:cod" else stated, result)
+        off = sum(payments.off)
+        bare |= {total - off for total in bare}
+        totals = bare | {total + fee for total in bare}
+        # "Advance 200, paid 500": both together, or 500 in all.
+        sums = {sum(payments.paid), max(payments.paid, default=0)}
+        if payments.paid:
+            result.paid_paisa = sum(payments.paid)
+
+        def adds_up(cod: int, whole: set[int] = totals) -> bool:
+            fits = [paid for paid in sorted(sums, reverse=True) if cod + paid in whole]
+            if fits and payments.paid:
+                result.paid_paisa = fits[0]
+            return bool(fits)
+
+        known = bool(totals) and bool(payments.paid or payments.off)
+        if kind == "amount:cod" and stated is not None:
+            agrees = payments.due == [stated]
+            clash = (
+                (bool(payments.due) and not agrees)
+                or (payments.full and stated > 0)
+                or (known and bool(payments.paid) and not adds_up(stated))
+            )
+            if clash:
+                self._doubt(result, PAYMENT_CONFLICT, FieldConfidence.LOW)
+            elif payments.stated and not (agrees or (known and adds_up(stated))):
+                # "COD 1200, advance 200": before or after the advance?
+                self._doubt(result, MONEY_TAKEN_OFF, FieldConfidence.LOW)
+            elif payments.off and not adds_up(stated):
+                result.warnings.append(MONEY_TAKEN_OFF)
+            return
+        if payments.due:
+            self._settle_due(payments, known, totals, bare, adds_up, fee, result)
+            return
+        if not payments.stated:
+            # A discount alone. A total that the prices less the discount make is after it.
+            after = self._priced(result)
+            if stated is None or after is None or stated not in {after - off, after - off + fee}:
+                self._doubt(result, MONEY_TAKEN_OFF, FieldConfidence.MEDIUM)
+            return
+        if payments.full and not payments.paid:
+            result.cod_amount_paisa = 0
+            self._doubt(result, PAID_IN_FULL, FieldConfidence.MEDIUM)
+            return
+        if stated is None or not payments.paid:
+            # No total to take it from, or no amount to take. Pricing may know the total.
+            self._doubt(result, MONEY_TAKEN_OFF, FieldConfidence.LOW)
+            return
+        left = stated - sum(payments.paid)
+        if left <= 0 < fee and left + fee >= 0:
+            left += fee  # The goods are paid for; delivery is what is left.
+        if left < 0:
+            self._doubt(result, PAYMENT_CONFLICT, FieldConfidence.LOW)
+            return
+        result.cod_amount_paisa = left
+        self._doubt(result, MONEY_TAKEN_OFF if left else PAID_IN_FULL, FieldConfidence.MEDIUM)
+
+    def _settle_due(
+        self,
+        payments: Payments,
+        known: bool,
+        totals: set[int],
+        bare: set[int],
+        adds_up: Callable[..., bool],
+        fee: int,
+        result: ParsedOrder,
+    ) -> None:
+        """The amount written as due is the COD; the rest of the message only checks it."""
+        due = max(payments.due)
+        result.cod_amount_paisa = due
+        fits = known and adds_up(due)
+        if (
+            len(payments.due) > 1
+            or (payments.full and due > 0)
+            or (known and not fits)
+            or (bool(totals) and due > max(totals))
+        ):
+            self._doubt(result, PAYMENT_CONFLICT, FieldConfidence.LOW)
+            return
+        certain = fits or due in totals or (payments.full and due == 0)
+        result.confidence["amount"] = FieldConfidence.EXACT if certain else FieldConfidence.HIGH
+        if fee and not adds_up(due, {total + fee for total in bare}):
+            # Is the delivery charge in what is due?
+            self._doubt(result, DELIVERY_SEPARATE, FieldConfidence.MEDIUM)
+        elif DELIVERY_SEPARATE in result.warnings:
+            result.warnings.remove(DELIVERY_SEPARATE)
+            if AMOUNT_UNCLEAR not in result.warnings:
+                result.uncertain_fields.remove("amount")
+
+    def _totals(
+        self, labelled: dict[str, list[str]], stated: int | None, result: ParsedOrder
+    ) -> set[int]:
+        """What the whole order may cost by the message's own amounts."""
+        if labelled.get("amount:total"):
+            total = self._first_amount(labelled["amount:total"][0])
+            if total is not None:
+                return {total}
+        pieces = sum(item.quantity for item in result.items) or 1
+        price = (
+            self._first_amount(labelled["amount:price"][0])
+            if labelled.get("amount:price")
+            else None
+        )
+        found = {stated, self._priced(result)}
+        if price is not None:
+            found |= {price, price * pieces}
+        return {total for total in found if total is not None}
+
+    @staticmethod
+    def _priced(result: ParsedOrder) -> int | None:
+        """The items at the prices written for them, when each has one."""
+        prices = [item.unit_price_paisa for item in result.items]
+        if not prices or any(price is None for price in prices):
+            return None
+        return sum((item.unit_price_paisa or 0) * item.quantity for item in result.items)
+
+    def _doubt(self, result: ParsedOrder, warning: str, most: float) -> None:
+        """The seller has to look at the COD, and nothing may call it certain."""
+        self._unclear(result, warning)
+        if result.cod_amount_paisa is not None:
+            now = result.confidence.get("amount", FieldConfidence.NONE)
+            result.confidence["amount"] = min(now, most) if now else most
 
     @staticmethod
     def _leaves_delivery_out(result: ParsedOrder, amount: int) -> bool:

@@ -163,6 +163,8 @@ class Row:
     on_time_of: str | None = None
     arrive_bps: int | None = None
     arrive_of: str | None = None
+    #: How many of their videos a shop can watch on their page.
+    videos: int = 0
 
     def on(self, platform: str | None) -> list[dict[str, Any]]:
         return [s for s in self.stats if platform is None or s.get("platform") == platform]
@@ -215,6 +217,7 @@ async def load(
             m.rating,
             m.delivered_band,
             m.channel_stats,
+            *([m.videos] if handles is not None else []),
             m.rate_card,
             m.rate_from_paisa,
             m.availability,
@@ -267,6 +270,7 @@ async def load(
             reviews=r.reviews,
             tenant_id=r.tenant_id,
             hire_open=r.tenant_id in hiring,
+            videos=len(r.videos or []) if handles is not None else 0,
             **proof_view(r.proof, r.hire_record),
         )
         for r in found

@@ -9,13 +9,14 @@ import { errorMessage, parseNoteKey, pasteMoney, pastePrefill, type OrderPrefill
 import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { parseWarningKey } from '@/lib/shop-switches';
+import { useApi } from '@/lib/useApi';
 
 /**
  * Paste → Detect: the mobile Inbox's manual fallback, on the desktop.
  *
- * The text goes to `POST /orders/parse` — the same deterministic, offline
- * parser the phone uses, with no model and no network. Nothing is created
- * here: the seller sees what was found, how sure the parser is, and every
+ * The text goes to `POST /orders/parse`, the parser the phone uses: our own rules
+ * first, and a model for what they cannot read when the shop has AI reading on. The
+ * line under the box says which of the two this shop has. Nothing is created here: the seller sees what was found, how sure the parser is, and every
  * warning, then reviews it in the normal order composer before saving. A field
  * the parser is unsure about comes back empty rather than guessed.
  */
@@ -25,12 +26,16 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
   const [result, setResult] = useState<ParseResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  // An older API or an error says nothing: then nothing is claimed about AI either.
+  const reader = useApi<{ ai: boolean }>('/orders/parse/reader');
 
   async function detect(event: FormEvent) {
     event.preventDefault();
     if (!text.trim()) return;
     setBusy(true);
     setError(null);
+    setChecked(false);
     try {
       setResult(await api.post<ParseResult>('/orders/parse', { text }));
     } catch (caught) {
@@ -52,6 +57,8 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
   const confidence = (field: string) => {
     const value = result?.confidence[field];
     if (value === undefined) return null;
+    // A number would read as sure: this one the seller has to look at.
+    if (result?.uncertain_fields?.includes(field)) return <Chip label={t('pd.codCheck')} tone="warn" />;
     const percent = Math.round(value * 100);
     return <Chip label={`${percent}%`} tone={percent >= 80 ? 'good' : percent >= 50 ? 'warn' : 'bad'} />;
   };
@@ -68,7 +75,13 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
             value={text}
             placeholder={t('pd.placeholder')}
             onChange={(event) => setText(event.target.value)}
+            aria-describedby={reader.data ? 'paste-reader' : undefined}
           />
+          {reader.data ? (
+            <span className="card__hint" id="paste-reader" data-testid="paste-reader" data-ai={reader.data.ai}>
+              {t(reader.data.ai ? 'pd.ai.on' : 'pd.ai.off')}
+            </span>
+          ) : null}
           <span className="field__hint">{t('pd.hint')}</span>
         </label>
         {error ? <p className="formerror">{error}</p> : null}
@@ -147,8 +160,13 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
                   {t('orders.cod')} {money?.written ? confidence('amount') : null}
                 </>
               }
-              value={money && money.cod !== null ? `${taka(money.cod)} (${t(money.written ? 'pd.codWritten' : 'pd.codCalculated')})` : '—'}
+              value={
+                money && money.cod !== null
+                  ? `${taka(money.cod)} (${t(money.confirm ? 'pd.codCheck' : money.written ? 'pd.codWritten' : 'pd.codCalculated')})`
+                  : '—'
+              }
             />
+            {money && money.paid !== null ? <Row label={t('pd.paid')} value={taka(money.paid)} /> : null}
             {money && money.cod !== null && money.differs !== null ? (
               <div className="notice notice--warn" data-testid="paste-cod-mismatch">
                 {t('pd.codDiffers', { written: taka(money.cod), sum: taka(money.differs) })}
@@ -163,7 +181,13 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
             <p className="card__hint" style={{ marginTop: 10 }}>
               {t('pd.reviewNote')}
             </p>
-            <button type="button" className="btn btn--primary" onClick={review}>
+            {money?.confirm ? (
+              <label className="choice" data-testid="paste-confirm-cod">
+                <input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />{' '}
+                {money.cod !== null ? t('pd.confirmCod', { cod: taka(money.cod) }) : t('pd.confirmNoCod')}
+              </label>
+            ) : null}
+            <button type="button" className="btn btn--primary" onClick={review} disabled={money?.confirm && !checked} data-testid="paste-review">
               {t('pd.review')}
             </button>
           </>

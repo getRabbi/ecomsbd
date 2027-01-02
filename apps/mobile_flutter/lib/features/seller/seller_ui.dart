@@ -1129,14 +1129,17 @@ class SlCheck extends StatelessWidget {
 
 /// The ring of how full the shop page is.
 class SlRing extends StatelessWidget {
-  const SlRing(this.percent, {this.size = 32, super.key});
+  const SlRing(this.percent, {this.size = 32, this.label, super.key});
 
   final int percent;
+
+  /// What it counts, when that is not a percentage.
+  final String? label;
   final double size;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: context.digits('$percent%'),
+    label: label ?? context.digits('$percent%'),
     child: SizedBox.square(
       dimension: size,
       child: Padding(

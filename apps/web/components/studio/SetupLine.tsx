@@ -7,6 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { verificationState, type NetworkAccess } from '@/lib/personas';
 import { readPref, writePref } from '@/lib/prefs';
+import { shownFirst } from '@/lib/standing';
 import { hideUntil, SAID, setupLine, setupPref, showSetup, type SetupKey, type SetupLine as LineOf, type SetupStep } from '@/lib/setup-line';
 
 import { useSums } from './parts';
@@ -53,19 +54,22 @@ export function HideButton({ label, onClick }: { label: string; onClick: () => v
  */
 export function SetupLine({ access, basics, tenantId }: { access: NetworkAccess; basics: boolean; tenantId: string }) {
   const { t, num } = useSums();
-  const line = access.setup ? setupLine(access.setup, basics) : null;
+  const first = shownFirst(access);
+  const line = access.setup ? setupLine(access.setup, basics, first) : null;
   const change = verificationState(access) === 'NEEDS_CHANGES';
   const { shown, close, hide } = useSetupShown(line, setupPref(tenantId), change);
   if (!line || !shown) return null;
 
   const { score } = line;
   const main = change ? null : line.main;
+  // What shops cannot find them without says so, on a phone too.
+  const why = main && first.includes(main.key) ? t(`sd.why.${main.key as 'photo' | 'channel' | 'blue_tick'}`) : null;
   const body = change
     ? (access.verification?.reason ?? access.reason ?? '')
     : line.kind === 'complete'
       ? t('su.completeLine')
       : main
-        ? t(`su.line.${main.key}`)
+        ? (why ?? t(`su.line.${main.key}`))
         : t('su.waiting');
   return (
     <section className="sf-setup" aria-label={t('su.label')} data-testid="setup-line" data-kind={change ? 'change' : line.kind}>
@@ -74,7 +78,7 @@ export function SetupLine({ access, basics, tenantId }: { access: NetworkAccess;
       </span>
       <p className="sf-setup__words">
         <b>{change ? t('su.changes') : line.kind === 'complete' ? t('su.complete') : t('su.done', { n: score })}</b> <span>{body}</span>
-        {line.kind === 'todo' && !change ? <span className="sf-narrow">{t('su.left', { n: line.left })}</span> : null}
+        {line.kind === 'todo' && !change ? <span className="sf-narrow">{why ?? t('su.left', { n: line.left })}</span> : null}
       </p>
       {change ? null : (
         <span className="sf-setup__small">

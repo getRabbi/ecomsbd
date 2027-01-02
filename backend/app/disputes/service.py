@@ -15,7 +15,8 @@ or ``WITHDRAWN``:
   re-attribute and adjustment rows with balanced ledger entries (never an
   edit); a commission stays frozen while another open dispute names it;
 * a workspace opens at most 3 disputes in 30 days; support may open one on its
-  behalf beyond that (the "support override").
+  behalf beyond that (the "support override"). "I was not paid" is never refused
+  for that limit: silence would settle the payment.
 """
 
 from __future__ import annotations
@@ -273,7 +274,7 @@ class DisputeService:
             raise NotFoundError("Not found")
         if dispute_kind == DisputeKind.NON_PAYMENT and side is not Party.CREATOR:
             raise ForbiddenError("Only the creator says a statement was not paid")
-        if not support:
+        if not support and dispute_kind != DisputeKind.NON_PAYMENT:
             await self._require_allowance(tenant_id or target[side.value.lower()], side)
         open_one = await self._db.scalar(
             sa.select(MarketDispute.id).where(
@@ -629,8 +630,10 @@ class DisputeService:
         if dispute.statement_id is not None:
             from app.market_ledger.statements import StatementService
 
+            # Only a rejected "I was not paid" says that the money arrived.
+            paid = False if upheld else (True if kind == DisputeKind.NON_PAYMENT else None)
             await StatementService(self._db, self._settings, actor=_SUPPORT).after_dispute(
-                dispute.statement_id, paid=not upheld
+                dispute.statement_id, paid=paid
             )
         # WP-M6.4: the sponsored fee a deal dispute held.
         await self._sponsorships().after_dispute(

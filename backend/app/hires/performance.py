@@ -179,6 +179,8 @@ async def hire_performance(
     return {
         "hire_id": hire.id,
         **out,
+        #: When we last looked whether the hire's post is up. Ours, not a TikTok number.
+        "checked_at": row.last_read_at,
         #: Why TikTok's numbers are not in this answer, if they are kept back.
         "withheld": withheld,
         #: Why this hire's money waits for a person, if it does.

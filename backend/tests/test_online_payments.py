@@ -302,7 +302,7 @@ async def test_a_wrong_form_is_refused_without_repeating_it(
 
 
 async def test_who_may_pay_for_what(
-    client: AsyncClient, unique_phone: str, eps_server: Eps
+    client: AsyncClient, unique_phone: str, other_phones: tuple[str, str], eps_server: Eps
 ) -> None:
     shop = await web_shop(client, unique_phone)
     started = await start(client, shop)
@@ -310,7 +310,7 @@ async def test_who_may_pay_for_what(
     assert (await client.post(START, json=order())).status_code == 401
     assert (await client.get(f"{HISTORY}/{number}")).status_code == 401
 
-    packer = await _member_session(client, shop, "01711" + unique_phone[-6:], TenantRole.PACKER)
+    packer = await _member_session(client, shop, other_phones[0], TenantRole.PACKER)
     await as_browser(packer)
     for refused in (
         await client.post(START, json=order(), headers=web(packer)),
@@ -319,7 +319,7 @@ async def test_who_may_pay_for_what(
     ):
         assert refused.status_code == 403, refused.text
 
-    stranger = await web_shop(client, "01712" + unique_phone[-6:])
+    stranger = await web_shop(client, other_phones[1])
     for foreign in (number, "1" * 20, "123", "return"):
         gone = await client.get(f"{HISTORY}/{foreign}", headers=web(stranger))
         assert gone.status_code == 404, foreign

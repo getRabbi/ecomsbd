@@ -17,7 +17,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.tenancy import allow_cross_tenant
 
-__all__ = ["CREATOR_FIELDS", "SHOP_FIELDS", "creator_completeness", "shop_completeness"]
+__all__ = [
+    "CREATOR_FIELDS",
+    "SHOP_FIELDS",
+    "creator_completeness",
+    "creator_meter",
+    "shop_completeness",
+]
 
 SHOP_FIELDS = ("logo", "cover", "about", "category", "links", "city")
 CREATOR_FIELDS = ("photo", "bio", "niches", "districts", "channel", "posts")
@@ -72,6 +78,20 @@ async def shop_completeness(
     return _meter(done, SHOP_FIELDS), int(followers), bool(live)
 
 
+def creator_meter(profile: Any, channels: int, posts: int) -> dict[str, Any]:
+    """What makes better matches of a creator, filled in or not. ``channels``: typed in by
+    hand, or connected by signing in."""
+    done = {
+        "photo": bool(profile and profile.avatar_key),
+        "bio": bool(profile and (profile.bio_en or profile.bio_bn)),
+        "niches": bool(profile and profile.niches),
+        "districts": bool(profile and profile.audience_districts),
+        "channel": channels > 0,
+        "posts": posts >= MIN_POSTS,
+    }
+    return _meter(done, CREATOR_FIELDS)
+
+
 async def creator_completeness(
     db: AsyncSession, tenant_id: uuid.UUID
 ) -> tuple[dict[str, Any], int]:
@@ -107,12 +127,4 @@ async def creator_completeness(
             )
         ).first()
     profile, channels, posts, followers = row if row else (None, 0, 0, 0)
-    done = {
-        "photo": bool(profile and profile.avatar_key),
-        "bio": bool(profile and (profile.bio_en or profile.bio_bn)),
-        "niches": bool(profile and profile.niches),
-        "districts": bool(profile and profile.audience_districts),
-        "channel": channels > 0,
-        "posts": posts >= MIN_POSTS,
-    }
-    return _meter(done, CREATOR_FIELDS), int(followers)
+    return creator_meter(profile, channels, posts), int(followers)

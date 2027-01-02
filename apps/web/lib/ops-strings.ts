@@ -43,6 +43,8 @@ export const opsEn = {
   'pd.w.deliverySeparate': 'The delivery charge is written separately. Check that the COD includes it.',
   'pd.w.deliveryUnclear': 'The delivery charge is not clear. Check it.',
   'pd.w.takenOff': 'An advance or a discount is mentioned. Check the COD.',
+  'pd.w.paymentConflict': 'The total, the paid and the due amounts do not add up. Check the COD.',
+  'pd.w.paidInFull': 'The message says all of it is paid. Check that nothing is left to collect.',
   'pd.w.unreadable': 'Could not read this message. Fill in the order yourself.',
 
   // Order detail
@@ -315,6 +317,8 @@ export const opsBn: Record<keyof typeof opsEn, string> = {
   'pd.w.deliverySeparate': 'ডেলিভারি চার্জ আলাদা লেখা। COD-এর মধ্যে এটি ধরা আছে কি না দেখে নিন।',
   'pd.w.deliveryUnclear': 'ডেলিভারি চার্জ পরিষ্কার নয়। দেখে নিন।',
   'pd.w.takenOff': 'অগ্রিম বা ছাড়ের কথা আছে। COD দেখে নিন।',
+  'pd.w.paymentConflict': 'মোট, পরিশোধ আর বাকি টাকার হিসাব মিলছে না। COD দেখে নিন।',
+  'pd.w.paidInFull': 'মেসেজে পুরো টাকা পরিশোধের কথা আছে। আর কিছু নেওয়া বাকি আছে কি না দেখে নিন।',
   'pd.w.unreadable': 'মেসেজটি পড়া যায়নি। অর্ডারটি নিজে লিখুন।',
 
   'od.to.CONFIRMED': 'নিশ্চিত করুন',

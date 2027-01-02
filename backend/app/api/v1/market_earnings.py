@@ -52,6 +52,7 @@ from app.market.contracts import ContractService
 from app.market.deal_models import MarketContract
 from app.market.models import MarketListing
 from app.market.terms import TermsV1
+from app.market_ledger.statements import next_period_end
 from app.tenants.models import TenantKind
 from app.tenants.roles import Permission
 
@@ -206,6 +207,8 @@ async def earnings_summary(
         or 0
     )
     now = utc_now()
+    # Part of ``due``: the return time is over, and no weekly list has it yet.
+    ready = [row for row in rows if row.state == CommissionState.RELEASABLE]
     months: dict[str, int] = {}
     for offset in range(5, -1, -1):
         local = (now + timedelta(hours=6)).replace(day=1)
@@ -237,6 +240,10 @@ async def earnings_summary(
         "open_clawbacks_paisa": clawbacks,
         "months": [{"month": key, "earned_paisa": value} for key, value in months.items()],
         "next_releases": upcoming,
+        "eligible": {
+            "count": len(ready),
+            "amount_paisa": sum(row.net_to_creator_paisa for row in ready),
+        },
         "hires_paid": await _hires_paid(db, principal.require_tenant()),
         **await _money_side(db, settings, principal.require_tenant()),
     }
@@ -267,7 +274,7 @@ async def _money_side(db: DbSession, settings: SettingsDep, creator: uuid.UUID) 
     from app.market_ledger.escrow import EscrowService
 
     if not await FeatureFlagService(db).is_enabled(FlagKey.MARKET_ESCROW_ENABLED):
-        return {"settlement_mode": "DIRECT"}
+        return {"settlement_mode": "DIRECT", "next_statement_at": next_period_end(utc_now())}
     return {
         "settlement_mode": "ESCROW",
         "balance": await EscrowService(db, settings).creator_view(creator),

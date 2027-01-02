@@ -11,7 +11,7 @@ import { keepLastWords } from '@/lib/site-text';
 import { siteWords } from '@/lib/site-words';
 
 import { Glyph } from './glyphs';
-import { Endings, FeeGlance, LiveStrip, MonthCalc, ROLE_BOOT, RoleSwitch, Settled } from './HomeLive';
+import { Endings, FeeGlance, LiveStrip, MoneyDays, MonthCalc, ROLE_BOOT, RoleSwitch, Settled } from './HomeLive';
 import { creatorSignup, sellerSignup } from './links';
 import { FaqList, PriceText, type FaqItem } from './prices';
 import { SiteShell } from './SiteChrome';
@@ -145,7 +145,7 @@ function More({ locale, t }: { locale: SiteLocale; t: HomeWords['more'] }) {
   const head = (card: { title: string; line: string }, escrow?: string) => (
     <div>
       <h3>{card.title}</h3>
-      <p>{escrow ? <Settled direct={card.line} escrow={escrow} /> : card.line}</p>
+      <p>{escrow ? <Settled direct={<PriceText text={card.line} />} escrow={<PriceText text={escrow} />} /> : card.line}</p>
     </div>
   );
   const payments = (label: string, rows: { name: string; line: string }[], amounts: number[]) => (
@@ -367,6 +367,7 @@ export function HomeBody({ locale, config }: { locale: SiteLocale; config: SiteC
         <Hero locale={locale} t={t} couriers={courierNames(config, locale)} />
         <section className={`${h.wrap} ${h.block}`} aria-labelledby="route-title" id="route">
           <Endings t={t.route} />
+          <MoneyDays />
         </section>
         <LiveStrip t={t.live} locale={locale} />
         <section className={h.dark} aria-label={`${t.calc.seller.title} / ${t.calc.creator.title}`} id="calculator">

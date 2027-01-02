@@ -5,7 +5,9 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 import { SponsoredCard, SponsoredOfferForm } from '@/components/market/SponsoredCard';
+import { useNetworkAccess } from '@/components/network/Access';
 import { ChatHead, QuickAnswers } from '@/components/studio/ChatHead';
+import { NotShown } from '@/components/studio/Standing';
 import { Card, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
@@ -45,15 +47,18 @@ export function DealInbox() {
         {threads.error ? <ErrorState error={threads.error} onRetry={threads.reload} /> : null}
         {!threads.data && !threads.error ? <LoadingBlock rows={4} columns={1} /> : null}
         {threads.data && items.length === 0 ? (
-          <EmptyState
-            title={t('deal.inbox.empty')}
-            hint={t('inbox.emptyCreator')}
-            action={
-              <Link className="btn btn--sm" href="/studio/opportunities">
-                {t('pal.st.findDeals')}
-              </Link>
-            }
-          />
+          <>
+            <EmptyState
+              title={t('deal.inbox.empty')}
+              hint={t('inbox.emptyCreator')}
+              action={
+                <Link className="btn btn--sm" href="/studio/opportunities">
+                  {t('pal.st.findDeals')}
+                </Link>
+              }
+            />
+            <WhyNobodyWrites />
+          </>
         ) : null}
         <ul className="inbox__threads">
           {items.map((thread) => {
@@ -339,4 +344,9 @@ function Message({
       ) : null}
     </li>
   );
+}
+
+/** Asked only when there is no chat: a creator whom shops cannot find gets no first message. */
+function WhyNobodyWrites() {
+  return <NotShown access={useNetworkAccess().data} />;
 }

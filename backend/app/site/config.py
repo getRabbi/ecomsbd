@@ -28,6 +28,7 @@ from app.common.feature_flags import COURIER_PROVIDER_FLAGS, FeatureFlagService,
 from app.core.clock import utc_now
 from app.core.config import Settings
 from app.entitlements.catalog import Entitlement, PlanCode, plan_catalog
+from app.market_ledger.statements import AUTO_CONFIRM_DAYS, STATEMENT_WEEKDAY
 from app.pricing.service import Version, active, upcoming
 from app.promotions.offers import site_offers
 from app.social.port import get_manifest
@@ -164,6 +165,8 @@ def _pricing(version: Version, upcoming: Version | None = None) -> dict[str, Any
         #: The next version, when one is scheduled: the "From {date}" banner.
         "next": later,
         "version": version.number,
+        #: Since when these prices count; a deal made before keeps its own fee.
+        "effective_from": version.effective_from.isoformat(),
         "seller_fee_bps": body["seller_fee_bps"],
         "creator_fee_bps": body["creator_fee_bps"],
         # Not from ``body``: a dump leaves it out while it is 0.
@@ -173,6 +176,21 @@ def _pricing(version: Version, upcoming: Version | None = None) -> dict[str, Any
         "benefits": body["benefits"],
         "ad_bonus": body["ad_bonus"],
         "packs": body["packs"],
+    }
+
+
+def _timeline(settings: Settings, disputes: bool) -> dict[str, Any]:
+    """When the money of a delivered order moves, from the settings the ledger obeys."""
+    return {
+        #: The usual return time; a category or a deal may have a longer one, and each
+        #: order shows its own day.
+        "hold_days": settings.market_hold_default_days,
+        #: Monday is 0: the day the weekly lists close.
+        "statement_weekday": STATEMENT_WEEKDAY,
+        "statement_due_days": settings.market_statement_due_days,
+        #: After so many days without an answer a sent payment counts as received;
+        #: ``None`` = it waits for the creator.
+        "confirm_days": AUTO_CONFIRM_DAYS if disputes else None,
     }
 
 
@@ -228,6 +246,7 @@ async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, A
     swarm = hire and await on(FlagKey.HIRE_SWARM_ENABLED)
     cpm = hire and await on(FlagKey.HIRE_CPM_ENABLED)
     escrow = settings.market_settlement_mode == "ESCROW" and await on(FlagKey.MARKET_ESCROW_ENABLED)
+    disputes = await on(FlagKey.MARKET_DISPUTES_ENABLED)
     youtube = await on(FlagKey.SOCIAL_YOUTUBE_ENABLED)
     # Creators can connect Facebook, Instagram and TikTok before anything is paid by their
     # views: until the manifest says so, the site promises no verified views there.
@@ -283,10 +302,11 @@ async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, A
             "escrow_live": escrow,
             # Every shop on the web can pay online; one pilot shop does not count.
             "online_payments": settings.eps_configured and await on(FlagKey.EPS_PAYMENTS_ENABLED),
+            "timeline": _timeline(settings, disputes),
         },
         # For older clients: everything is open and no plan is sold.
         "billing": {"free_launch": True, "purchases": False},
-        "disputes": await on(FlagKey.MARKET_DISPUTES_ENABLED),
+        "disputes": disputes,
         "verified_platforms": platforms,
         "couriers": couriers,
         "status": status,

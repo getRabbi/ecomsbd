@@ -331,6 +331,9 @@ const List<String> firstSteps = <String>[
   'invites',
 ];
 
+/// What to do so that a creator can be invited; `live`: nothing, a product is on.
+enum SellingState { live, resume, review, draft, post }
+
 @immutable
 class SellerHomeAnswer {
   const SellerHomeAnswer({
@@ -342,6 +345,7 @@ class SellerHomeAnswer {
     this.invited = 0,
     this.invitesWanted = 3,
     this.needs = const <SellerNeed>[],
+    this.selling,
     this.totals,
     this.creators = const <CreatorModel>[],
   });
@@ -364,6 +368,12 @@ class SellerHomeAnswer {
         for (final row in jsonRows(json['needs']))
           if (needKinds.contains(row['kind'])) SellerNeed.fromJson(row),
       ],
+      selling: json['selling'] is Json
+          ? <String, int>{
+              for (final row in (json['selling'] as Json).entries)
+                row.key: _int(row.value) ?? 0,
+            }
+          : null,
       totals: HomeTotals.of(json['totals']),
       creators: <CreatorModel>[
         for (final row in jsonRows(json['creators']))
@@ -380,6 +390,19 @@ class SellerHomeAnswer {
   final int invited;
   final int invitesWanted;
   final List<SellerNeed> needs;
+
+  /// Products by state (`live`, `paused`, `review`, `drafts`); `null` from an older API.
+  final Map<String, int>? selling;
+
+  /// Whether the shop has a product to invite creators to now. A step that was done once
+  /// stays done; a product that ended or is paused cannot be sold.
+  SellingState get sellingNow {
+    int of(String key) => selling?[key] ?? 0;
+    if (selling == null || of('live') > 0) return SellingState.live;
+    if (of('paused') > 0) return SellingState.resume;
+    if (of('review') > 0) return SellingState.review;
+    return of('drafts') > 0 ? SellingState.draft : SellingState.post;
+  }
 
   /// `null` before the first order through a creator.
   final HomeTotals? totals;
@@ -401,6 +424,14 @@ PageStand pageStand(SellerHomeAnswer home) {
 
 /// Which of the four steps has the one strong button: the first the shop can do now.
 String? mainStep(SellerHomeAnswer home) {
+  final step = _firstOpen(home);
+  final now = home.sellingNow;
+  // Nobody can be invited while no product is live, whatever was posted before.
+  if (step != 'invites' || now == SellingState.live) return step;
+  return now == SellingState.review ? null : 'product';
+}
+
+String? _firstOpen(SellerHomeAnswer home) {
   final page = pageStand(home);
   for (final entry in home.steps.entries) {
     final open = entry.key == 'shop_page'

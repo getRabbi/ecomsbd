@@ -142,11 +142,13 @@ test('the panel keeps TikTok numbers, our sums and the shop’s orders apart', (
 
 test('the shop of a hire gets its own orders and the reason, not one TikTok number', () => {
   const sales = { clicks: 9, clicks_human: 8, orders: 2, orders_confirmed: 1, conversion_bps: 2500, revenue_paisa: 90000, commission_paisa: 9000, spent_paisa: 0, committed_paisa: 50000, roi_bps: 18000 };
-  const kept = perf({ tiktok: null, series: [], withheld: 'TIKTOK_APP_APPROVAL_REQUIRED', sales, health: { status: 'WAITING', followed: false, every_minutes: null, next_read_at: null } });
+  const kept = perf({ tiktok: null, series: [], checked_at: '2026-12-29T04:00:00Z', withheld: 'TIKTOK_APP_APPROVAL_REQUIRED', sales, health: { status: 'WAITING', followed: false, every_minutes: null, next_read_at: null } });
   for (const locale of ['en', 'bn']) {
     const say = words[locale];
     const html = panel(kept, locale, { refreshPath: '/r' });
     for (const key of ['tt.perf.withheld', 'tt.perf.open', 'tt.sales.title']) assert.ok(html.includes(say[key]), key);
+    // Its link, and when we last saw the post up: ours to tell.
+    assert.ok(html.includes(fill(say['tt.perf.up'], { time: whenLine('2026-12-29T04:00:00Z', locale) })));
     for (const key of ['tt.perf.none', 'tt.perf.derived']) assert.ok(!html.includes(say[key]), key);
     assert.ok(!html.includes(`>${say['tt.refresh']}<`) && !html.includes('<dd>'));
   }
@@ -174,40 +176,42 @@ const account = (over = {}) => ({
   profile: { channel_row_id: 'r1', display_name: 'Rima', username: 'rima', avatar_url: null, bio: 'Books', is_verified: true, followers: 1200, following: 3, likes_total: null, video_count: 14, profile_url: 'https://www.tiktok.com/@rima', read_at: '2026-12-29T03:00:00Z' },
   ...over,
 });
-function card(data, locale = 'en') {
+function card(one, locale = 'en', canConnect = true) {
   const parts = { ...base(locale), './VideoPicker': { VideoPicker: () => null } };
-  return renderToStaticMarkup(createElement(load('components/tiktok/TikTokCard.tsx', parts).TikTokCard, {
-    overview: { data, error: null, reload: () => undefined }, onConnect: () => undefined, onChanged: () => undefined,
+  return renderToStaticMarkup(createElement(load('components/tiktok/TikTokCard.tsx', parts).TikTokAccountCard, {
+    account: one, canConnect, onConnect: () => undefined, onChanged: () => undefined,
   }));
 }
-const overview = (over = {}) => ({ available: true, reason: null, sandbox: false, scopes: SCOPES, accounts: [], ...over });
-
-test('before connecting, the creator reads what is asked, why, and how to leave', () => {
-  for (const locale of ['en', 'bn']) {
-    const html = card(overview(), locale);
-    for (const scope of SCOPES) assert.ok(html.includes(words[locale][`tt.scope.${scope}`]), scope);
-    for (const key of ['tt.connect', 'tt.use', 'tt.store', 'tt.leave', 'tt.privacy']) assert.ok(html.includes(words[locale][key]), key);
-    assert.ok(html.includes('href="https://ecomsbd.com/privacy-policy"'));
-  }
-  const off = card(overview({ available: false, reason: 'OFF' }));
-  assert.ok(off.includes(tiktokEn['tt.off']) && !off.includes('<button'));
-  // TikTok approved the app on 2026-12-30: a closed card no longer blames the approval.
-  assert.ok(!/approv/i.test(tiktokEn['tt.off']) && !tiktokBn['tt.off'].includes('অনুমোদন'));
-});
 
 test('a connected account shows only what TikTok gave', () => {
-  const html = card(overview({ accounts: [account()] }));
+  const html = card(account());
   for (const text of ['Rima', '@rima', 'Books', '1,200', '14', tiktokEn['tt.verified'], tiktokEn['tt.live'], tiktokEn['tt.choose'], tiktokEn['tt.refresh'], tiktokEn['tt.disconnect']])
     assert.ok(html.includes(text), text);
   // Another account is added on the accounts card, the same way as for the other platforms.
-  assert.ok(!html.includes(tiktokEn['tt.connect']));
   assert.match(src('components/social/ConnectAccounts.tsx'), /sc\.another/);
   assert.ok(html.includes('<dd>—</dd>') && !html.includes(tiktokEn['tt.reconnect']) && !html.includes(tiktokEn['tt.sandboxNote']));
-  const partial = card(overview({ sandbox: true, accounts: [account({ sandbox: true, missing_scopes: ['video.list'] })] }));
+  const partial = card(account({ sandbox: true, missing_scopes: ['video.list'] }));
   assert.ok(partial.includes(tiktokEn['tt.missing']) && partial.includes(tiktokEn['tt.reconnect']) && partial.includes(tiktokEn['tt.sandboxNote']));
   assert.ok(!partial.includes(tiktokEn['tt.choose']));
-  const expired = card(overview({ accounts: [account({ status: 'EXPIRED' })] }));
+  const expired = card(account({ status: 'EXPIRED' }));
   assert.ok(expired.includes(tiktokEn['tt.expiredNote']) && expired.includes(tiktokEn['tt.reconnect']) && !expired.includes(`>${tiktokEn['tt.refresh']}<`));
+  assert.ok(expired.includes(`>${tiktokEn['tt.reconnect']}</button>`) && !card(account({ status: 'EXPIRED' }), 'en', false).includes(`>${tiktokEn['tt.reconnect']}</button>`));
+});
+
+test('the account and its videos each say when they were read, and neither says live', () => {
+  const at = { account: '2026-12-29T01:00:00Z', videos: '2026-12-29T03:00:00Z', connection: '2026-12-29T05:00:00Z' };
+  const one = account({ last_synced_at: at.connection, videos: { count: 2, read_at: at.videos } });
+  one.profile = { ...one.profile, read_at: at.account };
+  for (const locale of ['en', 'bn']) {
+    const say = words[locale];
+    const html = card(one, locale);
+    assert.ok(html.includes(fill(say['tt.synced'], { time: whenLine(at.account, locale) })));
+    assert.ok(html.includes(fill(say['tt.chosenRead'], { time: whenLine(at.videos, locale) })) && html.includes(say['tt.chosenHow']));
+    // A reading of a video moves the connection's time; it says nothing about the followers.
+    assert.ok(!html.includes(whenLine(at.connection, locale)));
+  }
+  assert.ok(card({ ...one, videos: { count: 0, read_at: null } }).includes(tiktokEn['tt.chosenNone']));
+  for (const text of Object.values(tiktokEn)) assert.ok(!/real.?time|instant/i.test(text), text);
 });
 
 test('the page finishes a connection with one POST and takes the ticket out of the address', () => {

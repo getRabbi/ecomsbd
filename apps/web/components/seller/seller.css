@@ -883,6 +883,10 @@
 .sf-card.sl-compare {
   border-color: #f6cdb9;
 }
+.sl-compare .sl-checked {
+  display: block;
+  color: #0a6b4b;
+}
 .sl-compare [data-best] {
   color: #0a6b4b;
   font-weight: 700;
@@ -4318,6 +4322,12 @@ iframe.sl-film[data-tall] {
 .sl-tools a {
   color: var(--studio-ink);
   font-weight: 600;
+}
+.sl-way {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
 }
 .sl-tools small {
   display: block;

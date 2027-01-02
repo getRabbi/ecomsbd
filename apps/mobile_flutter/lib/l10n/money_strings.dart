@@ -7,7 +7,7 @@ const moneyEn = <String, String>{
   'money.title': 'Creator money',
   'money.subtitle': 'Weekly creator statements and the marketplace fee.',
   'money.mode.DIRECT':
-      'You pay creators directly (bKash, Nagad or bank) each week.',
+      'You get one list a week and pay creators yourself (bKash, Nagad or bank).',
   'money.mode.ESCROW':
       'Creators are paid from your wallet when the return hold ends.',
   'money.overdue':
@@ -17,7 +17,7 @@ const moneyEn = <String, String>{
       'No statements yet. They arrive on Fridays once a commission is released.',
   'money.creator.statements': 'Payments from sellers',
   'money.creator.statementsEmpty':
-      'No statements yet. Sellers pay each Friday once the return hold ends.',
+      'No statements yet. Sellers get their list each Friday, after the return time, and then pay you.',
   'money.due': 'Due {date}',
   'money.payTo': 'Pay to: {to}',
   'money.payToMissing':
@@ -75,7 +75,7 @@ const moneyBn = <String, String>{
   'money.title': 'ক্রিয়েটরের টাকা',
   'money.subtitle': 'ক্রিয়েটরদের সাপ্তাহিক স্টেটমেন্ট ও মার্কেটপ্লেস ফি।',
   'money.mode.DIRECT':
-      'প্রতি সপ্তাহে আপনি নিজে ক্রিয়েটরদের টাকা দেন (বিকাশ, নগদ বা ব্যাংক)।',
+      'সপ্তাহে একটি তালিকা পান, আর নিজে ক্রিয়েটরদের টাকা দেন (বিকাশ, নগদ বা ব্যাংক)।',
   'money.mode.ESCROW':
       'রিটার্ন হোল্ড শেষ হলে আপনার ওয়ালেট থেকে ক্রিয়েটরদের টাকা দেওয়া হয়।',
   'money.overdue':
@@ -85,7 +85,7 @@ const moneyBn = <String, String>{
       'এখনো কোনো স্টেটমেন্ট নেই। কমিশন release হলে শুক্রবারে আসবে।',
   'money.creator.statements': 'সেলারদের পেমেন্ট',
   'money.creator.statementsEmpty':
-      'এখনো স্টেটমেন্ট নেই। রিটার্ন হোল্ড শেষ হলে সেলাররা প্রতি শুক্রবার টাকা দেন।',
+      'এখনো স্টেটমেন্ট নেই। রিটার্নের সময় শেষ হলে সেলাররা শুক্রবার তালিকা পান, তারপর টাকা দেন।',
   'money.due': '{date}-এর মধ্যে',
   'money.payTo': 'যেখানে পাঠাবেন: {to}',
   'money.payToMissing':

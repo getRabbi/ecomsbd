@@ -61,6 +61,7 @@ export function SellerAnalytics() {
       />
       <div className="content">
         <div className="sf-page sl-an" data-testid="seller-analytics">
+          <p className="sf-soft">{t('s.an.scope')}</p>
           {items.length > 1 || listing ? (
             <select className="sf-input sl-an__product" value={listing ?? ''} aria-label={t('s.an.product')} onChange={(event) => go({ listing: event.target.value || null }, 'replace')}>
               <option value="">{t('s.an.all')}</option>

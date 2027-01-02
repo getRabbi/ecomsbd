@@ -24,7 +24,7 @@ from app.billing.providers import eps
 from app.core.clock import utc_now
 from app.core.config import EPS_SANDBOX_ORIGIN
 from app.pricing.seed import V2_BODY
-from tests.conftest_billing import meter
+from tests.conftest_billing import meter, packs_run
 from tests.conftest_commerce import signed_in_shop
 from tests.test_admin import BOOTSTRAP_TOKEN
 from tests.test_auth_flow import auth_header
@@ -133,6 +133,7 @@ async def pay_env(settings: Any, monkeypatch: pytest.MonkeyPatch) -> AsyncIterat
     try:
         async for _ in _global_flag_on(settings, str(FlagKey.EPS_PAYMENTS_ENABLED)):
             meter(monkeypatch)
+            packs_run(monkeypatch)
             yield live
     finally:
         eps.clear_token_cache()

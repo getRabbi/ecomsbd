@@ -46,7 +46,7 @@ from app.commissions.service import CommissionService
 from app.common.feature_flags import FeatureFlag, FlagKey
 from app.common.outbox import OutboxEvent, OutboxTopic
 from app.consignments.models import Consignment, ConsignmentStatus
-from app.core.clock import utc_now
+from app.core.clock import DHAKA, utc_now
 from app.core.context import use_context
 from app.db.session import system_session
 from app.market.terms import TermsTier, TermsV1
@@ -544,6 +544,11 @@ async def test_composer_code_to_earned_and_releasable(client: AsyncClient, db, s
         await client.get("/v1/market/earnings/summary", headers=auth_header(deal["creator"]))
     ).json()
     assert summary["buckets"]["due"]["amount_paisa"] == 10_000
+    # Not on a weekly list yet: said apart, with the day the next list closes.
+    assert summary["eligible"] == {"count": 1, "amount_paisa": 10_000}
+    closes = datetime.fromisoformat(summary["next_statement_at"]).astimezone(DHAKA)
+    assert (closes.weekday(), closes.hour) == (4, 10)
+    assert timedelta(0) < closes - utc_now() <= timedelta(days=7)
     detail = (
         await client.get(
             f"/v1/market/commissions/{releasable.id}", headers=auth_header(deal["creator"])

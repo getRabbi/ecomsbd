@@ -10,6 +10,7 @@ one would not notice.
 from __future__ import annotations
 
 import asyncio
+import itertools
 import logging
 import os
 import uuid
@@ -287,11 +288,24 @@ async def client(settings) -> AsyncIterator[AsyncClient]:
         yield http_client
 
 
+#: Starts anywhere, then counts: no two tests of one run can get the same number.
+_PHONES = itertools.count(uuid.uuid4().int % 100_000_000)
+
+
 @pytest.fixture
 def unique_phone() -> str:
     """A distinct valid Bangladeshi mobile number per call."""
-    suffix = uuid.uuid4().int % 100_000_000
-    return f"017{suffix:08d}"
+    return f"017{next(_PHONES) % 100_000_000:08d}"
+
+
+@pytest.fixture
+def other_phones(unique_phone: str) -> tuple[str, str]:
+    """Two more people in the same test. Another operator's prefix over the same eight
+    digits, so they can never be ``unique_phone`` or each other. (A new prefix over its last
+    six digits could be: ``01713`` + the last six of ``01713…`` is the same number.)"""
+    first, second = f"018{unique_phone[3:]}", f"019{unique_phone[3:]}"
+    assert len({unique_phone, first, second}) == 3
+    return first, second
 
 
 # --------------------------------------------------------------------------- #

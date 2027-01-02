@@ -635,7 +635,9 @@ void main() {
         bool product = false,
         J tick = const <String, dynamic>{},
         String? status,
+        J? selling,
       }) => SellerHomeAnswer.fromJson(<String, dynamic>{
+        'selling': ?selling,
         'setup': <String, dynamic>{
           'status': status,
           'steps': <J>[
@@ -666,6 +668,22 @@ void main() {
         mainStep(home(page: true, tick: ticked, product: true)),
         'invites',
       );
+
+      // A product that ended keeps its step, and no creator can be invited to it.
+      SellerHomeAnswer posted(J selling) =>
+          home(page: true, tick: ticked, product: true, selling: selling);
+      for (final (J selling, SellingState now, String? step)
+          in <(J, SellingState, String?)>[
+            (<String, dynamic>{'live': 1}, SellingState.live, 'invites'),
+            (<String, dynamic>{'paused': 1}, SellingState.resume, 'product'),
+            (<String, dynamic>{'review': 1}, SellingState.review, null),
+            (<String, dynamic>{'drafts': 2}, SellingState.draft, 'product'),
+            (<String, dynamic>{'live': 0}, SellingState.post, 'product'),
+          ]) {
+        expect(posted(selling).sellingNow, now);
+        expect(mainStep(posted(selling)), step);
+        expect(posted(selling).steps['product'], isTrue);
+      }
     });
 
     test('the numbers on the tabs, also from an older API', () {

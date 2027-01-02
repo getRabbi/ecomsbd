@@ -9,6 +9,7 @@ import { useState, type ReactNode } from 'react';
 
 import { toast } from '@/components/glass/toast';
 import { ContractCard } from '@/components/market/ContractCard';
+import { useNetworkAccess } from '@/components/network/Access';
 import { PageHeader } from '@/components/shell';
 import { ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -17,11 +18,13 @@ import { featureOpen } from '@/lib/features';
 import { OPEN_BIDS, type BidView, type HireView } from '@/lib/hire-work';
 import { offerExtras, type ApplicationView, type ContractView, type InviteView, type SampleView } from '@/lib/market-deals';
 import { useShop } from '@/lib/shop';
+import { notShown } from '@/lib/standing';
 import { dueDay, payHint, sortHires, WORK_STEPS, workAt, workNow, workTab, WORK_TABS, type WorkHire, type WorkTab } from '@/lib/studio-work';
 import { useReviewDeals } from '@/lib/use-review-deals';
 import { useApi, type AsyncState } from '@/lib/useApi';
 
 import { Holding, Nothing, Panel, Pill, Thumb, useAddress, useSums, useTitle } from './parts';
+import { NotShown } from './Standing';
 
 type Items<T> = AsyncState<{ items: T[] }>;
 type MyBid = BidView & { title?: string; created_at?: string };
@@ -126,11 +129,7 @@ export function WorkPage() {
               {numbers.offers ? (
                 offers()
               ) : (
-                <Nothing title={t('wk.none.offers')} hint={t('wk.none.offersHint')}>
-                  <Link className="sf-btn sf-btn--soft" href="/studio/profile">
-                    {t('wk.profile')}
-                  </Link>
-                </Nothing>
+                <NoOffers />
               )}
             </Panel>
           </Tab>
@@ -172,7 +171,9 @@ export function WorkPage() {
                   ))}
                 </ul>
               ) : (
-                <Nothing title={t('wk.none.finished')} hint={t('wk.none.finishedHint')} />
+                <Nothing title={t('wk.none.finished')} hint={t('wk.none.finishedHint')}>
+                  <FindWork />
+                </Nothing>
               )}
             </Panel>
             {ended.length ? <Deals deals={ended} onChanged={contracts.reload} /> : null}
@@ -195,6 +196,26 @@ function Tab({ answers, height, children }: { answers: Pick<Items<unknown>, 'loa
   if (failed) return <ErrorState error={failed.error} onRetry={failed.reload} />;
   if (answers.some(waits)) return <Holding height={height} />;
   return <div className="sf-block">{children}</div>;
+}
+
+/** No invite: when shops cannot find the creator yet, that is why, and it says what to fix. */
+function NoOffers() {
+  const { t } = useSums();
+  const access = useNetworkAccess();
+  if (!access.data && !access.error) return <Holding height={120} />;
+  const hidden = notShown(access.data).length > 0;
+  return (
+    <>
+      <Nothing title={t('wk.none.offers')} hint={hidden ? undefined : t('wk.none.offersHint')}>
+        {hidden ? null : (
+          <Link className="sf-btn sf-btn--soft" href="/studio/profile">
+            {t('wk.profile')}
+          </Link>
+        )}
+      </Nothing>
+      <NotShown access={access.data} />
+    </>
+  );
 }
 
 function FindWork() {

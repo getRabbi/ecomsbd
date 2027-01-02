@@ -28,6 +28,7 @@ from app.orders.parser.charges import is_delivery_name
 from app.orders.parser.deterministic import AMOUNT_UNCLEAR, DELIVERY_SEPARATE
 from app.orders.parser.districts import find_district
 from app.orders.parser.llm_schema import LlmParseOutput
+from app.orders.parser.payments import is_payment_name
 
 __all__ = ["LABELLED", "MODEL_CONFIDENCE_CAP", "merge", "needs_model"]
 
@@ -94,8 +95,8 @@ def _model_items(answer: LlmParseOutput) -> list[ParsedItem]:
             unit_price_paisa=item.unit_price_paisa,
         )
         for item in answer.items
-        # The charge is ``delivery_fee_paisa``; a model may list it as a product.
-        if not is_delivery_name(item.name or "")
+        # The charge is ``delivery_fee_paisa``; a model may list it, or a payment, as a product.
+        if not (is_delivery_name(item.name or "") or is_payment_name(item.name or ""))
     ]
 
 
@@ -156,6 +157,10 @@ def merge(parsed: ParsedOrder, answer: LlmParseOutput) -> ParsedOrder:
     for key, (attribute, _) in _MERGED_FIELDS.items():
         current = getattr(parsed, attribute)
         proposed = _model_value(key, answer)
+        if key == "amount" and parsed.payment_stated:
+            # What was paid is taken off by rule; a model that answers with the whole total
+            # would have the courier collect it twice.
+            continue
         if parsed.confidence.get(key, 0.0) >= LABELLED and _present(current):
             if _present(proposed) and not _same(key, current, proposed):
                 _mark_uncertain(result, key)

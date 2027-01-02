@@ -1,5 +1,6 @@
 'use client';
 
+import { OrderWays } from '@/components/seller/desk/OrderWays';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip } from '@/components/ui';
 import { useSession } from '@/lib/session';
@@ -35,12 +36,13 @@ export default function OrderSourcesPage() {
             <br />
             <span className="card__hint">
               {tx(
-                'Sending orders from your own website into ecomsbd is coming soon. Until then, create orders here, paste them from chats, or import a file.',
-                'নিজের ওয়েবসাইট থেকে ecomsbd-এ অর্ডার পাঠানো শীঘ্রই আসছে। ততদিন এখানে অর্ডার তৈরি করুন, চ্যাট থেকে পেস্ট করুন, অথবা ফাইল ইমপোর্ট করুন।',
+                'Sending orders from your own website into ecomsbd is coming soon. Until then, use one of the ways below.',
+                'নিজের ওয়েবসাইট থেকে ecomsbd-এ অর্ডার পাঠানো শীঘ্রই আসছে। ততদিন নিচের যেকোনো উপায়ে যোগ করুন।',
               )}
             </span>
           </span>
         </div>
+        <OrderWays soon={['CUSTOM_WEBSITE']} />
         {/* No error is shown: a gated feature has nothing for the seller to fix. */}
         {saved.length > 0 ? (
           <Card title={tx('Saved sources', 'সংরক্ষিত উৎস')} hint={tx('Kept as they are for when this launches.', 'চালু হলে ব্যবহারের জন্য যেমন আছে তেমন রাখা আছে।')}>

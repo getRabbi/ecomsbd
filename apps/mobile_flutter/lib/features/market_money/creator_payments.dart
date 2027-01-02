@@ -159,7 +159,10 @@ class _AnswerSheetState extends ConsumerState<_AnswerSheet> {
                 : () => unawaited(_run((repo) => repo.received(statement.id))),
             child: Text(context.tr('money.received')),
           ),
-          if (widget.summary.disputesEnabled) ...<Widget>[
+          // "Not received" answers a payment the shop marked as sent, with
+          // disputes off too.
+          if (widget.summary.disputesEnabled ||
+              statement.state == 'PAID_MARKED') ...<Widget>[
             TextField(
               controller: _why,
               maxLength: 1000,

@@ -45,7 +45,7 @@ from app.notifications.templates import render
 from app.pricing.schema import PriceBody
 from app.pricing.seed import V2_BODY
 from app.tenants.roles import TenantRole
-from tests.conftest_billing import meter
+from tests.conftest_billing import meter, packs_run
 from tests.conftest_commerce import grant_plan, signed_in_shop
 from tests.test_admin import BOOTSTRAP_TOKEN, _provision_admin, admin_header
 from tests.test_auth_flow import auth_header
@@ -90,6 +90,7 @@ async def payments_on(settings: Any, monkeypatch: pytest.MonkeyPatch) -> AsyncIt
     try:
         async for _ in _global_flag_on(settings, str(FlagKey.MANUAL_PAYMENTS_ENABLED)):
             meter(monkeypatch)
+            packs_run(monkeypatch)
             yield live
     finally:
         monkeypatch.undo()

@@ -114,7 +114,7 @@ void main() {
     expect(parseNoteKey('No delivery address recognised'), 'pd.w.noAddress');
     expect(parseNoteKey('Something new'), isNull);
     final keys = chatOrderEn.keys.where((key) => key.startsWith('pd.w.'));
-    expect(keys, hasLength(12));
+    expect(keys, hasLength(14));
     for (final key in keys) {
       expect(chatOrderBn[key], matches(RegExp('[ঀ-৿]')), reason: key);
     }

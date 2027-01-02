@@ -43,6 +43,7 @@ from app.billing.models import (
     ManualPaymentMethod,
     ManualPaymentState,
 )
+from app.billing.pack_use import require_usable
 from app.common.audit import AuditAction, record_audit
 from app.common.cache import RateLimiter
 from app.common.feature_flags import FeatureFlag, FeatureFlagService, FlagKey, FlagScope
@@ -532,6 +533,7 @@ class ManualPaymentService:
             raise _already_used()
         version = await active(self._db)
         pack = pack_terms(version.body, pack_code)
+        await require_usable(self._db, tenant_id, pack)
         payment_id = new_id()
         offer = await OfferService(self._db, self._settings).reserve_pack(
             tenant_id, pack.price_paisa, payment_id

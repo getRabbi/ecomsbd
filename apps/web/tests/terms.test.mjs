@@ -32,8 +32,14 @@ test('every section reads in English and Bangla', () => {
 test('the terms say what the operator asked them to say', () => {
   const en = termsSections.map((section) => [section.en.title, ...section.en.paragraphs].join(' ')).join(' ');
   assert.doesNotMatch(en, /Free Launch|paid plan/i);
-  // Plans program Q4 (2026-12-22): Free 15 %, Growth 7 %, Pro 5 %, VAT inside.
-  assert.match(en, /15% on Free \(10% until the date we announce in the app at least 7 days before\), 7% on Growth and 5% on Pro\. VAT is included in the fee/);
+  // Audit phase 2: the rates stand on the Fees page with their date. A rate typed here went stale on its day.
+  assert.match(en, /The Fees page shows the rate of each plan and the date it counts from/);
+  assert.match(en, /VAT is included in the fee/);
+  for (const locale of ['en', 'bn']) {
+    const price = termsSections.find((section) => section.id === 'price')[locale].paragraphs.join(' ');
+    assert.doesNotMatch(price, /[0-9০-৯]+\s?%/, `${locale}: no rate is typed into the terms`);
+    assert.doesNotMatch(price, /free today|এখন ফ্রি/, `${locale}: SMS and calls are counted by plan`);
+  }
   assert.match(en, /a plan does not renew by itself/);
   assert.match(en, /Creators pay us no fee/);
   assert.match(en, /belong to you/);

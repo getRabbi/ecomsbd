@@ -166,6 +166,13 @@ async def test_a_creator_waits_for_support_and_then_is_public(
     early = await client.post("/v1/network/verification/submit", headers=headers)
     assert early.status_code == 422, early.text
     assert early.json()["details"]["missing"] == missing
+    # Four answers that used to look like one: each says what is missing for itself.
+    asked = (await client.get("/v1/network/access", headers=auth_header(creator))).json()
+    assert asked["visibility"]["shown"] is False
+    # The channel is there already, so it is not asked for.
+    assert {"photo", "blue_tick"} <= set(asked["visibility"]["missing"])
+    assert "channel" not in asked["visibility"]["missing"]
+    assert asked["matching"]["total"] == 6 and "posts" in asked["matching"]["missing"]
     await _finish_checklist(creator["tenant_id"])
     sent = await client.post("/v1/network/verification/submit", headers=headers)
     assert sent.status_code == 200, sent.text
@@ -517,3 +524,33 @@ async def test_a_shop_verifies_with_its_checklist_and_staff_can_ask_for_changes(
     )
     row = next(i for i in queue.json()["items"] if i["tenant_id"] == shop["tenant_id"])
     assert row["missing"] == [] and row["is_test"] is False
+
+
+async def test_a_verified_creator_without_a_photo_is_told_why_no_shop_sees_them(
+    client: AsyncClient,
+) -> None:
+    """The rule is the lists' own (``shown_to_shops``), so the two cannot say different things."""
+    from app.creator_profiles import explore
+    from app.creators.models import CreatorProfile
+    from app.market.projections import sync_creator
+    from tests.test_market_deals import _ready
+
+    creator = await _ready(client, "Has The Tick")
+    tenant = uuid.UUID(str(creator["tenant_id"]))
+
+    async def told(**changes: Any) -> tuple[bool, list[str], bool]:
+        async with system_session("test: a part of the profile") as db:
+            await db.execute(
+                sa.update(CreatorProfile)
+                .where(CreatorProfile.tenant_id == tenant)
+                .values(**({"avatar_key": "market/me.png", "storefront_enabled": True} | changes))
+            )
+            await sync_creator(db, tenant)
+            found = {r.handle for r in await explore.load(db)}
+        view = (await client.get("/v1/network/access", headers=auth_header(creator))).json()
+        said = view["visibility"]
+        return said["shown"], said["missing"], creator["handle"] in found
+
+    assert await told() == (True, [], True)
+    assert await told(avatar_key=None) == (False, ["photo"], False)
+    assert await told(storefront_enabled=False) == (False, ["public_page"], False)

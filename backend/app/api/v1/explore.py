@@ -287,6 +287,7 @@ async def compare(
                 "packages": r.packages,
                 "about": r.about,
                 "median_views": r.median_views(None),
+                "videos": r.videos,
                 # What each format costs this shop, its fee included.
                 "deals": each,
             }

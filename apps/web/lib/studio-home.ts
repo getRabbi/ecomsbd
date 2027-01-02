@@ -85,6 +85,14 @@ export function pipeline(earnings: EarningsSummary | null, now: Date): PipelineS
   ];
 }
 
+/** "Due", taken apart while shops pay straight: what waits for the next weekly list, and what is on one. */
+export function splitDue(earnings: EarningsSummary | null, due: PipelineStep | undefined): { ready: { amount_paisa: number; count: number } | null; listed: { amount_paisa: number; count: number } } {
+  const all = { amount_paisa: due?.amount_paisa ?? 0, count: due?.count ?? 0 };
+  const ready = earnings?.settlement_mode === 'ESCROW' ? undefined : earnings?.eligible;
+  if (!ready) return { ready: null, listed: all };
+  return { ready, listed: { amount_paisa: all.amount_paisa - ready.amount_paisa, count: all.count - ready.count } };
+}
+
 /** `GET /market/creator/counts`: what waits for the creator, and what their links brought. */
 export interface CreatorCounts {
   orders_week: number;

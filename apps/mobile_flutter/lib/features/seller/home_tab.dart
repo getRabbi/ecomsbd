@@ -227,8 +227,11 @@ class _NeedsState extends State<_Needs> {
   @override
   Widget build(BuildContext context) {
     final needs = widget.home.needs;
+    // Without a live product no creator can be invited: that is a need too.
+    final selling = widget.home.sellingNow;
+    final sell = sellAgain(context, selling, widget.onNavigate);
     // "Nothing waits for you" is true only when the shop page is done too.
-    final step = needs.isEmpty ? widget.home.setup.next : null;
+    final step = needs.isEmpty && sell == null ? widget.home.setup.next : null;
     final say = NeedSay(
       t: context.mv,
       bangla: context.bangla,
@@ -254,6 +257,18 @@ class _NeedsState extends State<_Needs> {
             )
           : null,
       children: <Widget>[
+        if (sell != null)
+          SlLine(
+            key: const ValueKey<String>('need-selling'),
+            lead: const SlMark(Icons.inventory_2_outlined),
+            title: context.mv('s.ready.none'),
+            sub: context.mv('s.ready.${selling.name}'),
+            action: SlButton(
+              context.mv(sell.label),
+              tone: needs.isEmpty ? SlTone.main : SlTone.tint,
+              onPressed: sell.go,
+            ),
+          ),
         if (needs.isNotEmpty)
           SlRows(
             children: <Widget>[
@@ -291,7 +306,7 @@ class _NeedsState extends State<_Needs> {
               onPressed: () => openShop(context, part: partOf(step.key)),
             ),
           )
-        else
+        else if (sell == null)
           SlNothing(
             context.mv('s.home.nothing'),
             hint: context.mv('s.home.nothingHint'),
@@ -433,6 +448,8 @@ class _NewShopState extends ConsumerState<_NewShop> {
               children: <Widget>[
                 SlRing(
                   home.steps.isEmpty ? 0 : (done * 100) ~/ home.steps.length,
+                  // Steps, not a percentage: the shop page has the only one.
+                  label: context.digits('$done/${home.steps.length}'),
                 ),
                 const SizedBox(width: 11),
                 Expanded(
@@ -495,6 +512,10 @@ class _NewShopState extends ConsumerState<_NewShop> {
     PageStand page,
   ) {
     final home = widget.home;
+    final now = home.sellingNow;
+    // The step was done before, and its button is needed once more.
+    final again = now != SellingState.live && (home.steps['product'] ?? false);
+    final sell = sellAgain(context, now, widget.onNavigate);
     final hint = switch (key) {
       'account' =>
         home.setup.step('phone')?.done ?? false
@@ -506,7 +527,9 @@ class _NewShopState extends ConsumerState<_NewShop> {
         PageStand.ask => 's.new.ask',
         _ => 's.new.shop_pageHint',
       },
+      'product' when done && again => 's.ready.${now.name}',
       'product' => 's.new.productHint',
+      _ when again => 's.ready.first',
       _ => home.invited > 0 ? 's.new.invitesN' : 's.new.invitesHint',
     };
     final words = key == 'shop_page' && page == PageStand.change
@@ -516,6 +539,7 @@ class _NewShopState extends ConsumerState<_NewShop> {
             'total': home.invitesWanted,
           });
     final (String label, VoidCallback go)? action = switch (key) {
+      'product' when again && sell != null => (sell.label, sell.go),
       _ when done => null,
       'shop_page' when page == PageStand.ask => (
         's.set.go.blue_tick',

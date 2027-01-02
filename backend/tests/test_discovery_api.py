@@ -29,6 +29,7 @@ from app.core.clock import business_date, utc_now
 from app.db.session import system_session
 from app.discovery import embeddings
 from app.discovery.events import BUFFER_KEY, Event
+from app.discovery.feed import invalidate_viewer
 from app.discovery.models import (
     DiscoveryEmbedding,
     DiscoveryInteraction,
@@ -39,6 +40,7 @@ from app.discovery.models import (
     ModelStatus,
 )
 from app.discovery.rollup import fold
+from app.tenants.models import Tenant
 from tests.test_admin import admin_client, admin_header  # noqa: F401  (fixture)
 from tests.test_auth_flow import auth_header
 from tests.test_market_deals import _live, _ready
@@ -385,6 +387,88 @@ async def test_follow_unfollow_and_following_feed(client: AsyncClient) -> None:
     gone = await client.delete(f"/v1/market/follows/{followed.json()['id']}", headers=headers)
     assert gone.status_code == 204
     assert (await client.get("/v1/market/follows", headers=headers)).json()["items"] == []
+
+
+async def _as_test(*shops: dict[str, Any]) -> None:
+    """These shops become test shops; without any, every shop there is so far does."""
+    which = [Tenant.id.in_([uuid.UUID(shop["tenant_id"]) for shop in shops])] if shops else []
+    async with system_session("test: a test shop") as db:
+        await db.execute(
+            sa.update(Tenant).where(Tenant.kind == "SELLER", *which).values(is_test=True)
+        )
+
+
+async def test_a_page_is_never_empty_while_there_is_a_deal_behind_it(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.discovery.feed.PAGE_SIZE", 1)
+    await _as_test()
+    headers = auth_header(await _ready(client))
+    shops = [await _seller(client) for _ in range(3)]
+    deals = [(await _deal(client, shop))["id"] for shop in shops]
+    # Two of the three must not be seen by a real creator; they are taken out after the cut.
+    await _as_test(*shops[:2])
+    url = "/v1/discovery/feed?surface=new"
+    first = (await client.get(url, headers=headers)).json()
+    seen = [item["id"] for item in first["items"] if "id" in item]
+    assert seen == [deals[2]] and "empty_reason" not in first
+    if first["next_cursor"]:
+        # Only hidden ones are left: the next page is the last, whatever its place was.
+        last = (await client.get(f"{url}&cursor={first['next_cursor']}", headers=headers)).json()
+        assert last["items"] == [] and last["next_cursor"] is None
+
+
+async def test_an_empty_feed_says_why(client: AsyncClient) -> None:
+    await _as_test()
+    creator = await _ready(client)
+    headers = auth_header(creator)
+
+    async def why(surface: str) -> str | None:
+        await invalidate_viewer(uuid.UUID(creator["tenant_id"]))
+        page = (await client.get(f"/v1/discovery/feed?surface={surface}", headers=headers)).json()
+        return page.get("empty_reason")
+
+    assert (await why("for_you"), await why("following")) == ("NO_DEALS", "NOT_FOLLOWING")
+    shop = await _seller(client)
+    listing = (await _deal(client, shop))["id"]
+    assert await why("new") is None
+    hidden = await client.post(
+        f"/v1/market/listings/{listing}/hide", json={"reason": "NOT_MY_NICHE"}, headers=headers
+    )
+    assert hidden.status_code == 200 and await why("new") == "HIDDEN"
+    # A test shop's deal is not a reason a real creator hears of.
+    await _as_test(shop)
+    assert await why("new") == "NO_DEALS"
+
+
+def test_each_rule_that_keeps_a_deal_away_has_its_own_code() -> None:
+    from types import SimpleNamespace
+
+    from app.discovery.feed import FeedService
+
+    viewer = SimpleNamespace(level=1, districts=["Dhaka"])
+    context: Any = SimpleNamespace(
+        contracted={"took"}, hidden={"hid"}, self_sellers={"me"}, viewer=viewer
+    )
+
+    def code(**changes: Any) -> str | None:
+        free = {
+            "id": "x",
+            "seller_id": "s",
+            "demotion": 1.0,
+            "min_level": 1,
+            "districts": [],
+            "capacity": 0,
+            "active_contracts": 0,
+        }
+        item: Any = SimpleNamespace(**free | changes)
+        return FeedService._blocked(context, item)
+
+    assert code() is None and code(districts=["Dhaka", "Khulna"]) is None
+    assert code(demotion=0) == "UNAVAILABLE"
+    assert (code(id="took"), code(id="hid"), code(seller_id="me")) == ("TAKEN", "HIDDEN", "OWN")
+    assert (code(min_level=2), code(districts=["Khulna"])) == ("LEVEL", "AREA")
+    assert code(capacity=3, active_contracts=3) == "FULL"
 
 
 async def test_preferences_mute_known_categories_only(client: AsyncClient) -> None:

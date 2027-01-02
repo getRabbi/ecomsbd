@@ -70,6 +70,11 @@ const feesEn = <String, String>{
   'fee.packsPlay':
       'A pack lasts 90 days and is not refunded, even if some of it is left unused. You pay with Google Play.',
   'fee.packsOff': 'Packs are not on sale right now.',
+  'fee.noCalls':
+      'Automatic calls cannot run for your shop yet, so call packs are not sold.',
+  'fee.noSms': 'SMS cannot be sent right now, so SMS packs are not sold.',
+  'fee.callsOff':
+      'Automatic calls are off in your settings. Calls you buy wait until you turn them on, and the days of the pack run meanwhile.',
   'fee.packsAhead':
       'Free until {date} — you can buy ahead. The 90 days of a pack you buy now start that day.',
   'fee.sendTo': 'Send {amount} to',
@@ -212,6 +217,11 @@ const feesBn = <String, String>{
   'fee.packsPlay':
       'প্যাক ৯০ দিন চলে। কিছু না-খরচ থাকলেও টাকা ফেরত হয় না। টাকা দেবেন Google Play দিয়ে।',
   'fee.packsOff': 'এখন প্যাক বিক্রি হচ্ছে না।',
+  'fee.noCalls':
+      'আপনার দোকানে স্বয়ংক্রিয় কল এখনো চালানো যায় না, তাই কল প্যাক বিক্রি হচ্ছে না।',
+  'fee.noSms': 'এখন এসএমএস পাঠানো যাচ্ছে না, তাই এসএমএস প্যাক বিক্রি হচ্ছে না।',
+  'fee.callsOff':
+      'আপনার সেটিংসে স্বয়ংক্রিয় কল বন্ধ আছে। কেনা কল চালু না করা পর্যন্ত খরচ হবে না, তবে প্যাকের দিন চলতে থাকবে।',
   'fee.packsAhead':
       '{date} পর্যন্ত ফ্রি — চাইলে আগেই কিনে রাখুন। এখন কেনা প্যাকের ৯০ দিন সেদিন থেকে শুরু হবে।',
   'fee.sendTo': '{amount} পাঠান এই নম্বরে',

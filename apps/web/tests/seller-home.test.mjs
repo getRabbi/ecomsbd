@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 import { inDigits } from '../lib/digits.ts';
-import { EXAMPLE_EARNS, NEEDS_SHOWN, accessFeature, mainStep, needHref, needWords, pageOf, running, sparkPath } from '../lib/seller-home.ts';
+import { EXAMPLE_EARNS, NEEDS_SHOWN, accessFeature, mainStep, needHref, needWords, pageOf, running, SELLING_GO, sellingNow, sparkPath } from '../lib/seller-home.ts';
 import { sellerBn, sellerEn } from '../lib/seller-strings.ts';
 import { hideUntil, SAID, showSetup } from '../lib/setup-line.ts';
 import { needsChange, nextStep, shopLine, shopRows, stepHref } from '../lib/shop-setup.ts';
@@ -49,6 +49,24 @@ test('D6: nine steps make 100; the lines of the shop page show what is left firs
   // The blue tick opens after the five things our team checks, and waits while they look.
   assert.equal(shopRows(half).find((row) => row.part === 'tick').locked, true);
   assert.equal(shopLine(setup([...ALL.filter((key) => key !== 'blue_tick')], { waiting: true })).kind, 'waiting');
+});
+
+test('a product that ended keeps its step, but a live one comes before the invitations', () => {
+  const at = (selling, done = ['account', 'shop_page', 'product']) => ({ ...home(setup(ALL), done), selling: { live: 0, paused: 0, review: 0, drafts: 0, ...selling } });
+  const said = (selling) => [sellingNow(at(selling)), mainStep(at(selling))];
+  assert.deepEqual(said({ live: 1, paused: 2 }), ['live', 'invites']);
+  assert.deepEqual(said({ paused: 1, drafts: 3 }), ['resume', 'product']);
+  assert.deepEqual(said({ drafts: 1 }), ['draft', 'product']);
+  assert.deepEqual(said({}), ['post', 'product']);
+  // While our team looks at it the shop can only wait: no strong button.
+  assert.deepEqual(said({ review: 1, drafts: 1 }), ['review', null]);
+  // The shop page still comes first, and an older API changes nothing.
+  assert.equal(mainStep(at({}, ['account'])), 'shop_page');
+  assert.equal(mainStep(home(setup(ALL), ['account', 'shop_page', 'product'])), 'invites');
+  // Every state has its words and its button in both languages.
+  for (const [state, go] of Object.entries(SELLING_GO)) {
+    for (const words of [sellerEn, sellerBn]) assert.ok(words[`s.ready.${state}`] && words[go.label], state);
+  }
 });
 
 test('D6: the setup line stays away for 7 days, comes back, and at once when a change is asked', () => {
@@ -180,8 +198,8 @@ test('the first screen is one read; the lower cards wait and a phone never asks 
   assert.equal((page.match(/<WhenNear /g) ?? []).length, 2);
   // D9: no price of a paid video while the shop cannot order one.
   assert.match(page, /hiring && creator\.prices\.SHORT_VIDEO/);
-  // Nothing "waits for you" is said only when the shop page is done too.
-  assert.match(page, /const step = needs\.length \? null : nextStep\(setup\);/);
+  // Nothing "waits for you" is said only when the shop page is done and a product is live.
+  assert.match(page, /const step = needs\.length \|\| sell \? null : nextStep\(setup\);/);
 });
 
 test('the shop page shows the real public card and hides the reviews of a shop that has no market yet', async () => {

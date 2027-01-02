@@ -1,5 +1,6 @@
 .account { display: grid; gap: 12px; padding: 12px 0; border-top: 1px solid var(--stroke); }
 .account:first-child { border-top: 0; padding-top: 0; }
+.part { display: grid; gap: 8px; }
 .who { display: flex; gap: 12px; align-items: center; min-width: 0; }
 .avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none; background: var(--stroke); }
 .letter { display: grid; place-items: center; font-weight: 700; color: var(--ink); }
@@ -9,8 +10,7 @@
 .numbers div { border: 1px solid var(--stroke); border-radius: var(--radius); padding: 8px 10px; }
 .numbers dt { color: var(--muted); font-size: 12px; }
 .numbers dd { margin: 0; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.consent { display: grid; gap: 10px; margin-bottom: 14px; }
-.consent p, .account p { margin: 0; }
+.account p { margin: 0; }
 .link { text-decoration: underline; text-underline-offset: 2px; }
 .list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }

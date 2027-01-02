@@ -87,6 +87,10 @@ export interface Pack {
   units: number;
   price: { amount_paisa: number };
   discount_paisa: number;
+  /** The shop turned automatic calls off itself: calls it buys wait until they are on. */
+  switched_off?: boolean;
+  /** Only in `not_usable`. */
+  unavailable_reason?: string | null;
 }
 
 export interface Credit {
@@ -108,8 +112,17 @@ export interface Packs {
   online?: OnlineOffer;
   pay_with: 'TRX_ID' | 'PLAY';
   accounts: { method: 'BKASH' | 'NAGAD'; number: string; label: string }[];
+  /** What this shop can buy. */
   packs: Pack[];
+  /** Packs of a service that does not run for this shop: shown with the reason, never sold. */
+  not_usable?: Pack[];
   credit: Credit[];
+}
+
+/** Why each kind of pack is not sold to this shop, one line per kind, in `feesCopy`'s keys. */
+export function notUsableKeys(packs: Packs): ('noCalls' | 'noSms')[] {
+  const keys = (packs.not_usable ?? []).map((pack) => (pack.kind === 'CALLS' ? 'noCalls' : 'noSms') as 'noCalls' | 'noSms');
+  return [...new Set(keys)];
 }
 
 /** `amount × bps / 10000`, half up: the API's own rounding. */
@@ -236,6 +249,9 @@ export const feesCopy = {
     packsIntro: 'A pack lasts 90 days and is not refunded, even if some of it is left unused.',
     packsSend: 'Send the money first, then write the TrxID here. We check it, usually within a day.',
     packsOff: 'Packs are not on sale right now.',
+    noCalls: 'Automatic calls cannot run for your shop yet, so call packs are not sold.',
+    noSms: 'SMS cannot be sent right now, so SMS packs are not sold.',
+    callsOff: 'Automatic calls are off in your settings. Calls you buy wait until you turn them on, and the days of the pack run meanwhile.',
     packsNoNumber: "Payments open soon — we're adding our bKash/Nagad number.",
     packsFree: 'SMS and calls are free now, so there is nothing to buy.',
     packsAhead: 'Free until {date} — you can buy ahead. The 90 days of a pack you buy now start that day.',
@@ -320,6 +336,9 @@ export const feesCopy = {
     packsIntro: 'প্যাক ৯০ দিন চলে। কিছু না-খরচ থাকলেও টাকা ফেরত হয় না।',
     packsSend: 'আগে টাকা পাঠান, তারপর এখানে TrxID লিখুন। আমরা সাধারণত এক দিনের মধ্যে যাচাই করি।',
     packsOff: 'এখন প্যাক বিক্রি হচ্ছে না।',
+    noCalls: 'আপনার দোকানে স্বয়ংক্রিয় কল এখনো চালানো যায় না, তাই কল প্যাক বিক্রি হচ্ছে না।',
+    noSms: 'এখন এসএমএস পাঠানো যাচ্ছে না, তাই এসএমএস প্যাক বিক্রি হচ্ছে না।',
+    callsOff: 'আপনার সেটিংসে স্বয়ংক্রিয় কল বন্ধ আছে। কেনা কল চালু না করা পর্যন্ত খরচ হবে না, তবে প্যাকের দিন চলতে থাকবে।',
     packsNoNumber: 'পেমেন্ট শিগগির চালু হবে — আমরা আমাদের বিকাশ/নগদ নম্বর যোগ করছি।',
     packsFree: 'এসএমএস আর কল এখন ফ্রি, তাই কেনার কিছু নেই।',
     packsAhead: '{date} পর্যন্ত ফ্রি — চাইলে আগেই কিনে রাখুন। এখন কেনা প্যাকের ৯০ দিন সেদিন থেকে শুরু হবে।',

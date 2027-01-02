@@ -12,6 +12,7 @@ import {
   useIntegrationLabels,
 } from '@/components/Integrations';
 import { ConflictsPanel } from '@/components/IntegrationSync';
+import { OrderWays } from '@/components/seller/desk/OrderWays';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, EmptyState, ErrorState, Tile } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -23,6 +24,7 @@ import {
   type Hub,
   type IntegrationEvent,
   type Provider,
+  nextStep,
 } from '@/lib/integrations';
 import { useApi } from '@/lib/useApi';
 
@@ -61,7 +63,7 @@ export default function IntegrationsPage() {
     <>
       <PageHeader
         title={t('int.title')}
-        subtitle={t('int.subtitle')}
+        subtitle={t(openProviders.length ? 'int.subtitle' : 'int.subtitleSoon')}
         actions={
           hub.data?.can_manage && openProviders.length > 0 ? (
             <button type="button" className="btn btn--primary" onClick={() => setAdding('choose')}>
@@ -109,6 +111,8 @@ export default function IntegrationsPage() {
             />
           </div>
         ) : null}
+
+        <OrderWays soon={PROVIDERS.filter(isComingSoon)} />
 
         <div className="grid2">
           {PROVIDERS.map((provider) => (
@@ -260,6 +264,11 @@ function ProviderCard({
                 {t('int.col.ordersToday')}: {c.orders_today} · {t('int.lastSync')}:{' '}
                 {labels.when(c.last_sync_at ?? c.last_success_at)}
               </span>
+              {nextStep(c.health) ? (
+                <Link href={`/integrations/${c.id}`} className="table__sub">
+                  {t('int.next', { step: t(nextStep(c.health)!) })}
+                </Link>
+              ) : null}
             </span>
             <HealthChip connection={c} />
           </div>

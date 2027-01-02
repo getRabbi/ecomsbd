@@ -19,6 +19,7 @@ import { useApi } from '@/lib/useApi';
 import { methodText } from '@/lib/withdraw';
 
 import { Done, Holding, Panel, useSums } from './parts';
+import { NotShown } from './Standing';
 
 type Item = Extract<VerificationItem, 'photo' | 'name' | 'handle' | 'niche' | 'city' | 'channel' | 'receive_method'>;
 const CAN = ['apply', 'links', 'search', 'message'] as const;
@@ -112,6 +113,8 @@ function List({ access, profile, onSent }: { access: NetworkAccess; profile: Cre
         <div className="sf-review">
           <h2>{t(state === 'VERIFIED' ? 'gv.verified' : 'gv.checking')}</h2>
           <p className="sf-soft">{t(state === 'VERIFIED' ? 'gv.verifiedBody' : 'gv.checkingBody')}</p>
+          {/* The tick says who they are; being found also takes a photo and a channel. */}
+          {state === 'VERIFIED' ? <NotShown access={access} /> : null}
         </div>
       ) : (
         <>

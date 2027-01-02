@@ -112,6 +112,8 @@ class TenantSummaryResponse(BaseModel):
     workspace_mode: str = "FULL"
     #: WP "Two personas" ``NetworkStatus``: NONE, REQUESTED, APPROVED, DECLINED.
     network_status: str = "NONE"
+    #: A test workspace: the apps say so next to its name. Real shops and creators never see it.
+    is_test: bool = False
 
 
 class ShopSessionResponse(BaseModel):

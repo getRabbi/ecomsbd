@@ -230,6 +230,9 @@ class CreatorFacts:
     kit: bool
     #: An intro video that staff did not take off.
     intro: bool = False
+    #: Channels connected by signing in, and posts added to deals (``matching``).
+    signed_in: int = 0
+    posts: int = 0
 
 
 async def creator_facts(db: AsyncSession, tenant_id: uuid.UUID) -> CreatorFacts:
@@ -242,7 +245,8 @@ async def creator_facts(db: AsyncSession, tenant_id: uuid.UUID) -> CreatorFacts:
         RateCardPackage,
     )
     from app.creators.models import CreatorChannel, CreatorProfile
-    from app.social.models import SocialChannel
+    from app.market.deal_models import MarketContractPost
+    from app.social.models import ChannelStatus, SocialChannel
 
     def count(model: Any, *where: Any) -> Any:
         return sa.select(sa.func.count()).select_from(model).where(*where).scalar_subquery()
@@ -277,11 +281,19 @@ async def creator_facts(db: AsyncSession, tenant_id: uuid.UUID) -> CreatorFacts:
                         CreatorIntroVideo.youtube_id.is_not(None),
                         CreatorIntroVideo.state != IntroState.REMOVED.value,
                     ),
+                    count(
+                        SocialChannel,
+                        SocialChannel.tenant_id == tenant_id,
+                        SocialChannel.status == ChannelStatus.VERIFIED,
+                    ),
+                    count(MarketContractPost, MarketContractPost.creator_tenant_id == tenant_id),
                 )
             )
         ).one()
-    links, connected, packages, videos, kits, intros = (int(v or 0) for v in row)
-    return CreatorFacts(profile, links, connected, packages, videos, kits > 0, intros > 0)
+    links, connected, packages, videos, kits, intros, signed_in, posts = (int(v or 0) for v in row)
+    return CreatorFacts(
+        profile, links, connected, packages, videos, kits > 0, intros > 0, signed_in, posts
+    )
 
 
 async def creator_checklist(
@@ -479,6 +491,23 @@ async def setup_view(
     return {"score": sum(s["gain"] for s in steps if s["done"]), "steps": steps}
 
 
+def visibility_view(tenant: Tenant, facts: CreatorFacts) -> dict[str, Any]:
+    """Whether shops meet this creator in a list or a search, and what is missing for it, in
+    the order to do it: the rule of ``projections.sync_creator`` and
+    ``market.visibility.shown_to_shops``, said to the creator. The blue tick alone is not
+    enough: it may be older than the photo it asks for now, or the channel was taken off."""
+    profile = facts.profile
+    done = {
+        "setup": bool(profile and profile.handle and profile.onboarding_completed_at),
+        "photo": bool(profile and profile.avatar_key),
+        "channel": facts.links + facts.connected > 0,
+        "blue_tick": tenant.network_status == NetworkStatus.APPROVED,
+        "public_page": profile is None or bool(profile.storefront_enabled),
+    }
+    missing = [key for key, ok in done.items() if not ok]
+    return {"shown": not missing, "missing": missing}
+
+
 # -------------------------------------------------------------- invites ---
 
 
@@ -543,6 +572,12 @@ async def network_view(db: AsyncSession, tenant: Tenant) -> dict[str, Any]:
         view["checklist"] = await creator_checklist(db, tenant.id, facts)
         view["strength"] = await profile_strength(db, tenant.id, facts)
         view["setup"] = await setup_view(db, tenant, facts, view["verification"]["missing"])
+        # Two more things a creator asks, each with its own answer: am I shown to shops, and
+        # does the feed know enough to match me?
+        from app.discovery.completeness import creator_meter
+
+        view["visibility"] = visibility_view(tenant, facts)
+        view["matching"] = creator_meter(facts.profile, facts.links + facts.signed_in, facts.posts)
         chosen = dict((tenant.settings or {}).get("public_stats") or {})
         view["public_stats"] = {
             "followers": chosen.get("followers") is not False,

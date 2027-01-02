@@ -258,6 +258,8 @@ class CreditPack {
     required this.pricePaisa,
     required this.discountPaisa,
     required this.playProductId,
+    this.kind = 'SMS',
+    this.switchedOff = false,
   });
 
   factory CreditPack.fromJson(Map<String, dynamic> json) => CreditPack(
@@ -267,6 +269,8 @@ class CreditPack {
     pricePaisa: _int((json['price'] as Map<String, dynamic>?)?['amount_paisa']),
     discountPaisa: _int(json['discount_paisa']),
     playProductId: json['play_product_id'] as String? ?? '',
+    kind: json['kind'] as String? ?? 'SMS',
+    switchedOff: json['switched_off'] == true,
   );
 
   final String code;
@@ -275,6 +279,12 @@ class CreditPack {
   final int pricePaisa;
   final int discountPaisa;
   final String playProductId;
+
+  /// `SMS` or `CALLS`.
+  final String kind;
+
+  /// The shop turned automatic calls off itself: calls it buys wait until they are on.
+  final bool switchedOff;
 
   int get payPaisa => pricePaisa - discountPaisa;
 }
@@ -349,6 +359,7 @@ class PackShelf {
     required this.credit,
     this.unavailableReason,
     this.freeUntil,
+    this.notUsable = const <CreditPack>[],
   });
 
   factory PackShelf.fromJson(Map<String, dynamic> json) => PackShelf(
@@ -360,6 +371,7 @@ class PackShelf {
     payWithPlay: json['pay_with'] == 'PLAY',
     accounts: _list(json['accounts'], ReceivingAccount.fromJson),
     packs: _list(json['packs'], CreditPack.fromJson),
+    notUsable: _list(json['not_usable'], CreditPack.fromJson),
     credit: _list(json['credit'], CreditLine.fromJson),
   );
 
@@ -372,10 +384,21 @@ class PackShelf {
   /// The server decides how this build may take money (master spec §27.1).
   final bool payWithPlay;
   final List<ReceivingAccount> accounts;
+
+  /// What this shop can buy.
   final List<CreditPack> packs;
+
+  /// Packs of a service that does not run for this shop: explained, never sold.
+  final List<CreditPack> notUsable;
   final List<CreditLine> credit;
 
   bool get freeNow => unavailableReason == 'FREE_NOW';
+
+  /// Why each kind of pack is not sold to this shop, as copy keys.
+  List<String> get notUsableKeys => <String>{
+    for (final pack in notUsable)
+      pack.kind == 'CALLS' ? 'fee.noCalls' : 'fee.noSms',
+  }.toList();
 
   List<String> get methods =>
       <String>{for (final account in accounts) account.method}.toList();

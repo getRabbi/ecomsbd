@@ -27,7 +27,12 @@ from app.market.deal_models import (
     Party,
     SampleState,
 )
-from app.market.models import MarketListing, MarketPublicCreator, SellerMarketSettings
+from app.market.models import (
+    ListingStatus,
+    MarketListing,
+    MarketPublicCreator,
+    SellerMarketSettings,
+)
 from app.market_ledger.owed import Owed, days_late, split
 from app.tenants.models import NetworkStatus, Tenant
 
@@ -39,6 +44,7 @@ __all__ = [
     "first_request",
     "needs",
     "problem_waits",
+    "selling",
     "setup",
     "start",
 ]
@@ -118,6 +124,23 @@ def start(ready: dict[str, Any], posted: int, invited: int, works: bool) -> dict
         "invited": invited,
         "invites_wanted": INVITES_TO_START,
     }
+
+
+#: What :func:`selling` counts, and the state of the listing each one is. Home keeps them
+#: under ``listed_…``: ``drafts`` alone is the work that waits for the shop.
+SELLING: dict[str, ListingStatus] = {
+    "live": ListingStatus.ACTIVE,
+    "paused": ListingStatus.PAUSED,
+    "review": ListingStatus.PENDING_REVIEW,
+    "drafts": ListingStatus.DRAFT,
+}
+
+
+def selling(numbers: dict[str, int]) -> dict[str, int]:
+    """What creators can sell for the shop today. The steps of :func:`start` are history: a
+    product that ended keeps its step, but nobody can be invited to it any more
+    (``ContractService.require_open``)."""
+    return {key: numbers[f"listed_{key}"] for key in SELLING}
 
 
 # ------------------------------------------------------------------ reads ---

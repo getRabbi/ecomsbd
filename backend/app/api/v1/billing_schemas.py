@@ -276,6 +276,10 @@ class PackOnSale(BaseModel):
     play_product_id: str
     #: Web only: what a saved code takes off this pack. Pay ``price`` less this.
     discount_paisa: int = 0
+    #: The shop turned automatic calls off itself: it can buy, and use them once they are on.
+    switched_off: bool = False
+    #: Only in ``not_usable``: CALLS_NOT_AVAILABLE or SMS_NOT_AVAILABLE.
+    unavailable_reason: str | None = None
 
 
 class CreditPackView(BaseModel):
@@ -322,7 +326,10 @@ class PacksResponse(BaseModel):
     #: ``TRX_ID`` or ``PLAY``.
     pay_with: str
     accounts: list[ManualPaymentAccountResponse] = Field(default_factory=list)
+    #: What this shop can buy. An installed app sells everything it finds here.
     packs: list[PackOnSale]
+    #: Packs of a service that does not run for this shop: shown with the reason, never sold.
+    not_usable: list[PackOnSale] = Field(default_factory=list)
     credit: list[CreditView]
     #: Paying online, apart from ``available``: it needs no receiving number.
     online: OnlineOffer | None = None

@@ -89,7 +89,7 @@ export const setupWords = {
     },
     resume: {
       title: 'Finish your page',
-      line: 'Shops find you once your page is ready. You are at step {n} of 4.',
+      line: 'The first questions come first: you are at step {n} of 4. The rest of your profile can wait.',
       go: 'Go on',
     },
     pickup: {
