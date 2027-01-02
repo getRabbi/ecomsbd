@@ -250,3 +250,48 @@ async def test_the_paste_box_collects_what_is_left(client: AsyncClient) -> None:
 
     clash = await _paste(client, shop, "Product: Shirt\nTotal: 1200\nPaid: 200\nDue: 700")
     assert clash["cod_amount_paisa"] == 70_000 and clash["confirm_cod"] is True
+
+
+@pytest.mark.parametrize(
+    "total",
+    [
+        "Total bill 1200/-",
+        "Bill 1200 tk",
+        "Mot bill 1200",
+        "Net payable 1200",
+        "Total cost 1200",
+        "মোট বিল ১২০০ টাকা",
+        "সর্বমোট ১২০০/=",
+        "সর্বমোট ১২০০ টাকা ডেলিভারি চার্জ সহ",
+    ],
+)
+def test_a_total_in_any_words_is_never_a_product(total: str) -> None:
+    assert read(f"Cotton Kurti 1 pc\n{total}") == (["Cotton Kurti"], 1200, False)
+
+
+@pytest.mark.parametrize(
+    "paid",
+    [
+        "200 taka bkash korchi",
+        "nagad 200 korci",
+        "advance disi 200",
+        "200 taka agei diye diyechi bkash e",
+    ],
+)
+def test_money_sent_in_banglish_is_taken_off_and_is_no_product(paid: str) -> None:
+    items, cod, confirm = read(f"Cotton Kurti 1 pc\nTotal 1200\n{paid}")
+    assert (items, cod, confirm) == (["Cotton Kurti"], 1000, True)
+
+
+def test_one_line_order_with_money_sent() -> None:
+    parsed = parse(
+        "vai ami 2 ta t-shirt nibo. nam: Sumon, 01912345678, Uttara sector 7 road 3 Dhaka."
+        " total 1200, 200 taka bkash korchi"
+    )
+    assert [(i.name, i.quantity) for i in parsed.items] == [("t-shirt", 2)]
+    assert (parsed.cod_amount_paisa, parsed.paid_paisa) == (100_000, 20_000)
+    assert parsed.customer_name == "Sumon"
+
+
+def test_a_product_that_begins_with_such_a_word_stays_a_product() -> None:
+    assert read("Total Care Shampoo 2 pcs\nTotal 1200")[0] == ["Total Care Shampoo"]

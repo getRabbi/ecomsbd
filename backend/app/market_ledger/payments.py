@@ -22,7 +22,7 @@ from app.hires.models import Hire, HireMilestone, MilestoneKind, MilestoneState
 from app.market.images import image_urls
 from app.market_ledger.models import MarketStatement, StatementState
 from app.market_ledger.owed import Owed, days_late
-from app.market_ledger.statements import confirms_at, reports_open_since
+from app.market_ledger.statements import confirms_at, has_proof, reports_open_since
 
 __all__ = [
     "DUE",
@@ -246,7 +246,9 @@ async def views(
                 "sent_at": ensure_utc(r.sent_at) if r.sent_at else None,
                 # Said nothing by then: it counts as received. A job's payment waits for a yes.
                 "check_until": (
-                    confirms_at(r.marked_at, since) if week and state == SENT else None
+                    confirms_at(r.marked_at, since, proof=has_proof(r.trx_ref, r.proof_key))
+                    if week and state == SENT
+                    else None
                 ),
                 "confirmed_at": ensure_utc(r.confirmed_at) if r.confirmed_at else None,
                 "auto_confirmed": r.settled_reason == "AUTO_CONFIRMED",

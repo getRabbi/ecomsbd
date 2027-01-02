@@ -58,7 +58,7 @@ const copy = {
       balance: ['In the balance', 'The commission goes from the shop’s wallet to the creator’s ecomsbd balance by itself.'],
       withdraw: ['The creator withdraws', 'From the balance to bKash, Nagad or a bank.'],
     },
-    silent: 'The creator checks the money and says it arrived. After {confirm} without an answer it counts as received.',
+    silent: 'The creator checks the money and says it arrived. After {confirm} without an answer, a payment with a TrxID or a screenshot counts as received.',
   },
   bn: {
     title: 'টাকা কখন যায়',
@@ -73,7 +73,7 @@ const copy = {
       balance: ['ব্যালেন্সে আসে', 'কমিশন দোকানের ওয়ালেট থেকে নিজেই ক্রিয়েটরের ecomsbd ব্যালেন্সে যায়।'],
       withdraw: ['ক্রিয়েটর তুলে নেন', 'ব্যালেন্স থেকে বিকাশ, নগদ বা ব্যাংকে।'],
     },
-    silent: 'ক্রিয়েটর দেখে জানান যে টাকা এসেছে। {confirm} উত্তর না দিলে টাকা পাওয়া হয়েছে ধরা হয়।',
+    silent: 'ক্রিয়েটর দেখে জানান যে টাকা এসেছে। {confirm} উত্তর না দিলে, TrxID বা স্ক্রিনশট থাকা পেমেন্ট পাওয়া হয়েছে ধরা হয়।',
   },
 } as const;
 

@@ -18,6 +18,12 @@ Also in this release:
 - The pack list reads four tables in two questions instead of four.
 - PRs #237 to #240 (last Home for Studio and phone, YouTube fixes).
 
+- **Payments nobody answered.** Silence settles a payment after 7 days only when the shop gave a
+  TrxID or a screenshot; "bKash" alone, or nothing, waits for the creator or for support (admin,
+  "No answer in 7 days"). On day 5 the creator is asked once more (`STATEMENT_UNANSWERED`).
+- **Pasted orders.** "Total bill 1200/-", "সর্বমোট ১২০০", "200 taka bkash korchi" and "advance disi
+  200" are read as money, never as a product.
+
 No migration. DIRECT stays the default, and no shop is moved by the release.
 
 ## Not done here

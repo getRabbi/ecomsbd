@@ -925,6 +925,10 @@ _MARKET_EN: dict[str, tuple[str, str]] = {
         "{who} says {amount} is paid",
         "Check your account and tap Received (or Not received).",
     ),
+    "STATEMENT_UNANSWERED": (
+        "Did {amount} from {who} arrive?",
+        "Check your account today and tap Received or Not received.",
+    ),
     "STATEMENT_SETTLED": ("Payment confirmed", "{who} confirmed receiving {amount}."),
     "STATEMENT_AUTO_CONFIRMED": (
         "Statement settled",
@@ -1101,6 +1105,10 @@ _MARKET_BN: dict[str, tuple[str, str]] = {
     "STATEMENT_PAID_MARKED": (
         "{who} বলছেন {amount} দেওয়া হয়েছে",
         "আপনার অ্যাকাউন্ট দেখে 'পেয়েছি' (বা 'পাইনি') চাপুন।",
+    ),
+    "STATEMENT_UNANSWERED": (
+        "{who}-এর {amount} কি পেয়েছেন?",
+        "আজই আপনার অ্যাকাউন্ট দেখে 'পেয়েছি' বা 'পাইনি' চাপুন।",
     ),
     "STATEMENT_SETTLED": ("পেমেন্ট নিশ্চিত", "{who} {amount} পাওয়া নিশ্চিত করেছেন।"),
     "STATEMENT_AUTO_CONFIRMED": (

@@ -74,6 +74,7 @@ from app.market_ledger.statements import (
     MAX_PROOF_BYTES,
     StatementService,
     confirms_at,
+    has_proof,
     reports_open_since,
 )
 from app.tenants.models import TenantKind
@@ -177,7 +178,9 @@ def _statement_view(
         "created_at": row.created_at,
         # Said nothing by then: it counts as received. ``None``: it waits for an answer.
         "check_until": (
-            confirms_at(row.marked_at, since) if row.state == StatementState.PAID_MARKED else None
+            confirms_at(row.marked_at, since, proof=has_proof(row.trx_ref, row.proof_key))
+            if row.state == StatementState.PAID_MARKED
+            else None
         ),
     }
     if seller:

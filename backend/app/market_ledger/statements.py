@@ -14,9 +14,10 @@ creator) pair roll into one statement for the week that just ended:
 The seller pays outside ecomsbd and taps **Mark paid** (TrxID optional); the
 creator taps **Received** (or **Not received** → a NON_PAYMENT dispute, which
 works with ``market_disputes_enabled`` off too). A PAID_MARKED statement
-auto-confirms after 7 days unless disputed, and only while that flag has been on
-for those 7 days: installed phone apps hide **Not received** when it is off. The
-others wait for the creator or for support (:func:`held_clause`). Unpaid after
+auto-confirms after 7 days unless disputed, and only with a TrxID or a screenshot
+(:func:`has_proof`) and while that flag has been on for those 7 days: installed
+phone apps hide **Not received** when it is off. The creator is reminded two days
+before. The others wait for the creator or for support (:func:`held_clause`). Unpaid after
 ``MARKET_STATEMENT_DUE_DAYS`` → OVERDUE: the seller's listings take no new
 contracts (:func:`seller_overdue`, installed into ``contracts.set_overdue_check``)
 and both parties hear about it. An unpaid fee invoice past its due date counts
@@ -69,6 +70,7 @@ __all__ = [
     "STATEMENT_WEEKDAY",
     "StatementService",
     "confirms_at",
+    "has_proof",
     "held_clause",
     "market_statements_daily",
     "market_statements_weekly",
@@ -84,6 +86,8 @@ log = get_logger(__name__)
 
 WEEK = timedelta(days=7)
 AUTO_CONFIRM_DAYS = 7
+#: A creator who has not answered by now is asked once more.
+REMIND_AFTER_DAYS = 5
 #: Friday (Monday is 0): the day the weekly lists close.
 STATEMENT_WEEKDAY = 4
 MAX_PROOF_BYTES = 5_000_000
@@ -133,10 +137,18 @@ async def reports_open_since(db: AsyncSession) -> datetime | None:
     return ensure_utc(row.updated_at) if row is not None and row.enabled else None
 
 
-def confirms_at(marked_at: datetime | None, since: datetime | None) -> datetime | None:
+def has_proof(trx_ref: str | None, proof_key: str | None) -> bool:
+    """A TrxID (not only how it was paid) or a screenshot: something the creator, and
+    support, can check. Without one the shop's word alone never settles a payment."""
+    return bool(proof_key) or (bool(trx_ref) and str(trx_ref).lower() not in _PAID_BY)
+
+
+def confirms_at(
+    marked_at: datetime | None, since: datetime | None, *, proof: bool
+) -> datetime | None:
     """When silence counts as received; ``None`` while it does not (``since``:
-    :func:`reports_open_since`)."""
-    if marked_at is None or since is None:
+    :func:`reports_open_since`, ``proof``: :func:`has_proof`)."""
+    if marked_at is None or since is None or not proof:
         return None
     return max(ensure_utc(marked_at), since) + timedelta(days=AUTO_CONFIRM_DAYS)
 
@@ -623,7 +635,8 @@ class StatementService:
 
     async def auto_confirm(self, now: datetime | None = None) -> int:
         """Silence counts as received only when the creator could say "Not received" for all
-        of the 7 days; otherwise the payment is held (:func:`held_clause`)."""
+        of the 7 days and the shop showed how it paid (:func:`has_proof`); otherwise the
+        payment is held (:func:`held_clause`)."""
         now = now or utc_now()
         days = now - timedelta(days=AUTO_CONFIRM_DAYS)
         since = await reports_open_since(self._db)
@@ -635,16 +648,46 @@ class StatementService:
             MarketDispute.statement_id == MarketStatement.id,
             sa.or_(MarketDispute.state.in_(OPEN_DISPUTE_STATES), MarketDispute.resolved_at > days),
         )
+        # :func:`has_proof` as SQL.
+        shown = sa.or_(
+            MarketStatement.proof_key.is_not(None),
+            sa.func.lower(MarketStatement.trx_ref).not_in(list(_PAID_BY)),
+        )
         rows = (
             await self._db.scalars(
                 sa.select(MarketStatement)
-                .where(held_clause(now), ~disputed)
+                .where(held_clause(now), ~disputed, shown)
                 .limit(PAIRS_PER_RUN)
                 .with_for_update(skip_locked=True)
             )
         ).all()
         for row in rows:
             await self._settle(row, by="SYSTEM", reason="AUTO_CONFIRMED")
+        return len(rows)
+
+    async def remind_unanswered(self, now: datetime | None = None) -> int:
+        """Ask a creator once more about a payment the shop says it sent. The notice's own key
+        makes it one per payment, however often the job runs."""
+        now = now or utc_now()
+        rows = (
+            await self._db.scalars(
+                sa.select(MarketStatement)
+                .where(
+                    MarketStatement.state == StatementState.PAID_MARKED,
+                    MarketStatement.marked_at <= now - timedelta(days=REMIND_AFTER_DAYS),
+                    MarketStatement.marked_at > now - timedelta(days=AUTO_CONFIRM_DAYS),
+                )
+                .limit(PAIRS_PER_RUN)
+            )
+        ).all()
+        for row in rows:
+            await money_event(
+                self._db,
+                "STATEMENT_UNANSWERED",
+                seller_tenant_id=row.seller_tenant_id,
+                creator_tenant_id=row.creator_tenant_id,
+                statement_id=row.id,
+            )
         return len(rows)
 
 
@@ -690,6 +733,7 @@ async def market_statements_daily(ctx: dict[str, Any] | None = None) -> dict[str
         service = StatementService(db, settings)
         overdue = await service.mark_overdue()
         confirmed = await service.auto_confirm()
+        reminded = await service.remind_unanswered()
         held = int(
             await db.scalar(
                 sa.select(sa.func.count())
@@ -704,6 +748,7 @@ async def market_statements_daily(ctx: dict[str, Any] | None = None) -> dict[str
         extra={
             "overdue": overdue,
             "auto_confirmed": confirmed,
+            "reminded": reminded,
             "held": held,
             "fees_overdue": fees_overdue,
         },
@@ -711,6 +756,7 @@ async def market_statements_daily(ctx: dict[str, Any] | None = None) -> dict[str
     return {
         "overdue": overdue,
         "auto_confirmed": confirmed,
+        "reminded": reminded,
         "held": held,
         "fees_overdue": fees_overdue,
     }

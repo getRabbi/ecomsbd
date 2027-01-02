@@ -47,7 +47,7 @@ _GAVE = (
     r"|দিয়েছি|দিয়েছি|দিছি|দিসি|দিলাম|পাঠিয়েছি|পাঠাইছি|পাঠালাম|পাঠিয়ে দিয়েছি)"
 )
 _DID = (
-    r"(?:done|received|complete[d]?|successful|confirmed|korech?h?i|koresi|korsi|korlam"
+    r"(?:done|received|complete[d]?|successful|confirmed|korech?h?i|koresi|ko?r(?:ch?h?|s)i|korlam"
     r"|hoyech?h?e|hoise|hoyese|hoye\s+gech?h?e|করেছি|করছি|করলাম|করা হয়েছে|হয়েছে|হইছে|হয়ে গেছে|পেয়েছি)"
 )
 _METHOD = r"(?:b-?kash|bikash|nagad|nogod|rocket|upay|bank|card|বিকাশ|নগদ|রকেট|উপায়|ব্যাংক|ব্যাঙ্ক|কার্ড)"
@@ -66,7 +66,7 @@ _DUE = (
 _OFF = r"(?:discount(?:ed)?|less|ডিসকাউন্ট|ছাড়)"
 _TOTAL = (
     r"(?:(?:grand|sub|net)\s*-?\s*total|total|cod|price|bill|collect(?:able)?"
-    r"|(?:sh?orbo)?mot|dam|সর্বমোট|মোট|টোটাল|দাম|মূল্য|বিল)"
+    r"|(?:total|net|amount)\s+payable|(?:sh?orbo)?mot|dam|সর্বমোট|মোট|টোটাল|দাম|মূল্য|বিল)"
 )
 _ALL = r"(?:fully|full|purota|puro(?:puri)?|whole|সম্পূর্ণ|সম্পুর্ণ|পুরোটা|পুরো|পুরাটা|সব)"
 _MONEY_WORD = r"(?:taka|tk|payment|amount|money|টাকা|পেমেন্ট)"
@@ -128,6 +128,11 @@ _GLUE = frozenset(
         "have",
         "been",
         "already",
+        "agei",
+        "age",
+        "diye",
+        "cost",
+        "value",
         "amount",
         "money",
         "taka",
@@ -327,7 +332,8 @@ def _marks(piece: str) -> list[_Mark]:
             continue
         if (
             last is not None
-            and mark.kind == "payment"
+            # "advance disi 200": still the label of the amount that follows.
+            and (last.kind == "paid" if mark.kind == "gave" else mark.kind == "payment")
             and last.kind != "money"
             and _only_glue(before)
         ):

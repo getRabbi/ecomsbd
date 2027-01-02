@@ -666,12 +666,19 @@ async def test_overdue_blocks_new_contracts_and_paid_marked_auto_confirms(
     assert refused.json()["code"] == "MARKET_LISTING_NOT_ACTIVE"
     assert refused.json()["details"]["reason"] == "seller_overdue"
 
+    pay = f"/v1/market/statements/{statement_id}/mark-paid"
+    for bare in ({}, {"trx_ref": "bKash", "change": True}):
+        # The shop's word alone: nobody is told that silence counts, and it does not.
+        marked = await client.post(pay, json=bare, headers=auth_header(deal["shop"]))
+        assert marked.json()["state"] == "PAID_MARKED" and marked.json()["check_until"] is None
+        async with system_session("test: nothing to check") as sdb:
+            service = StatementService(sdb, settings)
+            assert await service.auto_confirm(now=later + timedelta(days=8)) == 0
+            assert await service.remind_unanswered(now=utc_now() + timedelta(days=6)) == 1
     marked = await client.post(
-        f"/v1/market/statements/{statement_id}/mark-paid",
-        json={},
-        headers=auth_header(deal["shop"]),
+        pay, json={"trx_ref": "bKash TX1", "change": True}, headers=auth_header(deal["shop"])
     )
-    assert marked.json()["state"] == "PAID_MARKED" and marked.json()["trx_ref"] is None
+    assert marked.json()["check_until"]
     async with system_session("test: auto confirm") as sdb:
         assert (
             await StatementService(sdb, settings).auto_confirm(now=later + timedelta(days=8)) >= 1
@@ -689,6 +696,7 @@ async def test_overdue_blocks_new_contracts_and_paid_marked_auto_confirms(
         "STATEMENT_READY",
         "STATEMENT_LATE",
         "STATEMENT_PAID_MARKED",
+        "STATEMENT_UNANSWERED",
         "STATEMENT_AUTO_CONFIRMED",
     } <= await _events_heard(creator)
 
