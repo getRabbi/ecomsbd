@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { FeeWords } from '@/lib/fee-words';
 import { count, feeSum, pct, taka } from '@/lib/fees';
 import { bestPlan, choosable, planMonth, planName, type Plan } from '@/lib/plans';
-import { priceText, sliderEnd } from '@/lib/site-price';
+import { comingFees, priceText, sliderEnd } from '@/lib/site-price';
 
 import { Glyph } from './glyphs';
 import { WhenLive } from './live';
@@ -193,13 +193,19 @@ export function FeeMore({ t }: { t: FeeWords['more'] }) {
   const later = (code: string) => book.next?.plans.find((plan) => plan.code === code)?.seller_fee_bps;
   const [free, growth, pro] = [later('free') ?? book.next?.seller_fee_bps, later('starter'), later('pro')];
   const rate = (bps?: number) => (bps === undefined ? '' : pct(bps, locale));
+  const change = comingFees(book.pricing, book.next);
   return (
     <section className={`${f.wrap} ${f.block}`} aria-labelledby="more-title" id="workstation">
       <h2 id="more-title">{t.title}</h2>
-      {book.next && free !== undefined ? (
+      {book.next && free !== undefined && (change.seller || change.payout) ? (
         <p className={f.next} data-testid="fees-next">
           <strong>{say(t.next.title, { date: longDay(book.next.effective_from, locale) })}</strong>
-          {say(growth !== undefined && pro !== undefined ? t.next.line : t.next.bare, { free: rate(free), growth: rate(growth), pro: rate(pro) })}
+          {[
+            change.seller && say(growth !== undefined && pro !== undefined ? t.next.line : t.next.bare, { free: rate(free), growth: rate(growth), pro: rate(pro) }),
+            change.payout && say(t.next.payout, { payout: rate(book.next.payout_fee_bps) }),
+          ]
+            .filter(Boolean)
+            .join(' ')}
         </p>
       ) : null}
       <div className={f.more}>

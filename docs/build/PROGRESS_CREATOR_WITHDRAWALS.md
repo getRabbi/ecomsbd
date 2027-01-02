@@ -26,6 +26,17 @@ Also in this release:
 
 No migration. DIRECT stays the default, and no shop is moved by the release.
 
+## Released, 2 January 2027
+
+PR #242, main `8fc21f98`, migration head unchanged (`a94001`). API and worker 07:49 UTC, web and site
+07:51 UTC. On since 07:58 UTC: `PAYMENT_RAIL=manual`, `market_escrow_enabled` and
+`market_disputes_enabled` for everyone. Only the release test shop is in ESCROW mode. Pricing Book
+version 6 starts the withdrawal fee of 2.5 % on 10 January 2027, after the 7 days of notice; the
+least amount (৳1,000) and the 7 days between two withdrawals do not change.
+
+Found while checking the live site: the Fees page announced "New prices from 10 January" with the
+seller fees, which stay, and did not name the withdrawal fee. The notice now names only what changes.
+
 ## Not done here
 
 - The phone app shows one of the two views; both side by side needs a store build.
