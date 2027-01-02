@@ -11,6 +11,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../creator_studio/studio_page.dart';
 import '../market_v2/mv_ui.dart';
+import '../market_v2/profile_parts.dart' show openLink;
 import 'method_parts.dart';
 import 'payout_method_screen.dart';
 import 'statement_tile.dart';
@@ -152,6 +153,19 @@ class _AnswerSheetState extends ConsumerState<_AnswerSheet> {
           ),
           if (statement.trxRef != null)
             Text(paidLine(statement.trxRef!), style: EcomsbdType.caption),
+          if (statement.proofUrl != null)
+            TextButton(
+              onPressed: () => unawaited(openLink(statement.proofUrl!)),
+              child: Text(context.tr('money.seeProof')),
+            ),
+          if (statement.checkUntil != null)
+            Text(
+              context.tr('money.answerBy', <String, Object?>{
+                'date': MaterialLocalizations.of(
+                  context,
+                ).formatShortDate(statement.checkUntil!.toLocal()),
+              }),
+            ),
           const SizedBox(height: 8),
           FilledButton(
             onPressed: _busy

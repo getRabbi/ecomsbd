@@ -89,7 +89,7 @@ export function StatementsCard({ disputesEnabled }: { disputesEnabled: boolean }
 }
 
 function StatementDetailView({ id, disputesEnabled, onChanged }: { id: string; disputesEnabled: boolean; onChanged: () => void }) {
-  const { t, money } = useMoney();
+  const { t, money, date } = useMoney();
   const detail = useApi<StatementDetail>(`/market/statements/${id}`);
   const [why, setWhy] = useState('');
   const [error, setError] = useState<unknown>(null);
@@ -128,6 +128,13 @@ function StatementDetailView({ id, disputesEnabled, onChanged }: { id: string; d
       <span>
         {t('money.orders')}: {data.commissions.map((c) => `${c.order_number ?? '—'} (${money(c.net_to_creator_paisa)})`).join(', ')}
       </span>
+      {data.trx_ref ? <span>{paidLine(data.trx_ref)}</span> : null}
+      {data.proof_url ? (
+        <a href={data.proof_url} target="_blank" rel="noreferrer noopener" data-testid="statement-proof">
+          {t('money.seeProof')}
+        </a>
+      ) : null}
+      {data.check_until ? <strong data-testid="statement-answer-by">{t('money.answerBy', { date: date(data.check_until) })}</strong> : null}
       {canConfirm(data.state) ? (
         <div style={{ display: 'grid', gap: 6, maxWidth: 480 }}>
           <div style={line}>
@@ -146,7 +153,6 @@ function StatementDetailView({ id, disputesEnabled, onChanged }: { id: string; d
           </div>
         </div>
       ) : null}
-      {data.trx_ref ? <span>{paidLine(data.trx_ref)}</span> : null}
     </div>
   );
 }

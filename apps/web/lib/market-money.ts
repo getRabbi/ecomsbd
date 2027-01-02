@@ -29,6 +29,10 @@ export interface StatementView {
   settled_reason: string | null;
   due_at: string;
   counterpart?: string;
+  /** Said nothing by then: it counts as received. `null`: it waits for an answer. */
+  check_until?: string | null;
+  /** The shop's screenshot of the payment; the creator has it once it is marked as sent. */
+  proof_url?: string | null;
   /** Seller only. */
   fee_paisa?: number;
   fee_credit_paisa?: number;
@@ -313,6 +317,8 @@ export const moneyEn = {
   'money.markReceived': 'Received',
   'money.notReceived': 'Not received',
   'money.notReceivedWhy': 'What happened? (the seller sees this)',
+  'money.answerBy': 'Answer by {date}. No answer by then counts as received.',
+  'money.seeProof': 'See the screenshot of the payment',
   'money.orders': 'Orders',
   'money.state.OPEN': 'To pay',
   'money.state.PAID_MARKED': 'Marked paid',
@@ -408,6 +414,8 @@ export const moneyBn: Record<MoneyKey, string> = {
   'money.markReceived': 'পেয়েছি',
   'money.notReceived': 'পাইনি',
   'money.notReceivedWhy': 'কী হয়েছে? (সেলার এটি দেখবেন)',
+  'money.answerBy': '{date}-এর মধ্যে জানান। কিছু না জানালে টাকা পেয়েছেন ধরা হবে।',
+  'money.seeProof': 'পেমেন্টের স্ক্রিনশট দেখুন',
   'money.orders': 'অর্ডার',
   'money.state.OPEN': 'দিতে হবে',
   'money.state.PAID_MARKED': 'দেওয়া হয়েছে বলা হয়েছে',

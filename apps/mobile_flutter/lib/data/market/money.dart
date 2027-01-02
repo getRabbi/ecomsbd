@@ -86,6 +86,8 @@ class Statement {
     this.feePaisa,
     this.trxRef,
     this.settledReason,
+    this.checkUntil,
+    this.proofUrl,
     this.payTo,
     this.orders = const <String>[],
   });
@@ -103,6 +105,8 @@ class Statement {
     feePaisa: (json['fee_paisa'] as num?)?.toInt(),
     trxRef: json['trx_ref'] as String?,
     settledReason: json['settled_reason'] as String?,
+    checkUntil: _at(json['check_until']),
+    proofUrl: json['proof_url'] as String?,
     payTo: json['pay_to'] as Map<String, dynamic>?,
     orders: <String>[
       for (final row
@@ -123,6 +127,12 @@ class Statement {
   final int? feePaisa;
   final String? trxRef;
   final String? settledReason;
+
+  /// Said nothing by then: it counts as received. `null`: it waits for an answer.
+  final DateTime? checkUntil;
+
+  /// The shop's screenshot of the payment.
+  final String? proofUrl;
   final Map<String, dynamic>? payTo;
   final List<String> orders;
 }

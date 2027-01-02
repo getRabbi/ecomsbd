@@ -44,6 +44,8 @@ export function WithdrawPanel({
   const [error, setError] = useState<unknown>(null);
   const [sent, setSent] = useState<{ op: RailOperation; next: string | null } | null>(null);
   const done = useRef<HTMLHeadingElement>(null);
+  // `busy` is seen only after the next paint: two clicks in one moment would be two requests.
+  const going = useRef(false);
 
   // While this panel is open the balance can move (a parcel is delivered); the state of the
   // card may too. What was sent stays on the screen whatever comes after it.
@@ -63,7 +65,8 @@ export function WithdrawPanel({
 
   async function send(event: FormEvent) {
     event.preventDefault();
-    if (check !== 'ok' || busy) return;
+    if (check !== 'ok' || going.current) return;
+    going.current = true;
     // The same sums again are the same request; other sums are another one.
     const same = tried && tried.amount === asked.amount && tried.fee === asked.fee;
     const next = { ...asked, key: same ? tried.key : requestKey('pay') };
@@ -82,6 +85,7 @@ export function WithdrawPanel({
         setChanged(true);
       } else setError(caught);
     } finally {
+      going.current = false;
       setBusy(false);
     }
   }
