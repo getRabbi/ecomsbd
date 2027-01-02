@@ -22,10 +22,13 @@ from app.core.clock import utc_now
 from app.core.config import get_settings
 from app.creators.models import CreatorProfile
 from app.db.session import system_session
-from app.hires.models import HireDeliverable, HireSettlement
+from app.hires.disputes import HireDisputes
+from app.hires.models import Hire, HireDeliverable, HireSettlement
 from app.hires.money import HireMoney, kill_fee_base
+from app.market.deal_models import Party
 from app.market_ledger.fees import FeeInvoiceService
-from app.metrics.models import FlagCode, MetricFlag
+from app.metrics.models import FlagCode, MetricFlag, MetricSnapshot
+from app.metrics.retention import run_retention
 from app.metrics.snapshots import SnapshotService
 from app.social.fakes import FakePlatform, FakeVideo
 from app.tenants.models import Tenant
@@ -373,4 +376,109 @@ async def test_a_cpm_amount_waits_for_an_api_reading(
     assert counts["waiting"] >= 1 and await _maybe(hire["id"]) is None
     view = (await client.get(f"/v1/hires/{hire['id']}", headers=auth_header(creator))).json()
     assert (view["state"], view["settlement"]) == ("MEASURING", None)
+    await _invariants_ok()
+
+
+# ------------------------------------------- YouTube's 30 days and the money ---
+
+
+async def _expire(now: datetime, *, dry_run: bool = False) -> dict[str, int]:
+    settings = get_settings().model_copy(update={"youtube_snapshot_expiry_dry_run": dry_run})
+    async with system_session("test: retention") as db:
+        return await run_retention(db, settings, now)
+
+
+async def _readings(hire_id: str) -> int:
+    async with system_session("test: readings left") as db:
+        found = await db.scalar(
+            sa.select(sa.func.count(MetricSnapshot.id)).where(
+                MetricSnapshot.hire_id == uuid.UUID(hire_id)
+            )
+        )
+    return int(found or 0)
+
+
+async def _hold(hire_id: str, held: bool) -> None:
+    async with system_session("test: integrity hold") as db:
+        await db.execute(
+            sa.update(HireDeliverable)
+            .where(HireDeliverable.hire_id == uuid.UUID(hire_id))
+            .values(integrity_hold=held)
+        )
+
+
+@pytest.mark.usefixtures("escrow_on", "creator_fee")
+async def test_old_youtube_readings_wait_for_the_recheck_and_then_go(
+    client: AsyncClient, hire_fakes: dict[str, FakePlatform]
+) -> None:
+    creator, hire, video = await _published(
+        client, await _seller(client), hire_fakes["youtube"], terms=CPM
+    )
+    published = await _published_at(hire["id"])
+    video.views = 42_300
+    await _read(published + timedelta(days=7, minutes=1))
+    await _settle(published + timedelta(days=7, minutes=2))
+    # Support looks at a view spike for longer than YouTube's numbers may be kept.
+    await _hold(hire["id"], True)
+    video.views = 40_100
+    await _read(published + timedelta(days=30, minutes=1))
+    assert (await _expire(published + timedelta(days=65)))["youtube_held"] >= 1
+    await _hold(hire["id"], False)
+    await _settle(published + timedelta(days=66))
+    record = await _record(hire["id"])
+    assert (record.recheck_state, record.released_holdback_paisa) == ("RELEASED", 126_900)
+
+    # Decided: counted first, deleted only when that is turned on. What was paid stays.
+    kept = await _readings(hire["id"])
+    assert kept > 0
+    assert (await _expire(published + timedelta(days=67), dry_run=True))["youtube_due"] >= kept
+    assert await _readings(hire["id"]) == kept
+    balances = await _balances(_id(creator))
+    await _expire(published + timedelta(days=67))
+    assert await _readings(hire["id"]) == 0
+    after = await _record(hire["id"])
+    assert (after.quote, after.recheck, after.gross_paisa) == (
+        record.quote,
+        record.recheck,
+        634_500,
+    )
+    assert await _balances(_id(creator)) == balances
+    view = await client.get(f"/v1/hires/{hire['id']}", headers=auth_header(creator))
+    assert view.status_code == 200 and view.json()["settlement"]["views_settle"] == 42_300
+    await _invariants_ok()
+
+
+@pytest.mark.usefixtures("escrow_on", "creator_fee")
+async def test_a_long_dispute_still_settles_on_the_settle_days_youtube_views(
+    client: AsyncClient, hire_fakes: dict[str, FakePlatform]
+) -> None:
+    _, hire, video = await _published(
+        client, await _seller(client), hire_fakes["youtube"], terms=CPM
+    )
+    published = await _published_at(hire["id"])
+    video.views = 42_300
+    await _read(published + timedelta(days=7, minutes=1))
+    async with system_session("test: dispute") as db:
+        row = await db.get(Hire, uuid.UUID(hire["id"]))
+        assert row is not None
+        dispute = await HireDisputes(db, get_settings()).open(
+            row, side=Party.SELLER, kind="METRICS", summary="These views look wrong", user_id=None
+        )
+    await _expire(published + timedelta(days=60))
+    async with system_session("test: dispute over") as db:
+        disputes = HireDisputes(db, get_settings())
+        row = await db.get(Hire, uuid.UUID(hire["id"]))
+        assert row is not None
+        assert (await disputes.suggestion(row, dispute))["release_paisa"] == 634_500
+        await disputes.resolve(
+            dispute.id,
+            outcome="REJECTED",
+            note="The views are real",
+            admin_label="test",
+            release_paisa=None,
+            resume=True,
+        )
+    await _settle(published + timedelta(days=61))
+    record = await _record(hire["id"])
+    assert (record.views_settle, record.gross_paisa) == (42_300, 634_500)
     await _invariants_ok()

@@ -866,6 +866,9 @@ class Settings(BaseSettings):
     market_retention_batch_rows: int = Field(default=5000, ge=1, le=5000)
     #: The job stops between batches after this long (§1.7: ≤ 15 minutes).
     market_retention_time_budget_seconds: int = Field(default=600, ge=1, le=900)
+    #: ``metrics_retention``: public YouTube readings of decided hires older than 29 days.
+    #: Dry run (the default until the operator has read one night's counts) deletes none.
+    youtube_snapshot_expiry_dry_run: bool = True
     #: The model for copilot, content kit and moderation assist; unset = AI_PARSE_MODEL.
     ai_market_model: str | None = None
     #: WP-M1.3: marketplace model calls per Asia/Dhaka day, every tenant together.
