@@ -1,6 +1,6 @@
 # Production audit fixes: progress
 
-Branch `fix/audit-p0`, from main `fe586f71`. No migration. **Not merged, not deployed, no production setting changed, no flag turned on.**
+Branch `fix/audit-p0`, from main `fe586f71`, PR #241, released from 2 January 2027 on the owner's word. No migration, no production setting changed, no flag turned on.
 
 ## Phase 1 (2 January 2027): done in code
 
@@ -75,7 +75,7 @@ Not run: the complete backend and phone suites, and CI.
 2. **The operator decides** about `market_disputes_enabled`. Off: nothing settles by silence. On: it starts again 7 days after the flag was turned on.
 3. **Installed phone apps.** Not received, the pack texts and the COD tick box reach phones with the next store build. Until then the API protects them: no settling by silence, no pack that cannot be used in the list.
 4. **Google Play.** Play takes the money before our API hears of it, so the block there is the pack list. A receipt that arrives anyway is still credited.
-5. CI and the complete backend and phone suites have not run on this branch: the pull request runs them.
+5. The complete suites ran in the CI of PR #241. It found one thing: a new word of the web (`hire.d.likes`) was missing in the phone app.
 6. **TikTok numbers for shops** stay hidden until TikTok agrees in writing (`shop_sees_numbers`). Facebook, Instagram and YouTube wait for the platforms' reviews.
 7. **Phone app:** the creator part of phase 3 and the two TikTok times are on the web only.
 8. **Terms and Privacy:** the wording from phase 2 waits for the owner and a lawyer.
