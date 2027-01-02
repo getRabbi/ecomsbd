@@ -379,6 +379,12 @@
   background: var(--studio-money);
   color: #fff;
 }
+.sf-moneys {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
 .sf-money p {
   margin: 0;
 }

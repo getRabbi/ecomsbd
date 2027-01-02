@@ -111,11 +111,20 @@ export interface SellerWallet {
   min_wallet_to_publish_paisa: number;
 }
 
+/** `GET /market/wallet`. */
+export interface WalletOffer extends SellerWallet {
+  min_top_up_paisa: number;
+  max_top_up_paisa: number;
+  online: { available: boolean; reason: string | null; merchant_name: string | null };
+}
+
 export interface MoneySummary {
   statements: Partial<Record<StatementState, { count: number; amount_paisa: number }>>;
   settlement_mode: 'DIRECT' | 'ESCROW';
   disputes_enabled: boolean;
   escrow_enabled: boolean;
+  /** Creator: withdrawals exist, also while nothing of theirs went through a wallet yet. */
+  withdrawals_open?: boolean;
   statement_due_days: number;
   /** Creator. */
   balance?: CreatorBalance;
@@ -124,6 +133,11 @@ export interface MoneySummary {
   wallet?: SellerWallet;
   fee_invoices_open?: { count: number; amount_paisa: number };
   overdue?: boolean;
+}
+
+/** The creator's balance, when there is one to show: theirs, or withdrawals are open to all. */
+export function balanceOf(summary: MoneySummary | null | undefined): CreatorBalance | null {
+  return summary && (summary.settlement_mode === 'ESCROW' || summary.withdrawals_open) ? (summary.balance ?? null) : null;
 }
 
 export interface RailOperation {
@@ -317,7 +331,10 @@ export const moneyEn = {
   'money.wallet.needed': 'Add {amount} to release waiting commissions',
   'money.wallet.amount': 'Amount (৳)',
   'money.wallet.deposit': 'Add money',
-  'money.wallet.refund': 'Take money back',
+  'money.wallet.about': 'Your creators are paid from here. We set the commission and our fee aside for each order, and the creator gets the money when the return time is over.',
+  'money.wallet.range': 'Whole taka, from {min} to {max}.',
+  'money.wallet.off': 'Money cannot be added here right now. Write to support.',
+  'money.wallet.back': 'To get free money back, write to support.',
   'money.wallet.history': 'Deposits and refunds',
   'money.op.SUCCEEDED': 'Done',
   'money.op.PROCESSING': 'Waiting for the bank',
@@ -409,7 +426,10 @@ export const moneyBn: Record<MoneyKey, string> = {
   'money.wallet.needed': 'অপেক্ষমাণ কমিশন release করতে {amount} যোগ করুন',
   'money.wallet.amount': 'পরিমাণ (৳)',
   'money.wallet.deposit': 'টাকা যোগ করুন',
-  'money.wallet.refund': 'টাকা ফেরত নিন',
+  'money.wallet.about': 'এখান থেকেই আপনার ক্রিয়েটররা টাকা পান। প্রতি অর্ডারে কমিশন আর আমাদের ফি আলাদা রাখি, রিটার্নের সময় শেষ হলে ক্রিয়েটর টাকা পান।',
+  'money.wallet.range': 'পুরো টাকায়, {min} থেকে {max}।',
+  'money.wallet.off': 'এখন এখানে টাকা যোগ করা যাচ্ছে না। সাপোর্টে লিখুন।',
+  'money.wallet.back': 'খালি টাকা ফেরত নিতে সাপোর্টে লিখুন।',
   'money.wallet.history': 'জমা ও ফেরত',
   'money.op.SUCCEEDED': 'সম্পন্ন',
   'money.op.PROCESSING': 'ব্যাংকের অপেক্ষায়',

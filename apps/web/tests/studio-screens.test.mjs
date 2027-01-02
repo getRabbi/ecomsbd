@@ -44,10 +44,13 @@ test("with escrow Home shows the balance, not the orders' sums", () => {
   const base = { open_clawbacks_paisa: 0, months: [], next_releases: [], buckets: { due: { count: 3, amount_paisa: 9000 }, on_hold: { count: 1, amount_paisa: 700 } } };
   const balance = { available_paisa: 376_420, paid_total_paisa: 550_100 };
   const held = homeSteps({ ...base, settlement_mode: 'ESCROW', balance }, now);
-  assert.deepEqual(held.map((s) => [s.key, s.amount_paisa, s.held ?? false]), [['way', 0, false], ['hold', 700, false], ['due', 376_420, true], ['paid', 550_100, true]]);
+  assert.deepEqual(held.map((s) => [s.key, s.amount_paisa, s.held ?? false]), [['way', 0, false], ['hold', 700, false], ['due', 376_420, true], ['due', 9000, false], ['paid', 550_100, true]]);
   assert.equal(currentStep(held), 'due');
+  // What shops sent straight counts with what was withdrawn.
+  const both = homeSteps({ ...base, settlement_mode: 'ESCROW', balance, paid_by_shops: { count: 2, amount_paisa: 5000 }, buckets: { paid: { count: 3, amount_paisa: 9000 } } }, now);
+  assert.deepEqual(both.filter((s) => s.key === 'paid' || s.key === 'due').map((s) => [s.key, s.amount_paisa, s.count]), [['due', 376_420, 0], ['paid', 555_100, 3]]);
   // Nothing to withdraw: the money on hold leads, and an empty balance has no box.
-  const empty = homeSteps({ ...base, settlement_mode: 'ESCROW', balance: { available_paisa: 0 } }, now);
+  const empty = homeSteps({ ...base, buckets: { on_hold: base.buckets.on_hold }, settlement_mode: 'ESCROW', balance: { available_paisa: 0 } }, now);
   assert.equal(currentStep(empty), 'hold');
   assert.deepEqual(empty.filter(hasMoney).map((s) => s.key), ['hold']);
   // A shop that pays straight: the balance is not looked at.

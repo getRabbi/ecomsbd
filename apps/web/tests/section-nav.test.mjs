@@ -81,7 +81,7 @@ test('Q-7: the money steps open on real money, never on a fixed step', () => {
   assert.equal(stepParam('x'), null);
   // Marketplace V2: the big sum is that step; each step opens its own orders.
   const block = src('components/market-v2/StudioHome.tsx');
-  assert.match(block, /steps\.find\(\(step\) => step\.key === now\)/);
+  assert.match(block, /steps\.find\(\(step\) => step\.key === now && hasMoney\(step\)\)/);
   assert.match(block, /\/studio\/earnings\?step=\$\{step\.key\}/);
 });
 

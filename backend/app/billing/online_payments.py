@@ -76,6 +76,7 @@ from app.core.ids import new_id
 from app.core.logging import get_logger
 from app.core.security import CredentialVault
 from app.db.session import system_session
+from app.market_ledger import wallet
 from app.pricing.service import active, metered_from
 from app.promotions.engine import PACK, Promotions
 from app.promotions.offers import OfferService
@@ -154,13 +155,15 @@ def return_urls(settings: Settings) -> ReturnUrls | None:
 
 @dataclass(frozen=True, slots=True)
 class Purchase:
-    """What the buyer chose: exactly one of a plan, a pack or a fee invoice."""
+    """What the buyer chose: exactly one of a plan, a pack, a fee invoice or a wallet top-up."""
 
     purpose: PaymentPurpose
     plan_code: str | None = None
     period: str | None = None
     pack_code: str | None = None
     invoice_id: uuid.UUID | None = None
+    #: Money for the shop's wallet for creators. It is also the total the buyer agrees to.
+    wallet_paisa: int | None = None
 
     def selector(self) -> list[str | None]:
         invoice = str(self.invoice_id) if self.invoice_id else None
@@ -214,6 +217,10 @@ class OnlinePaymentService:
             return str(Unavailable.CHANNEL)
         if not self._settings.eps_configured or return_urls(self._settings) is None:
             return "NOT_CONFIGURED"
+        if purpose is PaymentPurpose.MARKET_WALLET and not await wallet.open_for(
+            self._db, self._settings, tenant_id
+        ):
+            return str(Unavailable.FEATURE_OFF)
         if purpose is PaymentPurpose.PLAN and not any(
             plan.paid and plan.on_sale for plan in (await active(self._db)).body.plans
         ):
@@ -409,6 +416,11 @@ class OnlinePaymentService:
                 "discount_paisa": 0,
             }
             name = f"ecomsbd {pack.name_en}"
+        elif purchase.purpose is PaymentPurpose.MARKET_WALLET:
+            row.plan_code = wallet.WALLET_PLAN_CODE
+            row.amount_paisa = wallet.check_top_up(purchase.wallet_paisa or 0)
+            row.snapshot = {"name_en": "Wallet for creators", "name_bn": "ক্রিয়েটরদের ওয়ালেট"}
+            name = "ecomsbd wallet for creators"
         else:
             from app.market_ledger.fees import FeeInvoiceService
             from app.market_ledger.models import FeeInvoiceState
@@ -461,6 +473,8 @@ class OnlinePaymentService:
                 row.plan_code,
                 row.months,
             ) and (earlier.pack or {}).get("code") == (row.pack or {}).get("code")
+            if row.purpose == PaymentPurpose.MARKET_WALLET:
+                same = same and earlier.amount_paisa == row.amount_paisa
             if not same:
                 return new_id()
             order_id = earlier.order_id

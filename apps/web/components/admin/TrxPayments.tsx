@@ -20,7 +20,7 @@ type Payment = {
   tenant_id: string;
   shop_name: string | null;
   plan_code: string;
-  purpose: 'PLAN' | 'CREDIT_PACK' | 'MARKET_FEE';
+  purpose: 'PLAN' | 'CREDIT_PACK' | 'MARKET_FEE' | 'MARKET_WALLET';
   pack: { name_en?: string } | null;
   months: number;
   amount_paisa: number;
@@ -39,6 +39,7 @@ const TABS: Record<State, string> = { SUBMITTED: 'Waiting', APPROVED: 'Approved'
 export function bought(row: Pick<Payment, 'purpose' | 'pack' | 'plan_code' | 'months'>): string {
   if (row.purpose === 'CREDIT_PACK') return row.pack?.name_en ?? 'Credit pack';
   if (row.purpose === 'MARKET_FEE') return 'Fee invoice';
+  if (row.purpose === 'MARKET_WALLET') return 'Wallet for creators';
   const name = (PLAN_NAMES as Record<string, string>)[row.plan_code] ?? row.plan_code;
   return `${name}, ${row.months === 12 ? '1 year' : `${row.months} month${row.months === 1 ? '' : 's'}`}`;
 }

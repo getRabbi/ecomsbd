@@ -102,9 +102,9 @@ test('due is taken apart while shops pay straight, and adds up', () => {
   assert.equal(typeof pipeline, 'function');
 });
 
-test('a missing payment has its own help, only while shops pay straight', () => {
+test('a missing payment has its own help, also for a creator with a balance', () => {
   const page = src('app/(app)/(studio)/studio/earnings/page.tsx');
-  assert.match(page, /money\.data && !escrow \? <PaymentHelp/);
+  assert.match(page, /money\.data \? <PaymentHelp/);
   const help = src('components/studio/PaymentHelp.tsx');
   for (const go of ['/studio/inbox', 'onClaims', '/ecomsbd-support']) assert.ok(help.includes(go), go);
   // Every place a missing thing is fixed is a page of ours.

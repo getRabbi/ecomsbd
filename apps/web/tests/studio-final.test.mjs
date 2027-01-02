@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { formatPaisa } from '../lib/money.ts';
-import { feeChanged, takaToPaisa, withdrawalBody } from '../lib/market-money.ts';
+import { balanceOf, feeChanged, takaToPaisa, withdrawalBody } from '../lib/market-money.ts';
 import * as chart from '../lib/earnings-chart.ts';
 import { plural } from '../lib/plural.ts';
 import { hideUntil, SAID, setupLine, showSetup } from '../lib/setup-line.ts';
@@ -81,10 +81,10 @@ test('an older API without a state still gets the right button', () => {
 test('shops that pay straight: what is due, never a withdraw button', () => {
   const card = src('components/studio/MoneyCard.tsx');
   const due = card.slice(card.indexOf('function DueCard'));
-  assert.match(card, /settlement_mode !== 'ESCROW' \|\| !summary\.balance\) return <DueCard/);
+  assert.match(card, /if \(!balance\) return due;/);
   assert.match(due, /se\.seePayments/);
   assert.doesNotMatch(due, /onWithdraw|wd\.act|wd\.line/);
-  assert.match(src('app/(app)/(studio)/studio/earnings/page.tsx'), /params\.get\('withdraw'\) && escrow \?/);
+  assert.match(src('app/(app)/(studio)/studio/earnings/page.tsx'), /params\.get\('withdraw'\) && balance \?/);
 });
 
 // ---------------------------------------------------------------- amounts
@@ -303,4 +303,16 @@ test('all three apps are phones under 768 px and fold under 1024', () => {
   assert.match(shell, /studio && !narrow && me\?\.market_escrow \? <BalanceChip \/>/);
   // The chart and the panel are the browser's own: no chart library, one dialog.
   assert.match(src('components/studio/SidePanel.tsx'), /from '@\/components\/market-v2\/Modal'/);
+});
+
+test('the balance is shown once withdrawals are open, and hides nothing that shops owe', () => {
+  const held = { available_paisa: 0, payout_pending_paisa: 0, owed_paisa: 0, min_payout_paisa: 100_000 };
+  assert.equal(balanceOf({ settlement_mode: 'DIRECT', balance: held }), null);
+  assert.equal(balanceOf({ settlement_mode: 'DIRECT', withdrawals_open: true, balance: held }), held);
+  assert.equal(balanceOf({ settlement_mode: 'ESCROW', withdrawals_open: false, balance: held }), held, 'their money is shown also while nothing can be sent');
+  assert.equal(balanceOf(null), null);
+  // A card of what shops owe stands beside it whenever shops owe something.
+  assert.match(src('components/studio/MoneyCard.tsx'), /!own \|\| owedByShops\(earnings\)\.count > 0 \? <DueCard/);
+  // A zero in the top bar is not for somebody whose shops all pay straight.
+  assert.match(src('components/studio/BalanceChip.tsx'), /mode !== 'ESCROW'\) return null/);
 });

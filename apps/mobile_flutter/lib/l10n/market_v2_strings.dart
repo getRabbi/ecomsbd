@@ -471,13 +471,13 @@ const marketV2En = <String, String>{
   'st.about.due':
       'The return time is over. The shop pays you this on its weekly statement.',
   'st.about.dueEscrow':
-      'The return time is over. Our licensed payment partner pays this out to you; see your balance in Earnings.',
+      'The return time is over. Withdraw it from your balance in Earnings.',
   'st.about.paid': 'Money the shops have already paid you.',
   'st.findDeal': 'Find a deal to share',
   'st.directLine':
       'Shops get a list each week and pay you straight to bKash or bank. ecomsbd keeps the record.',
   'st.escrowLine':
-      'Our licensed payment partner holds the money until the work is done.',
+      'Commission from a shop with an ecomsbd wallet comes to your balance, and you withdraw it. Other shops pay you directly.',
   'st.topLevel': 'You are at the top level.',
   'net.pending': 'In review',
   'net.closed': 'Not open yet',
@@ -978,13 +978,13 @@ const marketV2Bn = <String, String>{
   'st.about.due':
       'রিটার্নের সময় শেষ। শপ সাপ্তাহিক স্টেটমেন্টে এই টাকা আপনাকে দেবে।',
   'st.about.dueEscrow':
-      'রিটার্নের সময় শেষ। আমাদের লাইসেন্সপ্রাপ্ত পেমেন্ট পার্টনার এই টাকা আপনাকে দেবে; ব্যালেন্স দেখুন আয় পেজে।',
+      'রিটার্নের সময় শেষ। আয়ের পাতায় ব্যালেন্স থেকে তুলে নিন।',
   'st.about.paid': 'শপগুলো এই টাকা আপনাকে দিয়ে দিয়েছে।',
   'st.findDeal': 'শেয়ার করার ডিল খুঁজুন',
   'st.directLine':
       'শপ প্রতি সপ্তাহে তালিকা পায়, আর সরাসরি বিকাশ বা ব্যাংকে টাকা দেয়। রেকর্ড রাখে ecomsbd।',
   'st.escrowLine':
-      'কাজ শেষ না হওয়া পর্যন্ত টাকা আমাদের লাইসেন্সপ্রাপ্ত পেমেন্ট পার্টনারের কাছে থাকে।',
+      'যে দোকানের ecomsbd ওয়ালেট আছে, তার কমিশন আপনার ব্যালেন্সে আসে, সেখান থেকে তুলে নেন। অন্য দোকান সরাসরি টাকা দেয়।',
   'st.topLevel': 'আপনি সর্বোচ্চ লেভেলে আছেন।',
   'net.pending': 'যাচাই চলছে',
   'net.closed': 'এখনো চালু হয়নি',

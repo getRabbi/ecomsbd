@@ -6,6 +6,8 @@
 export const withdrawEn = {
   // The card
   'wd.available': 'Available to withdraw',
+  'wd.from': 'Commission from shops that pay through ecomsbd comes here.',
+  'wd.pending': '{amount} is on its way to you.',
   'wd.line.READY': 'You can withdraw now.',
   'wd.line.BELOW_MIN': '{amount} more and you can withdraw.',
   'wd.line.COOLDOWN': 'Your next withdrawal opens on {date}.',
@@ -101,7 +103,7 @@ export const withdrawEn = {
   'wd.ready': 'Ready to withdraw',
   // The payout method
   'pm.title': 'Payout method',
-  'pm.sub': 'Used for every withdrawal',
+  'pm.sub': 'Withdrawals go here, and money from shops that pay you straight',
   'pm.subDue': 'Where shops send your money',
   'pm.now': 'Now: {method}',
   'pm.none': 'Nothing saved yet',
@@ -135,8 +137,6 @@ export const withdrawEn = {
   'pm.savedWait': 'Saved. You can withdraw to it after 24 hours. We sent you a notice, so you know if it was not you.',
   'pm.savedDue': 'Saved. We sent you a notice, so you know if it was not you.',
   'pm.safe': 'How it stays safe',
-  'pm.safe.only': 'Only you see the full number',
-  'pm.safe.onlyBody': 'Brands never do. Here it is always shown with dots.',
   'pm.safe.shops': 'Only a shop that owes you sees it',
   'pm.safe.shopsBody': 'It is on that shop\'s statement, so it can pay you. Here it is always shown with dots.',
   'pm.safe.wait': 'A new number waits 24 hours',
@@ -151,6 +151,8 @@ export type WithdrawKey = keyof typeof withdrawEn;
 
 export const withdrawBn: Record<WithdrawKey, string> = {
   'wd.available': 'এখন তুলতে পারবেন',
+  'wd.from': 'যেসব দোকান ecomsbd-এর মাধ্যমে টাকা দেয়, তাদের কমিশন এখানে আসে।',
+  'wd.pending': '{amount} আপনার কাছে যাচ্ছে।',
   'wd.line.READY': 'এখনই টাকা তুলতে পারবেন।',
   'wd.line.BELOW_MIN': 'আর {amount} হলেই তুলতে পারবেন।',
   'wd.line.COOLDOWN': 'আবার তুলতে পারবেন {date}।',
@@ -243,7 +245,7 @@ export const withdrawBn: Record<WithdrawKey, string> = {
   'wd.ready': 'তোলার জন্য প্রস্তুত',
   // The payout method
   'pm.title': 'টাকা নেওয়ার মাধ্যম',
-  'pm.sub': 'প্রতিবার টাকা তোলার সময় এখানেই যাবে',
+  'pm.sub': 'টাকা তুললে এখানেই যায়, দোকান সরাসরি দিলেও এখানে',
   'pm.subDue': 'দোকান এখানেই আপনার টাকা পাঠায়',
   'pm.now': 'এখন: {method}',
   'pm.none': 'এখনো কিছু সেভ করা নেই',
@@ -277,8 +279,6 @@ export const withdrawBn: Record<WithdrawKey, string> = {
   'pm.savedWait': 'সেভ হয়েছে। ২৪ ঘণ্টা পর এখানে টাকা তোলা যাবে। আপনাকে নোটিশ পাঠিয়েছি, যাতে আপনি না বদলালে টের পান।',
   'pm.savedDue': 'সেভ হয়েছে। আপনাকে নোটিশ পাঠিয়েছি, যাতে আপনি না বদলালে টের পান।',
   'pm.safe': 'যেভাবে নিরাপদ থাকে',
-  'pm.safe.only': 'পুরো নম্বর শুধু আপনিই দেখেন',
-  'pm.safe.onlyBody': 'ব্র্যান্ড কখনো দেখে না। এখানে সব সময় ডট দিয়ে দেখানো হয়।',
   'pm.safe.shops': 'শুধু যে দোকানের কাছে পাওনা, সে দেখে',
   'pm.safe.shopsBody': 'টাকা পাঠানোর জন্য নম্বরটি ওই দোকানের স্টেটমেন্টে থাকে। এখানে সব সময় ডট দিয়ে দেখানো হয়।',
   'pm.safe.wait': 'নতুন নম্বর ২৪ ঘণ্টা অপেক্ষা করে',

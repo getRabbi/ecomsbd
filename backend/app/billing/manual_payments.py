@@ -106,6 +106,8 @@ class PaymentPurpose(StrEnum):
     PLAN = "PLAN"
     MARKET_FEE = "MARKET_FEE"
     CREDIT_PACK = "CREDIT_PACK"
+    #: Online only: money a shop pays into its wallet for creators (``app.market_ledger.wallet``).
+    MARKET_WALLET = "MARKET_WALLET"
 
 
 MAX_MONTHS = 12
@@ -784,6 +786,24 @@ class ManualPaymentReview:
             price, off = int(row.pack["price_paisa"]), int(row.pack.get("discount_paisa") or 0)
             await Promotions(self._db, self._settings).settle(
                 PACK, row.id, price, bps=0, discount_paisa=off
+            )
+            await self._reviewed(row, AuditAction.BILLING_MANUAL_PAYMENT_APPROVED)
+            return row, True
+
+        if row.purpose == PaymentPurpose.MARKET_WALLET:
+            from app.market_ledger import wallet
+
+            row.state = str(ManualPaymentState.APPROVED)
+            row.reviewed_by = self._admin_label[:120]
+            row.reviewed_at = utc_now()
+            row.reason = (note or "").strip()[:300] or None
+            await wallet.receive(
+                self._db,
+                self._settings,
+                row.tenant_id,
+                row.amount_paisa,
+                payment_id=row.id,
+                reference=row.trx_id,
             )
             await self._reviewed(row, AuditAction.BILLING_MANUAL_PAYMENT_APPROVED)
             return row, True

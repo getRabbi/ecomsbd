@@ -587,6 +587,25 @@ class AmountPayload(BaseModel):
     request_key: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9\-_]+$")
 
 
+@seller_router.get("/wallet", summary="The shop's wallet for creators, and how to fill it")
+async def wallet(
+    principal: Money, db: DbSession, settings: SettingsDep, escrow: Escrow, web: WebSession
+) -> dict[str, Any]:
+    from app.billing.manual_payments import PaymentPurpose
+    from app.billing.online_payments import OnlinePaymentService
+    from app.market_ledger.wallet import MAX_TOP_UP, MIN_TOP_UP
+
+    tenant = principal.require_tenant()
+    return {
+        **await escrow.seller_view(tenant),
+        "min_top_up_paisa": MIN_TOP_UP,
+        "max_top_up_paisa": MAX_TOP_UP,
+        "online": await OnlinePaymentService(db, settings).offer(
+            tenant, PaymentPurpose.MARKET_WALLET, web=web
+        ),
+    }
+
+
 @seller_router.post("/deposits", status_code=201, summary="Add money to the wallet (ESCROW)")
 async def deposit(payload: AmountPayload, principal: Money, escrow: Escrow) -> dict[str, Any]:
     row = await escrow.deposit(
@@ -635,7 +654,7 @@ async def money_summary(
         "statement_due_days": settings.market_statement_due_days,
     }
     if creator:
-        summary["settlement_mode"] = "ESCROW" if escrow_on else "DIRECT"
+        summary |= await escrow.creator_side(tenant_id)
         summary["balance"] = await escrow.creator_view(tenant_id)
         profile = await db.scalar(
             sa.select(CreatorProfile).where(CreatorProfile.tenant_id == tenant_id)

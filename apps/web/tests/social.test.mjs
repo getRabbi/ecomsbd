@@ -195,9 +195,9 @@ test('a disconnect that failed keeps the notice, and a failed refresh shows what
 });
 
 test('the same for TikTok, which has its own card', async () => {
-  const mine = { id: 't1', status: 'LIVE', sandbox: false, missing_scopes: [], last_synced_at: null, profile: { display_name: 'Rima' } };
+  const mine = { id: 't1', status: 'LIVE', sandbox: false, missing_scopes: [], last_synced_at: null, profile: { channel_row_id: 't1', display_name: 'Rima' } };
   const { page } = channels({
-    search: 'social=connected&on=tiktok', data: platforms(), tiktokData: { available: true, sandbox: false, scopes: [], accounts: [mine] },
+    search: 'social=connected&on=tiktok', data: platforms({ tiktok: { accounts: [account({ id: 't1' })] } }), tiktokData: { available: true, sandbox: false, scopes: [], accounts: [mine] },
     api: { delete: async () => undefined },
   });
   assert.ok(page.words().includes(socialEn['sc.result.tiktok']));

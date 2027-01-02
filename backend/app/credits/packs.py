@@ -36,6 +36,7 @@ __all__ = [
     "grant",
     "open_packs",
     "spend",
+    "spend_rank",
     "take_back",
 ]
 
@@ -48,6 +49,15 @@ PACK_MODELS: dict[PackKind, _Model] = {
 }
 
 
+def spend_rank(model: _Model) -> sa.Case[int]:
+    """What is spent first: the ad bonus, then grants, then bought packs."""
+    return sa.case(
+        (model.source == str(PackSource.AD_BONUS), 0),
+        (model.source.in_([str(PackSource.PROMO), str(PackSource.ADMIN_GRANT)]), 1),
+        else_=2,
+    )
+
+
 async def open_packs(
     db: AsyncSession, model: _Model, tenant_id: uuid.UUID, *, now: datetime
 ) -> list[CreditPack]:
@@ -55,15 +65,7 @@ async def open_packs(
     rows: Any = await db.scalars(
         sa.select(model)
         .where(model.tenant_id == tenant_id, model.remaining > 0, model.expires_at > now)
-        .order_by(
-            sa.case(
-                (model.source == str(PackSource.AD_BONUS), 0),
-                (model.source.in_([str(PackSource.PROMO), str(PackSource.ADMIN_GRANT)]), 1),
-                else_=2,
-            ),
-            model.created_at,
-            model.id,
-        )
+        .order_by(spend_rank(model), model.created_at, model.id)
         .execution_options(populate_existing=True)
     )
     return list(rows.all())

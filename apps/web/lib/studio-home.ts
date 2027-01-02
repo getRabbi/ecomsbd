@@ -51,15 +51,33 @@ export function currentStep(steps: PipelineStep[]): PipelineKey | null {
 }
 
 /**
- * Home's steps. With escrow the last two are the balance: what can be withdrawn and what
- * was, the same sums as on the Earnings page and in the top bar.
+ * Home's steps. Once money went through a wallet there is a balance: what can be withdrawn and
+ * what was, the same sums as on the Earnings page and in the top bar. What other shops owe
+ * straight stands beside it, and what they paid is added to what was withdrawn.
  */
 export function homeSteps(earnings: EarningsSummary | null, now: Date): PipelineStep[] {
   const steps = pipeline(earnings, now);
   const balance = earnings?.settlement_mode === 'ESCROW' ? earnings.balance : undefined;
   if (!balance) return steps;
-  const sums: Partial<Record<PipelineKey, number>> = { due: balance.available_paisa, paid: balance.paid_total_paisa ?? 0 };
-  return steps.map((step) => (sums[step.key] === undefined ? step : { ...step, amount_paisa: sums[step.key]!, count: 0, hires: 0, held: true }));
+  const owed = owedByShops(earnings);
+  const withdrawn = balance.paid_total_paisa ?? 0;
+  return steps.flatMap((step): PipelineStep[] => {
+    const held = { ...step, count: 0, hires: 0, held: true as const };
+    if (step.key === 'due') return [{ ...held, amount_paisa: balance.available_paisa }, ...(owed.count ? [{ ...step, ...owed }] : [])];
+    if (step.key !== 'paid') return [step];
+    const straight = paidByShops(earnings);
+    return [straight ? { ...step, amount_paisa: straight + withdrawn } : { ...held, amount_paisa: withdrawn }];
+  });
+}
+
+/** What shops still have to send themselves (never what waits in the balance). */
+export function owedByShops(earnings: EarningsSummary | null): { amount_paisa: number; count: number } {
+  return { amount_paisa: earnings?.buckets.due?.amount_paisa ?? 0, count: earnings?.buckets.due?.count ?? 0 };
+}
+
+/** What shops sent themselves, for orders and hires. */
+export function paidByShops(earnings: EarningsSummary | null): number {
+  return (earnings?.paid_by_shops?.amount_paisa ?? 0) + (earnings?.hires_paid?.amount_paisa ?? 0);
 }
 
 export function pipeline(earnings: EarningsSummary | null, now: Date): PipelineStep[] {

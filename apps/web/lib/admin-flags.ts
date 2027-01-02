@@ -46,7 +46,7 @@ const HELP: Record<Exclude<FlagGroup, 'New'>, Record<string, string>> = {
     market_ai_copilot_enabled: 'AI writes the listing and the content kit.',
     market_embeddings_enabled: 'Matching by meaning. Off: matching by category.',
     market_learned_ranker_enabled: 'The learned order of deals. Off: the simple count.',
-    market_escrow_enabled: 'Commission is held by a payment partner. Off: the shop pays the creator itself.',
+    market_escrow_enabled: 'Shops set to ESCROW pay creators from a wallet here, and creators can withdraw. Every other shop goes on paying its creators itself.',
     market_messenger_ref_enabled: 'Orders from Messenger count for the creator who sent them.',
     market_digest_enabled: 'Daily summary for creators and to-dos for shops.',
     market_disputes_enabled: 'Shops and creators can open a dispute.',

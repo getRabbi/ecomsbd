@@ -58,6 +58,8 @@ from app.market_ledger.book import (
 from app.market_ledger.models import (
     AccountKind,
     EntryKind,
+    MarketAccount,
+    MarketJournalLine,
     MarketRailOperation,
     MarketReconRun,
     RailOperationKind,
@@ -209,7 +211,7 @@ class EscrowService:
             "paid_total_paisa": history["paid_paisa"],
             # Nobody can ask now: staff stopped it, or no rail pays out yet. The state
             # above stays true.
-            "paused": not self._pays_out() or await is_paused(self._db),
+            "paused": not self.pays_out() or await is_paused(self._db),
             # The withdrawal the state speaks of (on its way, or the one that failed).
             "current": None
             if shown is None
@@ -224,7 +226,55 @@ class EscrowService:
             },
         }
 
-    def _pays_out(self) -> bool:
+    async def has_balance_side(self, creator: uuid.UUID) -> bool:
+        """Does any of this creator's money go through the wallets? A creator whose shops all
+        pay straight has none: nothing may tell them that ecomsbd holds their money."""
+        held = MarketCommission
+        found = await self._db.scalar(
+            sa.select(
+                sa.or_(
+                    sa.exists().where(
+                        MarketAccount.tenant_id == creator,
+                        MarketAccount.kind.in_(
+                            [
+                                AccountKind.CREATOR_AVAILABLE.value,
+                                AccountKind.CREATOR_PENDING.value,
+                                AccountKind.CREATOR_RECEIVABLE.value,
+                            ]
+                        ),
+                        sa.exists().where(MarketJournalLine.account_id == MarketAccount.id),
+                    ),
+                    sa.exists().where(MarketRailOperation.tenant_id == creator),
+                    sa.exists().where(
+                        held.creator_tenant_id == creator,
+                        sa.or_(
+                            held.settlement_mode == SettlementMode.ESCROW.value,
+                            held.reserved_paisa > 0,
+                        ),
+                    ),
+                )
+            )
+        )
+        return bool(found)
+
+    async def creator_side(self, creator: uuid.UUID) -> dict[str, Any]:
+        """How a creator is paid. ``settlement_mode`` is ``ESCROW`` once money of theirs went
+        through a wallet; shops that pay straight may owe them more beside it.
+        ``withdrawals_open``: withdrawals exist at all, so the card may say what they can take
+        out (nothing yet, for most)."""
+        from app.common.feature_flags import FeatureFlagService, FlagKey
+
+        on = await FeatureFlagService(self._db).is_enabled(FlagKey.MARKET_ESCROW_ENABLED)
+        return {
+            "settlement_mode": str(
+                SettlementMode.ESCROW
+                if on and await self.has_balance_side(creator)
+                else SettlementMode.DIRECT
+            ),
+            "withdrawals_open": on and self.pays_out(),
+        }
+
+    def pays_out(self) -> bool:
         rail = self._rail()
         return rail is not None and rail.manifest.supports("payout")
 
@@ -555,6 +605,64 @@ class EscrowService:
         row.redirect_url = result.redirect_url
         await self._apply_result(row, result)
         return row
+
+    async def _by_others(
+        self,
+        seller: uuid.UUID,
+        kind: RailOperationKind,
+        amount: int,
+        *,
+        key: str,
+        rail: str,
+        reference: str,
+    ) -> MarketRailOperation | None:
+        """An operation somebody else already carried out; ``None`` when it is known."""
+        value = self._amount(amount)
+        if await self._by_key(seller, kind, value, key) is not None:
+            return None
+        row = MarketRailOperation(
+            tenant_id=seller,
+            kind=str(kind),
+            rail=rail,
+            status=RailOperationStatus.REQUESTED,
+            amount_paisa=value,
+            provider_ref=reference[:80],
+            idempotency_key=key[:120],
+        )
+        with allow_cross_tenant("market escrow: money that came or went outside the rail"):
+            self._db.add(row)
+            await self._db.flush()
+        return row
+
+    async def paid_in(
+        self, seller: uuid.UUID, amount: int, *, key: str, rail: str, reference: str
+    ) -> bool:
+        """Money that has arrived (EPS): into the wallet, and on to what waits for it. Needs no
+        switch: what came in is never left out of the books."""
+        row = await self._by_others(
+            seller, RailOperationKind.DEPOSIT, amount, key=key, rail=rail, reference=reference
+        )
+        return row is not None and await self._finish(row, RailStatus.SUCCEEDED, None)
+
+    async def paid_back(
+        self, seller: uuid.UUID, amount: int, *, key: str, rail: str, reference: str
+    ) -> bool:
+        """Wallet money that went back to the shop outside the rail. The caller holds the
+        wallet's lock and has looked at its balance."""
+        row = await self._by_others(
+            seller, RailOperationKind.REFUND, amount, key=key, rail=rail, reference=reference
+        )
+        if row is None:
+            return False
+        await self._ledger.post(
+            EntryKind.REFUND,
+            f"refund:{row.id}",
+            refund_lines(seller, self.platform, row.amount_paisa),
+            created_by=self._actor,
+            ref_type="market_rail_operation",
+            ref_id=row.id,
+        )
+        return await self._finish(row, RailStatus.SUCCEEDED, None)
 
     async def request_payout(
         self,

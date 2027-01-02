@@ -35,11 +35,13 @@ from app.auth.models import AuthSession, Device, LinkSignal, RefreshToken, Revoc
 from app.auth.supabase import delete_auth_identity
 from app.billing.models import BillingProviderKind
 from app.common.audit import AuditAction, record_audit
+from app.common.outbox import OutboxTopic, enqueue
 from app.core.clock import utc_now
 from app.core.config import get_settings
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.customers.models import Customer, CustomerAddress
 from app.entitlements.models import Subscription, SubscriptionStatus
+from app.market_ledger.wallet import held_paisa
 from app.privacy.models import DELETION_GRACE_DAYS, DeletionRequest, DeletionStatus
 from app.promotions.models import PromotionPhone
 from app.tenants.models import Tenant, TenantStatus, TenantUser
@@ -132,6 +134,15 @@ class PrivacyService:
             },
             tenant_id=tenant_id,
         )
+        # Money left here is theirs: a person sends it back before the account is gone.
+        if await held_paisa(self._db, tenant_id):
+            await enqueue(
+                self._db,
+                OutboxTopic.STAFF_ALERT,
+                {"kind": "MONEY_CLOSING", "id": str(tenant_id)},
+                tenant_id=tenant_id,
+                dedupe_key=f"staff.alert:money-closing:{request.id}",
+            )
         return request
 
     async def cancel_deletion(self, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> DeletionRequest:
@@ -185,6 +196,8 @@ class PrivacyService:
         steps: dict[str, int | str] = {"retention_note": RETENTION_NOTE}
 
         steps["subscriptions_cancelled"] = await self._cancel_subscriptions(tenant_id)
+        # Stays in the books, as money that is still to be paid back.
+        steps["market_money_left_paisa"] = await held_paisa(self._db, tenant_id)
         steps["sessions_revoked"] = await self._revoke_sessions(tenant_id)
         steps["devices_revoked"] = await self._revoke_devices(tenant_id)
         steps["integrations_disabled"] = await self._disable_integrations(tenant_id)

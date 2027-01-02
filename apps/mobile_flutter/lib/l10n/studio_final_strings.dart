@@ -239,7 +239,8 @@ const studioFinalEn = <String, String>{
   'wd.trx': 'TrxID {ref}',
   'wd.withdrawn': 'Withdrawn',
   'pm.title': 'Payout method',
-  'pm.sub': 'Used for every withdrawal',
+  'pm.sub':
+      'Withdrawals go here, and money from shops that pay you straight',
   'pm.subDue': 'Where shops send your money',
   'pm.now': 'Now: {method}',
   'pm.none': 'Nothing saved yet',
@@ -275,8 +276,6 @@ const studioFinalEn = <String, String>{
       'Saved. You can withdraw to it after 24 hours. We sent you a notice, so you know if it was not you.',
   'pm.savedDue': 'Saved. We sent you a notice, so you know if it was not you.',
   'pm.safe': 'How it stays safe',
-  'pm.safe.only': 'Only you see the full number',
-  'pm.safe.onlyBody': 'Brands never do. Here it is always shown with dots.',
   'pm.safe.shops': 'Only a shop that owes you sees it',
   'pm.safe.shopsBody':
       "It is on that shop's statement, so it can pay you. Here it is always shown with dots.",
@@ -680,7 +679,7 @@ const studioFinalBn = <String, String>{
   'wd.trx': 'TrxID {ref}',
   'wd.withdrawn': 'তোলা হয়েছে',
   'pm.title': 'টাকা নেওয়ার মাধ্যম',
-  'pm.sub': 'প্রতিবার টাকা তোলার সময় এখানেই যাবে',
+  'pm.sub': 'টাকা তুললে এখানেই যায়, দোকান সরাসরি দিলেও এখানে',
   'pm.subDue': 'দোকান এখানেই আপনার টাকা পাঠায়',
   'pm.now': 'এখন: {method}',
   'pm.none': 'এখনো কিছু সেভ করা নেই',
@@ -717,9 +716,6 @@ const studioFinalBn = <String, String>{
   'pm.savedDue':
       'সেভ হয়েছে। আপনাকে নোটিশ পাঠিয়েছি, যাতে আপনি না বদলালে টের পান।',
   'pm.safe': 'যেভাবে নিরাপদ থাকে',
-  'pm.safe.only': 'পুরো নম্বর শুধু আপনিই দেখেন',
-  'pm.safe.onlyBody':
-      'ব্র্যান্ড কখনো দেখে না। এখানে সব সময় ডট দিয়ে দেখানো হয়।',
   'pm.safe.shops': 'শুধু যে দোকানের কাছে পাওনা, সে দেখে',
   'pm.safe.shopsBody':
       'টাকা পাঠানোর জন্য নম্বরটি ওই দোকানের স্টেটমেন্টে থাকে। এখানে সব সময় ডট দিয়ে দেখানো হয়।',

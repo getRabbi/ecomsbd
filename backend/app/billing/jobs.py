@@ -44,6 +44,9 @@ async def _on_manual_payment_reviewed(_session: AsyncSession, event: OutboxEvent
         if row.purpose == "MARKET_FEE" and row.state == ManualPaymentState.APPROVED:
             # V5 WP-M4.2: the fee invoice's own FEE_PAID notice tells the seller.
             return
+        if row.purpose == "MARKET_WALLET":
+            # The wallet's own DEPOSIT_RECEIVED notice tells the seller.
+            return
         from app.pricing.service import active
 
         named = {plan.code: plan for plan in (await active(db)).body.all_plans()}

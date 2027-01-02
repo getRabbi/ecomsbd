@@ -40,7 +40,7 @@ export function MoneyPanel() {
   const data = earnings.data;
   const steps = homeSteps(data, new Date());
   const now = currentStep(steps);
-  const main = steps.find((step) => step.key === now);
+  const main = steps.find((step) => step.key === now && hasMoney(step));
   const boxes = steps.filter(hasMoney);
   const name = (step: PipelineStep) => t(step.held ? (step.key === 'due' ? 'se.available' : 'wd.withdrawn') : `mv.st.${step.key}`);
   const meaning = (step: PipelineStep) => (step.held ? (step.key === 'due' ? t('st.about.dueEscrow') : undefined) : t(`st.about.${step.key}`));
@@ -71,10 +71,10 @@ export function MoneyPanel() {
             <div className="mv-money__boxes">
               {boxes.map((step) => (
                 <Link
-                  key={step.key}
+                  key={step.held ? `${step.key}-held` : step.key}
                   href={step.held ? '/studio/earnings' : step.count || !step.hires ? `/studio/earnings?step=${step.key}` : '/studio/hires'}
                   title={meaning(step)}
-                  data-on={step.key === main.key || undefined}
+                  data-on={step === main || undefined}
                 >
                   <span>{name(step)}</span>
                   <b>{formatPaisa(step.amount_paisa, { locale })}</b>

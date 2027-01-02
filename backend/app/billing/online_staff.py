@@ -14,7 +14,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.billing.manual_payments import DAYS_PER_MONTH, lock_shop
+from app.billing.manual_payments import DAYS_PER_MONTH, PaymentPurpose, lock_shop
 from app.billing.models import (
     BillingPaymentSubmission,
     BillingProviderKind,
@@ -29,6 +29,7 @@ from app.core.config import Settings
 from app.core.errors import ConflictError, NotFoundError, ValidationError
 from app.credits import packs
 from app.entitlements.models import Subscription, SubscriptionStatus
+from app.market_ledger import wallet
 from app.pricing.schema import PackKind
 
 __all__ = ["WAITING", "OnlinePaymentStaff", "received_paisa"]
@@ -239,6 +240,16 @@ class OnlinePaymentStaff:
             result: dict[str, Any] = {"kind": "NOT_DELIVERED", "received_paisa": received}
         elif submission.pack is not None:
             result = await self._take_pack(row, submission)
+        elif submission.purpose == PaymentPurpose.MARKET_WALLET:
+            result = await wallet.take_back(
+                self._db,
+                self._settings,
+                row.tenant_id,
+                row.amount_paisa,
+                payment_id=row.id,
+                reference=reference,
+                by=self._admin,
+            )
         elif submission.market_fee_invoice_id is not None:
             # The invoice stays paid in the books; opening it again is a person's own step.
             result = {"kind": "INVOICE_KEPT"}

@@ -64,7 +64,7 @@ export function SellerMoney() {
           {answer.error && !data ? <ErrorState error={answer.error} onRetry={answer.reload} /> : null}
           {tab === 'due' ? (
             data ? (
-              <ToPay data={data} open={(id) => open('pay', id)} onChanged={answer.reload} />
+              <ToPay data={data} open={(id) => open('pay', id)} />
             ) : answer.error || !can('market.money') ? null : (
               <Holding height={420} />
             )
@@ -96,7 +96,7 @@ export function SellerMoney() {
   );
 }
 
-function ToPay({ data, open, onChanged }: { data: SellerPayments; open: (id: string) => void; onChanged: () => void }) {
+function ToPay({ data, open }: { data: SellerPayments; open: (id: string) => void }) {
   const { t, money, dayMonth } = useSums();
   const say = usePaySay();
   const block = blockedBy(data);
@@ -147,7 +147,7 @@ function ToPay({ data, open, onChanged }: { data: SellerPayments; open: (id: str
           {blockWords(block, say)}
         </p>
       ) : null}
-      {data.wallet ? <WalletCard wallet={data.wallet} onChanged={onChanged} /> : null}
+      {data.wallet ? <WalletCard wallet={data.wallet} /> : null}
       <PayList rows={[...data.problems, ...data.to_pay]} open={open} />
       <BillCard bill={data.fee_invoice} running={data.running} fee={data.fee} />
       {data.lately.length ? (
